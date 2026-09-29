@@ -1,0 +1,15 @@
+.admin-brand > img {
+  width: 62px;
+  height: 62px;
+  flex: 0 0 auto;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .28));
+}
+
+.admin-profile i { overflow: hidden; }
+.admin-profile i img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
