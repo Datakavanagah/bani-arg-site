@@ -1,5 +1,16 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+let seedReady;
+
+const PROJECT_SEEDS = [
+  ["SAMAN", "مجتمع صنفی صنعتی سامان", "Physical Infrastructure", "هاب ساماندهی صنعتگران اراک؛ انتقال کارگاه‌های آلاینده، استانداردسازی فضای کار و کاهش بار زیست‌محیطی شهر.", "infra", "active", "در دست اجرا", 64, '["توسعه پایدار شهری","زیرساخت سبز"]', 1, 1],
+  ["CRAFT-HUBS", "شبکه ملی زنجیره‌سازی مجتمع‌ها", "National Craft Hubs", "مدل یکپارچه تامین، توزیع و ارزش برای اتصال شهرک‌های صنفی منطقه‌ای به شبکه کشوری.", "infra", "study", "مطالعه ملی", 28, '["اقتصاد مقیاس","زنجیره تامین"]', 0, 2],
+  ["BUILDFORCE", "ساماندهی کارگران ساختمانی", "BuildForce ID", "هویت مهارتی یکپارچه، رتبه‌بندی کیفی، مدیریت تقاضای شهری و پشتیبانی بیمه‌ای و رفاهی.", "digital", "pilot", "توسعه پایلوت", 42, '["عدالت اجتماعی","نیروی کار"]', 0, 3],
+  ["AUTOPARK", "اکوسیستم جامع خدمات خودرویی", "Smart AutoPark", "خدمات تخصصی متمرکز، استانداردسازی مراکز خودرو و ایجاد شبکه یکپارچه تعمیرگاهی و امداد.", "digital", "pilot", "پایلوت عملیاتی", 51, '["اتوماسیون شهری","خدمات متمرکز"]', 0, 4],
+  ["INSURTECH", "فین‌تک و بیمه مشاغل", "InsurTech Platform", "پوشش هوشمند ریسک، بیمه شناور کارگاهی، تضمین اعتباری و قراردادهای دیجیتال صنفی.", "deep", "study", "مدل‌سازی مالی", 31, '["اینشورتک","مدیریت ریسک"]', 0, 5],
+  ["IOT-GEO", "پایش هوشمند شهری و لجستیک", "IoT & Geolocation", "ردیابی ناوگان و تجهیزات صنعتی، پایش مکانی و بهینه‌سازی مسیرهای حمل‌ونقل شهری.", "deep", "active", "در دست اجرا", 58, '["اینترنت اشیاء","لجستیک هوشمند"]', 0, 6],
+  ["CIRCULAR-AI", "زیست‌بوم بازیافت هوشمند پسماند", "AI Circular Waste Hub", "ترکیب تفکیک مکانیزه، رباتیک و هوش مصنوعی برای ساخت یک چرخه اقتصادی جدید از مواد بازیافتی.", "deep", "concept", "فاز مفهومی", 18, '["اقتصاد چرخشی","رباتیک","هوش مصنوعی"]', 0, 7],
+];
 
 function json(data, status = 200, extra = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extra } });
@@ -45,6 +56,20 @@ function normalizeRows(result) {
   }));
 }
 
+async function ensureSeedData(env) {
+  const existing = await env.DB.prepare("SELECT COUNT(*) AS total FROM projects").first();
+  if (Number(existing?.total) > 0) return;
+  const projectSql = "INSERT OR IGNORE INTO projects (code,title,title_en,summary,category,status,status_label,progress,tags,featured,sort_order) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
+  const statements = PROJECT_SEEDS.map((row) => env.DB.prepare(projectSql).bind(...row));
+  statements.push(
+    env.DB.prepare("INSERT OR IGNORE INTO posts (id,title,excerpt,category,status,published_at) VALUES (1,?,?,?,?,CURRENT_TIMESTAMP)").bind("چرا ساماندهی مشاغل یک پروژه صرفاً عمرانی نیست؟", "نگاهی به پیوند زیرساخت، محیط‌زیست، اشتغال و مدیریت شهری.", "زیرساخت شهری", "published"),
+    env.DB.prepare("INSERT OR IGNORE INTO posts (id,title,excerpt,category,status,published_at) VALUES (2,?,?,?,?,CURRENT_TIMESTAMP)").bind("پسماند چگونه به یک زنجیره ارزش فناورانه تبدیل می‌شود؟", "از تفکیک هوشمند تا اقتصاد چرخشی و بازار مواد بازیافتی.", "اقتصاد چرخشی", "published"),
+    env.DB.prepare("INSERT OR IGNORE INTO posts (id,title,excerpt,category,status,published_at) VALUES (3,?,?,?,?,NULL)").bind("ارزیابی فرصت‌های زیرساختی در مقیاس منطقه‌ای و ملی", "چارچوبی برای سنجش اثر، ریسک و ظرفیت توسعه پروژه‌های بزرگ.", "سرمایه‌گذاری", "draft"),
+    env.DB.prepare("INSERT OR IGNORE INTO settings (key,value) VALUES (?,?)").bind("site_name", "بانی ارگ مشاغل")
+  );
+  await env.DB.batch(statements);
+}
+
 async function listProjects(env) {
   const result = await env.DB.prepare("SELECT * FROM projects ORDER BY sort_order ASC, id ASC").all();
   return normalizeRows(result);
@@ -63,6 +88,8 @@ async function dashboardStats(env) {
 async function handleApi(request, env, url) {
   if (!env.DB) return json({ ok: false, error: "database_unavailable" }, 503);
   if (!sameOrigin(request)) return json({ ok: false, error: "invalid_origin" }, 403);
+  seedReady ||= ensureSeedData(env).catch((error) => { seedReady = undefined; throw error; });
+  await seedReady;
 
   if (url.pathname === "/api/health" && request.method === "GET") {
     const probe = await env.DB.prepare("SELECT 1 AS healthy").first();
