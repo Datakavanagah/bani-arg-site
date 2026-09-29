@@ -1,0 +1,166 @@
+const state = { projects: [], leads: [], posts: [], stats: null };
+const numberFa = new Intl.NumberFormat('fa-IR');
+const dateFa = new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' });
+const statusLabels = { new: 'جدید', reviewing: 'در حال بررسی', contacted: 'تماس گرفته شد', qualified: 'واجد شرایط', closed: 'بسته‌شده' };
+const categoryLabels = { infra: 'زیرساختی', digital: 'زیست‌بوم هوشمند', deep: 'فناوری عمیق' };
+const projectStatusLabels = { active: 'در دست اجرا', pilot: 'پایلوت', study: 'مطالعه', concept: 'مفهومی', completed: 'تکمیل‌شده', paused: 'متوقف' };
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const escapeHtml = (value = '') => String(value).replace(/[&<>'"]/g, (char) => ({ '&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;' }[char]));
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { 'content-type': 'application/json', ...(options.headers || {}) },
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || body.ok === false) throw new Error(body.error || `HTTP ${response.status}`);
+  return body;
+}
+
+function toast(message, error = false) {
+  const node = $('#toast');
+  node.textContent = message;
+  node.classList.toggle('error', error);
+  node.classList.add('show');
+  window.clearTimeout(toast.timer);
+  toast.timer = window.setTimeout(() => node.classList.remove('show'), 3200);
+}
+
+function setConnectionError(show) { $('#connection-banner').hidden = !show; }
+
+function switchView(name) {
+  $$('.dashboard-view').forEach((view) => view.classList.toggle('active', view.id === `view-${name}`));
+  $$('.nav-item').forEach((item) => item.classList.toggle('active', item.dataset.view === name));
+  const view = $(`#view-${name}`);
+  $('#view-title').textContent = view?.dataset.title || 'داشبورد';
+  $('#view-eyebrow').textContent = view?.dataset.eyebrow || 'بانی ارگ';
+  $('#sidebar').classList.remove('open');
+  $('.mobile-sidebar-toggle').setAttribute('aria-expanded', 'false');
+  history.replaceState(null, '', `#${name}`);
+}
+
+function renderStats() {
+  const stats = state.stats || {};
+  $('#kpi-projects').textContent = numberFa.format(stats.projects?.total || 0);
+  $('#kpi-active').textContent = numberFa.format(stats.projects?.active || 0);
+  $('#kpi-leads').textContent = numberFa.format(stats.leads?.total || 0);
+  $('#kpi-new-leads').textContent = numberFa.format(stats.leads?.new_count || 0);
+  $('#kpi-progress').textContent = numberFa.format(stats.projects?.avg_progress || 0);
+  $('#kpi-posts').textContent = numberFa.format(stats.posts?.published || 0);
+  $('#kpi-all-posts').textContent = numberFa.format(stats.posts?.total || 0);
+  const newLeads = Number(stats.leads?.new_count || 0);
+  $('#lead-badge').hidden = newLeads === 0;
+  $('#lead-badge').textContent = numberFa.format(newLeads);
+}
+
+function renderOverview() {
+  const top = [...state.projects].sort((a,b) => b.progress - a.progress).slice(0, 5);
+  $('#overview-progress').innerHTML = top.map((project) => `<div class="progress-item"><div><strong>${escapeHtml(project.title)}</strong><span>${escapeHtml(project.status_label)}</span></div><div class="progress-track"><i style="width:${Number(project.progress)}%"></i></div><strong>${numberFa.format(project.progress)}%</strong></div>`).join('') || '<p class="empty-state">پروژه‌ای ثبت نشده است.</p>';
+
+  const counts = { infra: 0, digital: 0, deep: 0 };
+  state.projects.forEach((project) => { if (counts[project.category] !== undefined) counts[project.category] += 1; });
+  const total = Math.max(1, state.projects.length);
+  const infraEnd = counts.infra / total * 100;
+  const digitalEnd = infraEnd + counts.digital / total * 100;
+  $('#category-donut').style.background = `conic-gradient(var(--cyan) 0 ${infraEnd}%, #168cff ${infraEnd}% ${digitalEnd}%, #8b6cff ${digitalEnd}% 100%)`;
+  $('#donut-total').textContent = numberFa.format(state.projects.length);
+  const colors = { infra: 'var(--cyan)', digital: '#168cff', deep: '#8b6cff' };
+  $('#category-legend').innerHTML = Object.entries(counts).map(([key,value]) => `<div class="legend-row"><span><i style="background:${colors[key]}"></i>${categoryLabels[key]}</span><strong>${numberFa.format(value)}</strong></div>`).join('');
+
+  $('#recent-leads').innerHTML = state.leads.slice(0, 4).map((lead) => `<div class="mini-lead"><i>${escapeHtml(lead.name.slice(0,2))}</i><div><strong>${escapeHtml(lead.name)}</strong><small>${escapeHtml(lead.company || lead.interest)}</small></div><time>${dateFa.format(new Date(`${lead.created_at}Z`))}</time></div>`).join('') || '<p class="empty-state">هنوز درخواستی ثبت نشده است.</p>';
+}
+
+function projectRows() {
+  const query = $('#project-search').value.trim().toLowerCase();
+  const category = $('#project-category-filter').value;
+  return state.projects.filter((project) => (category === 'all' || project.category === category) && (!query || `${project.title} ${project.title_en} ${project.code}`.toLowerCase().includes(query)));
+}
+
+function renderProjects() {
+  $('#projects-table-body').innerHTML = projectRows().map((project) => `<tr><td><div class="project-cell"><strong>${escapeHtml(project.title)}</strong><span>${escapeHtml(project.code)}</span></div></td><td><span class="category-pill">${categoryLabels[project.category] || project.category}</span></td><td><span class="status-pill ${escapeHtml(project.status)}">${escapeHtml(project.status_label)}</span></td><td><div class="table-progress"><div class="progress-track"><i style="width:${Number(project.progress)}%"></i></div><span>${numberFa.format(project.progress)}٪</span></div></td><td>${dateFa.format(new Date(`${project.updated_at}Z`))}</td><td><button class="edit-project" type="button" data-id="${project.id}" aria-label="ویرایش ${escapeHtml(project.title)}">✎</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty-state">پروژه‌ای مطابق جست‌وجو پیدا نشد.</td></tr>';
+}
+
+function leadCards() {
+  const query = $('#lead-search').value.trim().toLowerCase();
+  const status = $('#lead-status-filter').value;
+  return state.leads.filter((lead) => (status === 'all' || lead.status === status) && (!query || `${lead.name} ${lead.company} ${lead.phone}`.toLowerCase().includes(query)));
+}
+
+function renderLeads() {
+  $('#lead-board').innerHTML = leadCards().map((lead) => `<article class="lead-card"><div class="lead-card-head"><div class="lead-person"><strong>${escapeHtml(lead.name)}</strong><span>${escapeHtml(lead.company || 'بدون نام شرکت')}</span></div><time>${dateFa.format(new Date(`${lead.created_at}Z`))}</time></div><div class="lead-contact"><span>${escapeHtml(lead.phone)}</span><span>${escapeHtml(lead.interest)}</span></div><div class="lead-meta"><span>${escapeHtml(lead.investment_range)}</span><span>${statusLabels[lead.status] || lead.status}</span></div><select class="lead-status" data-id="${lead.id}" aria-label="تغییر وضعیت ${escapeHtml(lead.name)}">${Object.entries(statusLabels).map(([key,label]) => `<option value="${key}" ${key === lead.status ? 'selected' : ''}>${label}</option>`).join('')}</select></article>`).join('') || '<p class="empty-state">درخواستی مطابق فیلتر پیدا نشد.</p>';
+}
+
+function renderPosts() {
+  $('#content-grid').innerHTML = state.posts.map((post) => `<article class="content-card"><div class="content-card-top"><span>${escapeHtml(post.category)}</span><b class="status-pill ${post.status === 'published' ? '' : 'study'}">${post.status === 'published' ? 'منتشرشده' : post.status === 'draft' ? 'پیش‌نویس' : 'آرشیو'}</b></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><footer><span>#${numberFa.format(post.id)}</span><time>${dateFa.format(new Date(`${post.created_at}Z`))}</time></footer></article>`).join('') || '<p class="empty-state">محتوایی ثبت نشده است.</p>';
+}
+
+async function loadAll(showToast = false) {
+  $('#refresh-button').disabled = true;
+  try {
+    const [stats, projects, leads, posts] = await Promise.all([api('/api/dashboard/stats'), api('/api/projects'), api('/api/leads'), api('/api/posts')]);
+    state.stats = stats.data; state.projects = projects.data; state.leads = leads.data; state.posts = posts.data;
+    renderStats(); renderOverview(); renderProjects(); renderLeads(); renderPosts(); setConnectionError(false);
+    if (showToast) toast('اطلاعات به‌روزرسانی شد.');
+  } catch (error) {
+    console.error(error); setConnectionError(true); if (showToast) toast('به‌روزرسانی اطلاعات ناموفق بود.', true);
+  } finally { $('#refresh-button').disabled = false; }
+}
+
+async function healthCheck() {
+  const output = $('#health-output');
+  output.textContent = 'در حال بررسی ارتباط...';
+  try {
+    const health = await api('/api/health');
+    $('#backend-health').textContent = 'فعال و پاسخ‌گو';
+    $('#database-health').textContent = health.database === 'connected' ? 'متصل و پایدار' : 'نیازمند بررسی';
+    output.textContent = JSON.stringify(health, null, 2);
+  } catch (error) {
+    $('#backend-health').textContent = 'خطا در پاسخ'; $('#database-health').textContent = 'ارتباط ناموفق'; output.textContent = error.message;
+  }
+}
+
+function openProjectModal(project = null) {
+  const modal = $('#project-modal'); const form = $('#project-form'); form.reset();
+  $('#project-modal-title').textContent = project ? 'ویرایش پروژه' : 'پروژه جدید';
+  if (project) Object.entries({ ...project, tags: (project.tags || []).join(', ') }).forEach(([key,value]) => { if (form.elements[key]) form.elements[key].value = value ?? ''; });
+  modal.showModal();
+}
+
+$('#project-form').addEventListener('submit', async (event) => {
+  event.preventDefault(); const form = event.currentTarget; if (!form.reportValidity()) return;
+  const values = Object.fromEntries(new FormData(form)); const id = values.id; values.tags = values.tags.split(',').map((tag) => tag.trim()).filter(Boolean); values.progress = Number(values.progress);
+  try { await api(id ? `/api/projects/${id}` : '/api/projects', { method: id ? 'PATCH' : 'POST', body: JSON.stringify(values) }); $('#project-modal').close(); toast('پروژه با موفقیت ذخیره شد.'); await loadAll(); } catch (error) { toast('ذخیره پروژه انجام نشد.', true); }
+});
+
+$('#post-form').addEventListener('submit', async (event) => {
+  event.preventDefault(); const form = event.currentTarget; if (!form.reportValidity()) return;
+  try { await api('/api/posts', { method:'POST', body:JSON.stringify(Object.fromEntries(new FormData(form))) }); $('#post-modal').close(); form.reset(); toast('محتوا ذخیره شد.'); await loadAll(); } catch { toast('ذخیره محتوا انجام نشد.', true); }
+});
+
+document.addEventListener('click', (event) => {
+  const nav = event.target.closest('[data-view]'); if (nav) switchView(nav.dataset.view);
+  const go = event.target.closest('[data-go]'); if (go) switchView(go.dataset.go);
+  const edit = event.target.closest('.edit-project'); if (edit) openProjectModal(state.projects.find((item) => item.id === Number(edit.dataset.id)));
+});
+
+document.addEventListener('change', async (event) => {
+  if (event.target.matches('.lead-status')) {
+    try { await api(`/api/leads/${event.target.dataset.id}`, { method:'PATCH', body:JSON.stringify({ status:event.target.value, notes:'' }) }); toast('وضعیت درخواست به‌روزرسانی شد.'); await loadAll(); } catch { toast('تغییر وضعیت انجام نشد.', true); }
+  }
+});
+
+$('.mobile-sidebar-toggle').addEventListener('click', (event) => { const open = !$('#sidebar').classList.contains('open'); $('#sidebar').classList.toggle('open', open); event.currentTarget.setAttribute('aria-expanded', String(open)); });
+$('#refresh-button').addEventListener('click', () => loadAll(true));
+$('#add-project-button').addEventListener('click', () => openProjectModal());
+$('#add-post-button').addEventListener('click', () => $('#post-modal').showModal());
+$('#project-search').addEventListener('input', renderProjects);
+$('#project-category-filter').addEventListener('change', renderProjects);
+$('#lead-search').addEventListener('input', renderLeads);
+$('#lead-status-filter').addEventListener('change', renderLeads);
+$('#health-check-button').addEventListener('click', healthCheck);
+
+switchView(location.hash.replace('#','') || 'overview');
+loadAll();
+healthCheck();

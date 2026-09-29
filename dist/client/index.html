@@ -32,6 +32,7 @@
         <a href="#structure">ساختار اجرایی</a>
         <a href="#insights">دیدگاه‌ها</a>
         <a href="#contact">تماس</a>
+        <a class="admin-link" href="/admin">داشبورد مدیریت</a>
         <a class="nav-cta" href="#invest">سرمایه‌گذاری مشترک</a>
       </nav>
     </div>
@@ -56,14 +57,19 @@
           </dl>
         </div>
 
-        <div class="hero-visual reveal" aria-label="تصویرسازی شهرک صنعتی هوشمند">
-          <div class="visual-frame">
-            <img src="assets/hero-ecosystem.png" alt="تصویرسازی ایزومتریک از شهرک صنعتی سبز و هوشمند با شبکه حمل‌ونقل و فناوری‌های پایدار" width="1536" height="1024">
+        <div class="hero-visual reveal" id="hero-world" aria-label="تصویرسازی پانورامای شهر صنعتی هوشمند">
+          <div class="visual-frame" data-depth="0.025">
+            <img src="assets/hero-panorama-v2.png" alt="پانورامای سه‌بعدی از زیست‌بوم صنعتی سبز، شبکه حمل‌ونقل و زیرساخت‌های هوشمند" width="1536" height="1024">
+            <canvas id="hero-canvas" aria-hidden="true"></canvas>
+            <div class="perspective-grid" aria-hidden="true"></div>
             <span class="signal signal-one" aria-hidden="true"></span>
             <span class="signal signal-two" aria-hidden="true"></span>
-            <div class="visual-label label-one"><span></span> زیرساخت سبز</div>
-            <div class="visual-label label-two"><span></span> شبکه هوشمند</div>
+            <div class="visual-label label-one" data-depth="0.07"><span></span> زیرساخت سبز</div>
+            <div class="visual-label label-two" data-depth="0.11"><span></span> شبکه هوشمند</div>
+            <div class="visual-metric" data-depth="0.09"><small>پایش زنده اکوسیستم</small><strong>۹۸.۷٪</strong><i><b></b></i></div>
           </div>
+          <div class="hero-orbit orbit-a" aria-hidden="true"></div>
+          <div class="hero-orbit orbit-b" aria-hidden="true"></div>
         </div>
       </div>
       <div class="hero-ribbon" aria-hidden="true">
@@ -221,8 +227,8 @@
             <label>بازه سرمایه‌گذاری<select name="range" required><option value="">انتخاب کنید</option><option>تا ۵۰ میلیارد تومان</option><option>۵۰ تا ۲۰۰ میلیارد تومان</option><option>بیش از ۲۰۰ میلیارد تومان</option><option>مشارکت راهبردی</option></select></label>
           </div>
           <button class="button primary form-submit" type="submit">ثبت درخواست گفت‌وگو</button>
-          <p class="form-note">با ثبت این فرم، درخواست شما برای تماس کارشناسی در همین مرورگر آماده می‌شود.</p>
-          <div class="form-success" role="status" aria-live="polite" hidden><strong>درخواست شما ثبت شد.</strong><span>برای اتصال نهایی فرم، اطلاعات مقصد سازمانی را از شما دریافت می‌کنیم.</span></div>
+          <p class="form-note">اطلاعات شما با امنیت ثبت می‌شود و در داشبورد مدیریت قابل پیگیری است.</p>
+          <div class="form-success" role="status" aria-live="polite" hidden><strong>درخواست شما ثبت شد.</strong><span>کارشناسان بانی ارگ پس از بررسی با شما تماس می‌گیرند.</span></div>
         </form>
       </div>
     </section>
@@ -249,8 +255,8 @@
           <p>برای همکاری پروژه‌ای، توسعه مشترک، ارائه فناوری یا دریافت بسته سرمایه‌گذاری با ما در ارتباط باشید.</p>
         </div>
         <div class="contact-options reveal">
-          <a href="mailto:info@example.com"><span>ایمیل سازمانی</span><strong>به‌زودی اعلام می‌شود</strong></a>
-          <a href="tel:+980000000000"><span>تلفن دفتر مرکزی</span><strong>به‌زودی اعلام می‌شود</strong></a>
+          <div><span>ایمیل سازمانی</span><strong>به‌زودی اعلام می‌شود</strong></div>
+          <div><span>تلفن دفتر مرکزی</span><strong>به‌زودی اعلام می‌شود</strong></div>
           <div><span>موقعیت دفتر</span><strong>اطلاعات تکمیلی در حال ثبت</strong></div>
         </div>
       </div>
@@ -261,7 +267,7 @@
     <div class="shell footer-top">
       <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>بانی ارگ</strong><small>مشاغل و زیرساخت‌های هوشمند</small></span></a>
       <p>پل میان نیازهای امروز شهر و استانداردهای فردای صنعت.</p>
-      <a class="back-top" href="#top">بازگشت به بالا <span aria-hidden="true">↑</span></a>
+      <div class="footer-actions"><a href="/admin">ورود به داشبورد</a><a class="back-top" href="#top">بازگشت به بالا <span aria-hidden="true">↑</span></a></div>
     </div>
     <div class="shell footer-bottom"><span>© ۱۴۰۵ بانی ارگ مشاغل</span><span>تمامی حقوق محفوظ است.</span></div>
   </footer>

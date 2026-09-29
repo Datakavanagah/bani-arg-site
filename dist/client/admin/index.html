@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071017">
+  <meta name="robots" content="noindex,nofollow">
+  <title>داشبورد مدیریت | بانی ارگ</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="dashboard-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="admin-brand" href="/" aria-label="مشاهده وب‌سایت">
+        <span class="brand-gem" aria-hidden="true"></span>
+        <span><strong>بانی ارگ</strong><small>مرکز فرماندهی</small></span>
+      </a>
+
+      <nav class="dashboard-nav" aria-label="بخش‌های داشبورد">
+        <button class="nav-item active" type="button" data-view="overview"><span class="nav-icon">◫</span><span>نمای کلی</span></button>
+        <button class="nav-item" type="button" data-view="projects"><span class="nav-icon">◇</span><span>مدیریت پروژه‌ها</span></button>
+        <button class="nav-item" type="button" data-view="leads"><span class="nav-icon">◎</span><span>سرمایه‌گذاران</span><b id="lead-badge" hidden>۰</b></button>
+        <button class="nav-item" type="button" data-view="content"><span class="nav-icon">≡</span><span>محتوا و مقالات</span></button>
+        <button class="nav-item" type="button" data-view="system"><span class="nav-icon">⌁</span><span>وضعیت سامانه</span></button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="live-indicator"><i></i><span>سامانه آنلاین</span></div>
+        <a href="/" target="_blank" rel="noopener">مشاهده سایت <span>↗</span></a>
+      </div>
+    </aside>
+
+    <main class="dashboard-main">
+      <header class="dashboard-header">
+        <button class="mobile-sidebar-toggle" type="button" aria-label="نمایش منوی داشبورد" aria-expanded="false">☰</button>
+        <div><p id="view-eyebrow">داشبورد مدیریت</p><h1 id="view-title">نمای کلی سازمان</h1></div>
+        <div class="header-actions">
+          <button class="icon-button" id="refresh-button" type="button" aria-label="به‌روزرسانی اطلاعات">↻</button>
+          <div class="admin-profile"><span>مدیر</span><i>BA</i></div>
+        </div>
+      </header>
+
+      <div class="connection-banner" id="connection-banner" hidden><strong>ارتباط با سرور برقرار نشد.</strong><span>چند لحظه دیگر دوباره تلاش کنید.</span></div>
+
+      <section class="dashboard-view active" id="view-overview" data-title="نمای کلی سازمان" data-eyebrow="داشبورد مدیریت">
+        <div class="welcome-panel">
+          <div class="welcome-copy"><p>سه‌شنبه، ۷ مهر ۱۴۰۵</p><h2>صبح بخیر؛ وضعیت پروژه‌ها پایدار است.</h2><span>تمام داده‌های این صفحه از پایگاه داده مرکزی خوانده می‌شوند.</span></div>
+          <div class="orbital-scene" aria-hidden="true">
+            <div class="orbital-core"><i></i></div><span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="kpi-card"><div class="kpi-head"><span>کل پروژه‌ها</span><i>◇</i></div><strong id="kpi-projects">—</strong><small><b id="kpi-active">—</b> پروژه فعال یا پایلوت</small></article>
+          <article class="kpi-card cyan"><div class="kpi-head"><span>درخواست سرمایه‌گذاری</span><i>◎</i></div><strong id="kpi-leads">—</strong><small><b id="kpi-new-leads">—</b> درخواست بررسی‌نشده</small></article>
+          <article class="kpi-card"><div class="kpi-head"><span>میانگین پیشرفت</span><i>◔</i></div><strong><span id="kpi-progress">—</span><em>٪</em></strong><small>براساس آخرین وضعیت پروژه‌ها</small></article>
+          <article class="kpi-card"><div class="kpi-head"><span>مقالات منتشرشده</span><i>≡</i></div><strong id="kpi-posts">—</strong><small>از <b id="kpi-all-posts">—</b> محتوای ثبت‌شده</small></article>
+        </div>
+
+        <div class="overview-grid">
+          <article class="panel projects-progress-panel">
+            <div class="panel-head"><div><p>پایش اجرا</p><h3>پیشرفت پروژه‌ها</h3></div><button class="text-button" type="button" data-go="projects">مشاهده همه</button></div>
+            <div class="progress-list" id="overview-progress"><div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div></div>
+          </article>
+
+          <article class="panel category-panel">
+            <div class="panel-head"><div><p>ترکیب سبد</p><h3>توزیع حوزه‌ها</h3></div></div>
+            <div class="donut-wrap"><div class="donut" id="category-donut"><span><strong id="donut-total">۰</strong><small>پروژه</small></span></div></div>
+            <div class="category-legend" id="category-legend"></div>
+          </article>
+
+          <article class="panel recent-leads-panel">
+            <div class="panel-head"><div><p>ورودی جدید</p><h3>آخرین سرمایه‌گذاران</h3></div><button class="text-button" type="button" data-go="leads">مدیریت درخواست‌ها</button></div>
+            <div class="mini-leads" id="recent-leads"><p class="empty-state">هنوز درخواستی ثبت نشده است.</p></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="dashboard-view" id="view-projects" data-title="مدیریت پروژه‌ها" data-eyebrow="برنامه‌ریزی و اجرا">
+        <div class="view-toolbar">
+          <div class="search-box"><span>⌕</span><input id="project-search" type="search" placeholder="جست‌وجوی پروژه..."></div>
+          <div class="toolbar-actions"><select id="project-category-filter" aria-label="فیلتر حوزه"><option value="all">همه حوزه‌ها</option><option value="infra">زیرساختی</option><option value="digital">زیست‌بوم هوشمند</option><option value="deep">فناوری عمیق</option></select><button class="primary-action" id="add-project-button" type="button">پروژه جدید <span>+</span></button></div>
+        </div>
+        <div class="data-panel">
+          <div class="responsive-table">
+            <table><thead><tr><th>پروژه</th><th>حوزه</th><th>وضعیت</th><th>پیشرفت</th><th>آخرین تغییر</th><th></th></tr></thead><tbody id="projects-table-body"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <section class="dashboard-view" id="view-leads" data-title="درخواست‌های سرمایه‌گذاری" data-eyebrow="ارتباط با سرمایه‌گذاران">
+        <div class="view-toolbar">
+          <div class="search-box"><span>⌕</span><input id="lead-search" type="search" placeholder="جست‌وجوی نام، شرکت یا تلفن..."></div>
+          <select id="lead-status-filter" aria-label="فیلتر وضعیت"><option value="all">همه وضعیت‌ها</option><option value="new">جدید</option><option value="reviewing">در حال بررسی</option><option value="contacted">تماس گرفته شد</option><option value="qualified">واجد شرایط</option><option value="closed">بسته‌شده</option></select>
+        </div>
+        <div class="lead-board" id="lead-board"></div>
+      </section>
+
+      <section class="dashboard-view" id="view-content" data-title="محتوا و مقالات" data-eyebrow="مدیریت انتشار">
+        <div class="view-toolbar"><div><h2 class="toolbar-title">کتابخانه محتوا</h2><p class="toolbar-subtitle">مقاله‌ها و یادداشت‌های وب‌سایت را مدیریت کنید.</p></div><button class="primary-action" id="add-post-button" type="button">محتوای جدید <span>+</span></button></div>
+        <div class="content-grid" id="content-grid"></div>
+      </section>
+
+      <section class="dashboard-view" id="view-system" data-title="وضعیت سامانه" data-eyebrow="سلامت فنی">
+        <div class="system-grid">
+          <article class="system-card"><div class="system-icon good">✓</div><div><span>فرانت‌اند</span><strong>فعال و پاسخ‌گو</strong><small>فایل‌های استاتیک و موشن‌ها بارگذاری شده‌اند.</small></div></article>
+          <article class="system-card"><div class="system-icon good">✓</div><div><span>بک‌اند</span><strong id="backend-health">در حال بررسی</strong><small>سرویس API روی Worker اجرا می‌شود.</small></div></article>
+          <article class="system-card"><div class="system-icon good">✓</div><div><span>پایگاه داده</span><strong id="database-health">در حال بررسی</strong><small>داده‌های پروژه و سرنخ‌ها در D1 ذخیره می‌شوند.</small></div></article>
+        </div>
+        <article class="panel endpoint-panel"><div class="panel-head"><div><p>مانیتورینگ</p><h3>آخرین بررسی سلامت</h3></div><button class="primary-action compact" id="health-check-button" type="button">بررسی دوباره</button></div><pre id="health-output">در انتظار پاسخ...</pre></article>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="modal" id="project-modal">
+    <form method="dialog" id="project-form">
+      <div class="modal-head"><div><p>مدیریت پروژه</p><h2 id="project-modal-title">پروژه جدید</h2></div><button class="modal-close" value="cancel" aria-label="بستن">×</button></div>
+      <input type="hidden" name="id">
+      <div class="form-grid"><label>عنوان پروژه<input name="title" required maxlength="120"></label><label>کد پروژه<input name="code" required maxlength="40" dir="ltr"></label></div>
+      <label>عنوان انگلیسی<input name="title_en" maxlength="100" dir="ltr"></label>
+      <label>شرح پروژه<textarea name="summary" required maxlength="700" rows="4"></textarea></label>
+      <div class="form-grid"><label>حوزه<select name="category"><option value="infra">زیرساختی</option><option value="digital">زیست‌بوم هوشمند</option><option value="deep">فناوری عمیق</option></select></label><label>وضعیت<select name="status"><option value="active">در دست اجرا</option><option value="pilot">پایلوت</option><option value="study">مطالعه</option><option value="concept">مفهومی</option><option value="completed">تکمیل‌شده</option><option value="paused">متوقف</option></select></label></div>
+      <div class="form-grid"><label>برچسب وضعیت<input name="status_label" maxlength="60" placeholder="مثلاً در دست اجرا"></label><label>درصد پیشرفت<input name="progress" type="number" min="0" max="100" value="0"></label></div>
+      <label>برچسب‌ها<input name="tags" maxlength="250" placeholder="با ویرگول جدا کنید"></label>
+      <div class="modal-actions"><button class="ghost-action" value="cancel">انصراف</button><button class="primary-action" type="submit" value="default">ذخیره پروژه</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="post-modal">
+    <form method="dialog" id="post-form">
+      <div class="modal-head"><div><p>کتابخانه محتوا</p><h2>محتوای جدید</h2></div><button class="modal-close" value="cancel" aria-label="بستن">×</button></div>
+      <label>عنوان<input name="title" required maxlength="180"></label>
+      <label>خلاصه<textarea name="excerpt" required maxlength="700" rows="5"></textarea></label>
+      <div class="form-grid"><label>دسته‌بندی<input name="category" maxlength="80" value="دیدگاه"></label><label>وضعیت<select name="status"><option value="draft">پیش‌نویس</option><option value="published">انتشار</option></select></label></div>
+      <div class="modal-actions"><button class="ghost-action" value="cancel">انصراف</button><button class="primary-action" type="submit" value="default">ذخیره محتوا</button></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="admin.js"></script>
+</body>
+</html>

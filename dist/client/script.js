@@ -1,0 +1,176 @@
+const header = document.querySelector('.site-header');
+const menuButton = document.querySelector('.menu-toggle');
+const navigation = document.querySelector('.primary-nav');
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const closeMenu = () => {
+  menuButton?.setAttribute('aria-expanded', 'false');
+  navigation?.classList.remove('open');
+  document.body.classList.remove('menu-open');
+};
+
+const syncHeader = () => header?.classList.toggle('scrolled', window.scrollY > 24);
+syncHeader();
+window.addEventListener('scroll', syncHeader, { passive: true });
+
+menuButton?.addEventListener('click', () => {
+  const open = menuButton.getAttribute('aria-expanded') !== 'true';
+  menuButton.setAttribute('aria-expanded', String(open));
+  navigation?.classList.toggle('open', open);
+  document.body.classList.toggle('menu-open', open);
+});
+
+navigation?.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeMenu));
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenu(); });
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((entry) => {
+    if (!entry.isIntersecting) return;
+    entry.target.classList.add('visible');
+    observer.unobserve(entry.target);
+  });
+}, { threshold: 0.12, rootMargin: '0px 0px -50px' });
+
+const observeReveals = (root = document) => {
+  root.querySelectorAll('.reveal:not(.visible)').forEach((element, index) => {
+    element.style.transitionDelay = `${Math.min(index % 4, 3) * 70}ms`;
+    observer.observe(element);
+  });
+};
+observeReveals();
+
+const projectGrid = document.querySelector('.project-grid');
+const filterButtons = [...document.querySelectorAll('.filter-button')];
+let projectCards = [...document.querySelectorAll('.project-card')];
+let activeFilter = 'all';
+const statusClass = { active: 'live', completed: 'live', pilot: 'pilot', study: 'study', concept: 'concept', paused: 'study' };
+const faNumber = (value) => new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(value);
+const escapeHtml = (value = '') => String(value).replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+
+function projectTemplate(project, index) {
+  const tags = Array.isArray(project.tags) ? project.tags : [];
+  const classes = ['project-card', 'reveal'];
+  if (project.featured) classes.push('project-spotlight');
+  if (!project.featured && index === 6) classes.push('project-wide');
+  const symbol = project.featured ? '<div class="project-symbol city" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' : '';
+  const orbit = index === 6 ? '<div class="orbit-graphic" aria-hidden="true"><span></span><span></span><span></span><i></i></div>' : '';
+  return `<article class="${classes.join(' ')}" data-category="${escapeHtml(project.category)}">
+    <div class="project-top"><span class="project-index">${String(index + 1).padStart(2, '0')}</span><span class="status ${statusClass[project.status] || 'study'}">${escapeHtml(project.status_label)}</span></div>
+    ${symbol}
+    <div class="project-content"><p class="project-type">${escapeHtml(project.title_en)}</p><h3>${escapeHtml(project.title)}</h3><p>${escapeHtml(project.summary)}</p><div class="tags">${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div><div class="project-progress"><div><span>پیشرفت پروژه</span><span>${faNumber(project.progress)}٪</span></div><i><b style="width:${Number(project.progress) || 0}%"></b></i></div></div>
+    ${orbit}
+  </article>`;
+}
+
+function filterProjects(filter) {
+  activeFilter = filter;
+  filterButtons.forEach((button) => {
+    const active = button.dataset.filter === filter;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  projectCards.forEach((card) => { card.hidden = filter !== 'all' && card.dataset.category !== filter; });
+}
+
+filterButtons.forEach((button) => button.addEventListener('click', () => filterProjects(button.dataset.filter)));
+
+async function loadProjects() {
+  if (!projectGrid) return;
+  try {
+    const response = await fetch('/api/projects', { headers: { accept: 'application/json' } });
+    if (!response.ok) throw new Error('projects_unavailable');
+    const payload = await response.json();
+    if (!payload.ok || !Array.isArray(payload.data)) throw new Error('invalid_projects');
+    projectGrid.innerHTML = payload.data.map(projectTemplate).join('');
+    projectCards = [...projectGrid.querySelectorAll('.project-card')];
+    observeReveals(projectGrid);
+    filterProjects(activeFilter);
+    const count = document.querySelector('.hero-stats div:nth-child(2) dt');
+    if (count) count.textContent = faNumber(payload.data.length).padStart(2, '۰');
+  } catch {
+    projectCards = [...projectGrid.querySelectorAll('.project-card')];
+  }
+}
+loadProjects();
+
+const form = document.querySelector('#invest-form');
+form?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!form.reportValidity()) return;
+  const button = form.querySelector('.form-submit');
+  const success = form.querySelector('.form-success');
+  form.querySelector('.form-error')?.remove();
+  button.disabled = true;
+  button.textContent = 'در حال ثبت…';
+  const data = Object.fromEntries(new FormData(form).entries());
+  try {
+    const response = await fetch('/api/leads', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(data) });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) throw new Error('submit_failed');
+    form.reset();
+    success.hidden = false;
+    button.textContent = 'درخواست ثبت شد';
+    success.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+  } catch {
+    button.disabled = false;
+    button.textContent = 'تلاش دوباره برای ثبت';
+    const error = document.createElement('p');
+    error.className = 'form-error';
+    error.setAttribute('role', 'alert');
+    error.textContent = 'ثبت درخواست انجام نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.';
+    button.insertAdjacentElement('afterend', error);
+  }
+});
+
+const heroWorld = document.querySelector('#hero-world');
+if (heroWorld && !reduceMotion && matchMedia('(pointer:fine)').matches) {
+  const layers = [...heroWorld.querySelectorAll('[data-depth]')];
+  heroWorld.addEventListener('pointermove', (event) => {
+    const box = heroWorld.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width - .5;
+    const y = (event.clientY - box.top) / box.height - .5;
+    layers.forEach((layer) => {
+      const depth = Number(layer.dataset.depth);
+      layer.style.transform = `translate3d(${x * depth * 420}px, ${y * depth * 260}px, 0) rotateX(${-y * depth * 25}deg) rotateY(${x * depth * 35}deg)`;
+    });
+  });
+  heroWorld.addEventListener('pointerleave', () => layers.forEach((layer) => { layer.style.transform = ''; }));
+}
+
+const canvas = document.querySelector('#hero-canvas');
+if (canvas && !reduceMotion) {
+  const context = canvas.getContext('2d');
+  let width = 0;
+  let height = 0;
+  let nodes = [];
+  const resize = () => {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    nodes = Array.from({ length: Math.max(14, Math.floor(width / 55)) }, () => ({ x: Math.random() * width, y: height * (.28 + Math.random() * .58), vx: -.08 + Math.random() * .16, vy: -.06 + Math.random() * .12, r: .8 + Math.random() * 1.5 }));
+  };
+  const draw = () => {
+    context.clearRect(0, 0, width, height);
+    nodes.forEach((node, index) => {
+      node.x += node.vx; node.y += node.vy;
+      if (node.x < 0 || node.x > width) node.vx *= -1;
+      if (node.y < height * .22 || node.y > height * .92) node.vy *= -1;
+      nodes.slice(index + 1).forEach((other) => {
+        const distance = Math.hypot(node.x - other.x, node.y - other.y);
+        if (distance < 120) {
+          context.strokeStyle = `rgba(55,221,255,${(1 - distance / 120) * .18})`;
+          context.beginPath(); context.moveTo(node.x, node.y); context.lineTo(other.x, other.y); context.stroke();
+        }
+      });
+      context.fillStyle = 'rgba(105,237,255,.7)';
+      context.beginPath(); context.arc(node.x, node.y, node.r, 0, Math.PI * 2); context.fill();
+    });
+    requestAnimationFrame(draw);
+  };
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+  draw();
+}
