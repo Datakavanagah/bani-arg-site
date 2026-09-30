@@ -1,6 +1,9 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const SESSION_COOKIE = "bani_arg_admin";
+const SESSION_TTL_SECONDS = 60 * 60 * 12;
 let seedReady;
+const loginAttempts = new Map();
 
 const PROJECT_SEEDS = [
   ["SAMAN", "مجتمع صنفی صنعتی سامان", "Physical Infrastructure", "هاب ساماندهی صنعتگران اراک؛ انتقال کارگاه‌های آلاینده، استانداردسازی فضای کار و کاهش بار زیست‌محیطی شهر.", "infra", "active", "در دست اجرا", 64, '["توسعه پایدار شهری","زیرساخت سبز"]', 1, 1],
@@ -31,6 +34,94 @@ async function bodyJson(request) {
   const length = Number(request.headers.get("content-length") || 0);
   if (length > 32_000) throw new Error("payload_too_large");
   return request.json();
+}
+
+function encodeBase64Url(value) {
+  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function decodeBase64Url(value) {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
+  const binary = atob(padded);
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+async function hmac(value, secret) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)));
+}
+
+function timingSafeEqual(left, right) {
+  const a = new TextEncoder().encode(String(left));
+  const b = new TextEncoder().encode(String(right));
+  let mismatch = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let index = 0; index < length; index += 1) mismatch |= (a[index % Math.max(a.length, 1)] || 0) ^ (b[index % Math.max(b.length, 1)] || 0);
+  return mismatch === 0;
+}
+
+function cookieValue(request, name) {
+  const cookies = request.headers.get("cookie") || "";
+  for (const item of cookies.split(";")) {
+    const [key, ...parts] = item.trim().split("=");
+    if (key === name) return parts.join("=");
+  }
+  return "";
+}
+
+async function createSession(username, env) {
+  const payload = encodeBase64Url(JSON.stringify({ sub: username, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS }));
+  return `${payload}.${encodeBase64Url(await hmac(payload, env.ADMIN_SESSION_SECRET))}`;
+}
+
+async function isAuthenticated(request, env) {
+  if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD || !env.ADMIN_SESSION_SECRET) return false;
+  const [payload, signature] = cookieValue(request, SESSION_COOKIE).split(".");
+  if (!payload || !signature) return false;
+  try {
+    const expected = encodeBase64Url(await hmac(payload, env.ADMIN_SESSION_SECRET));
+    if (!timingSafeEqual(signature, expected)) return false;
+    const data = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
+    return data.sub === env.ADMIN_USERNAME && Number(data.exp) > Math.floor(Date.now() / 1000);
+  } catch { return false; }
+}
+
+function sessionCookie(token, maxAge = SESSION_TTL_SECONDS) {
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+}
+
+async function handleAuth(request, env, url) {
+  if (!sameOrigin(request)) return json({ ok: false, error: "invalid_origin" }, 403);
+  if (url.pathname === "/api/auth/session" && request.method === "GET") return json({ ok: true, authenticated: await isAuthenticated(request, env) });
+  if (url.pathname === "/api/auth/logout" && request.method === "POST") return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
+  if (url.pathname !== "/api/auth/login" || request.method !== "POST") return json({ ok: false, error: "not_found" }, 404);
+  if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD || !env.ADMIN_SESSION_SECRET) return json({ ok: false, error: "auth_not_configured" }, 503);
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const attempt = loginAttempts.get(ip) || { count: 0, blockedUntil: 0 };
+  if (attempt.blockedUntil > Date.now()) return json({ ok: false, error: "too_many_attempts" }, 429);
+  const input = await bodyJson(request);
+  const username = cleanText(input.username, 100);
+  const password = typeof input.password === "string" ? input.password.slice(0, 300) : "";
+  if (!timingSafeEqual(username, env.ADMIN_USERNAME) || !timingSafeEqual(password, env.ADMIN_PASSWORD)) {
+    const count = attempt.count + 1;
+    loginAttempts.set(ip, count >= 5 ? { count: 0, blockedUntil: Date.now() + 10 * 60 * 1000 } : { count, blockedUntil: 0 });
+    return json({ ok: false, error: "invalid_credentials" }, 401);
+  }
+  loginAttempts.delete(ip);
+  const token = await createSession(env.ADMIN_USERNAME, env);
+  return json({ ok: true }, 200, { "set-cookie": sessionCookie(token) });
+}
+
+function requiresAdminApi(request, url) {
+  if (url.pathname === "/api/dashboard/stats" || url.pathname === "/api/messages") return true;
+  if (url.pathname === "/api/posts" || /^\/api\/posts\//.test(url.pathname)) return true;
+  if (url.pathname === "/api/leads" && request.method === "GET") return true;
+  if (/^\/api\/leads\/\d+$/.test(url.pathname)) return true;
+  if (url.pathname === "/api/projects" && request.method !== "GET") return true;
+  return /^\/api\/projects\/\d+$/.test(url.pathname);
 }
 
 function sameOrigin(request) {
@@ -180,12 +271,18 @@ async function handleApi(request, env, url) {
   return json({ ok: false, error: "not_found" }, 404);
 }
 
-async function staticResponse(request, env, url) {
+async function staticResponse(request, env, url, authenticated) {
   if (!env.ASSETS) return new Response("Assets binding unavailable", { status: 503 });
   let assetRequest = request;
   if (url.pathname === "/admin" || url.pathname === "/admin/") {
+    if (!authenticated) return Response.redirect(`${url.origin}/admin/login`, 302);
     const target = new URL(request.url);
     target.pathname = "/admin/index.html";
+    assetRequest = new Request(target, request);
+  } else if (url.pathname === "/admin/login" || url.pathname === "/admin/login/") {
+    if (authenticated) return Response.redirect(`${url.origin}/admin`, 302);
+    const target = new URL(request.url);
+    target.pathname = "/admin/login.html";
     assetRequest = new Request(target, request);
   }
   const response = await env.ASSETS.fetch(assetRequest);
@@ -202,8 +299,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try {
-      if (url.pathname.startsWith("/api/")) return await handleApi(request, env, url);
-      return await staticResponse(request, env, url);
+      if (url.pathname.startsWith("/api/auth/")) return await handleAuth(request, env, url);
+      const authenticated = await isAuthenticated(request, env);
+      if (url.pathname.startsWith("/api/")) {
+        if (requiresAdminApi(request, url) && !authenticated) return json({ ok: false, error: "authentication_required" }, 401);
+        return await handleApi(request, env, url);
+      }
+      return await staticResponse(request, env, url, authenticated);
     } catch (error) {
       const code = error?.message === "payload_too_large" ? 413 : 500;
       console.error("request_failed", url.pathname, error);

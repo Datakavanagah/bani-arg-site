@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#061017">
+  <meta name="robots" content="noindex,nofollow">
+  <title>ورود امن | مدیریت بانی ارگ</title>
+  <link rel="icon" href="../assets/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="login.css">
+</head>
+<body>
+  <main class="login-shell">
+    <section class="login-card" aria-labelledby="login-title">
+      <a class="login-brand" href="/" aria-label="بازگشت به سایت بانی ارگ"><img src="../assets/bani-arg-logo-light.png" alt="بانی ارگ" width="1536" height="1536"></a>
+      <div class="security-badge"><i></i><span>درگاه امن مدیریت</span></div>
+      <h1 id="login-title">ورود به مرکز مدیریت</h1>
+      <p>برای مشاهده اطلاعات پروژه‌ها و درخواست‌های سرمایه‌گذاری، مشخصات مدیر را وارد کنید.</p>
+      <form id="login-form">
+        <label>نام کاربری<input name="username" autocomplete="username" required autofocus></label>
+        <label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit"><span>ورود امن</span><b aria-hidden="true">←</b></button>
+        <div class="login-error" id="login-error" role="alert" aria-live="polite" hidden></div>
+      </form>
+      <footer><span>نشست شما به‌صورت امن و محدود نگه‌داری می‌شود.</span><a href="/">بازگشت به وب‌سایت</a></footer>
+    </section>
+    <div class="login-visual" aria-hidden="true"><div class="core"><i></i></div><span></span><span></span><span></span></div>
+  </main>
+  <script src="login.js"></script>
+</body>
+</html>

@@ -15,6 +15,7 @@ async function api(path, options = {}) {
     headers: { 'content-type': 'application/json', ...(options.headers || {}) },
   });
   const body = await response.json().catch(() => ({}));
+  if (response.status === 401) { location.replace('/admin/login'); throw new Error('authentication_required'); }
   if (!response.ok || body.ok === false) throw new Error(body.error || `HTTP ${response.status}`);
   return body;
 }
@@ -160,6 +161,10 @@ $('#project-category-filter').addEventListener('change', renderProjects);
 $('#lead-search').addEventListener('input', renderLeads);
 $('#lead-status-filter').addEventListener('change', renderLeads);
 $('#health-check-button').addEventListener('click', healthCheck);
+$('#logout-button').addEventListener('click', async () => {
+  try { await fetch('/api/auth/logout', { method:'POST', headers:{'content-type':'application/json'}, body:'{}' }); }
+  finally { location.replace('/admin/login'); }
+});
 
 switchView(location.hash.replace('#','') || 'overview');
 loadAll();
