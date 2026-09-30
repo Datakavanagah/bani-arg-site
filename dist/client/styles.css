@@ -70,8 +70,8 @@ img { display: block; max-width: 100%; }
 
 .nav-wrap { height: 86px; display: flex; align-items: center; justify-content: space-between; gap: 28px; }
 .brand { display: inline-flex; align-items: center; gap: 12px; flex: 0 0 auto; }
-.brand-logo { width: auto; height: 82px; object-fit: contain; filter: drop-shadow(0 10px 24px rgba(0,0,0,.32)); }
-.footer-brand .brand-logo { height: 138px; }
+.brand-logo { width: auto; height: 100px; object-fit: contain; filter: drop-shadow(0 0 18px rgba(121,237,255,.18)) drop-shadow(0 12px 28px rgba(0,0,0,.36)); }
+.footer-brand .brand-logo { height: 170px; }
 .brand > span:last-child { display: flex; flex-direction: column; line-height: 1.3; }
 .brand strong { font-size: 1.12rem; font-weight: 900; letter-spacing: -.02em; }
 .brand small { color: #91a9b4; font-size: .7rem; }
@@ -344,8 +344,8 @@ img { display: block; max-width: 100%; }
 }
 
 @media (max-width: 560px) {
-  .brand-logo { height: 68px; }
-  .footer-brand .brand-logo { height: 116px; }
+  .brand-logo { height: 78px; }
+  .footer-brand .brand-logo { height: 132px; }
   .brand small { display: none; }
   .hero-lead { font-size: .96rem; }
   .hero-actions { align-items: stretch; flex-direction: column; gap: 15px; }
@@ -487,7 +487,7 @@ img { display: block; max-width: 100%; }
 
 @media (max-width: 1050px) {
   .nav-wrap { height: 94px; }
-  .brand-logo { height: 74px; }
+  .brand-logo { height: 86px; }
   .hero-layout { grid-template-columns: 1fr; }
   .hero-copy { max-width: 780px; padding-bottom: 0; }
   .hero-visual { width: 100%; max-width: 900px; min-height: 520px; margin-top: 14px; }
@@ -499,7 +499,7 @@ img { display: block; max-width: 100%; }
   .admin-link { border-top: 1px solid rgba(255,255,255,.08); margin-top: 10px; }
   .site-header { background: rgba(3,13,20,.88); backdrop-filter: blur(16px); }
   .nav-wrap { height: 82px; }
-  .brand-logo { height: 66px; }
+  .brand-logo { height: 76px; }
   .hero { min-height: auto; padding: 122px 0 78px; }
   .hero-layout { width: min(100% - 32px, var(--max)); }
   .hero h1 { font-size: clamp(2.75rem, 10vw, 4.2rem); }
