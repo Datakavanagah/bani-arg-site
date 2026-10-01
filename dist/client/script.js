@@ -242,7 +242,7 @@ if (heroWorld && !reduceMotion && matchMedia('(pointer:fine)').matches && matchM
 }
 
 const canvas = document.querySelector('#hero-canvas');
-const enableAmbientCanvas = false;
+const enableAmbientCanvas = true;
 if (canvas && enableAmbientCanvas && !reduceMotion && matchMedia('(min-width: 1200px)').matches) {
   const context = canvas.getContext('2d');
   let width = 0;
@@ -266,11 +266,11 @@ if (canvas && enableAmbientCanvas && !reduceMotion && matchMedia('(min-width: 12
       nodes.slice(index + 1).forEach((other) => {
         const distance = Math.hypot(node.x - other.x, node.y - other.y);
         if (distance < 120) {
-          context.strokeStyle = `rgba(55,221,255,${(1 - distance / 120) * .18})`;
+          context.strokeStyle = `rgba(242,207,107,${(1 - distance / 120) * .2})`;
           context.beginPath(); context.moveTo(node.x, node.y); context.lineTo(other.x, other.y); context.stroke();
         }
       });
-      context.fillStyle = 'rgba(105,237,255,.7)';
+      context.fillStyle = 'rgba(255,240,166,.76)';
       context.beginPath(); context.arc(node.x, node.y, node.r, 0, Math.PI * 2); context.fill();
     });
     requestAnimationFrame(draw);
@@ -278,4 +278,88 @@ if (canvas && enableAmbientCanvas && !reduceMotion && matchMedia('(min-width: 12
   new ResizeObserver(resize).observe(canvas);
   resize();
   draw();
+}
+
+// Cinematic interaction layer. Everything here is progressively enhanced and
+// disabled for touch devices or visitors who prefer reduced motion.
+const progressBar = document.querySelector('.site-progress i');
+const syncProgress = () => {
+  const scrollable = document.documentElement.scrollHeight - innerHeight;
+  const progress = scrollable > 0 ? Math.min(1, scrollY / scrollable) : 0;
+  if (progressBar) progressBar.style.transform = `scaleX(${progress})`;
+};
+syncProgress();
+window.addEventListener('scroll', syncProgress, { passive: true });
+
+document.querySelectorAll('.reveal').forEach((element, index) => {
+  element.style.setProperty('--reveal-delay', `${Math.min(index % 5, 4) * 70}ms`);
+});
+
+const counterObserver = new IntersectionObserver((entries, counterWatch) => {
+  entries.forEach((entry) => {
+    if (!entry.isIntersecting) return;
+    const element = entry.target;
+    const target = Number(element.dataset.count || 0);
+    if (reduceMotion || !target) {
+      element.textContent = String(target).padStart(2, '0').replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[digit]);
+    } else {
+      const started = performance.now();
+      const tick = (now) => {
+        const ratio = Math.min(1, (now - started) / 900);
+        const eased = 1 - Math.pow(1 - ratio, 3);
+        element.textContent = String(Math.round(target * eased)).padStart(2, '0').replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[digit]);
+        if (ratio < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+    counterWatch.unobserve(element);
+  });
+}, { threshold: .8 });
+document.querySelectorAll('[data-count]').forEach((counter) => counterObserver.observe(counter));
+
+if (!reduceMotion && matchMedia('(pointer:fine)').matches) {
+  const aura = document.querySelector('.cursor-aura');
+  let auraX = innerWidth / 2;
+  let auraY = innerHeight / 2;
+  let targetX = auraX;
+  let targetY = auraY;
+  window.addEventListener('pointermove', (event) => {
+    targetX = event.clientX;
+    targetY = event.clientY;
+    document.documentElement.style.setProperty('--pointer-x', `${event.clientX}px`);
+    document.documentElement.style.setProperty('--pointer-y', `${event.clientY}px`);
+  }, { passive: true });
+  const animateAura = () => {
+    auraX += (targetX - auraX) * .14;
+    auraY += (targetY - auraY) * .14;
+    if (aura) aura.style.transform = `translate3d(${auraX}px,${auraY}px,0)`;
+    requestAnimationFrame(animateAura);
+  };
+  requestAnimationFrame(animateAura);
+
+  const enhancedCards = new WeakSet();
+  const enhanceTilt = (card) => {
+    if (enhancedCards.has(card)) return;
+    enhancedCards.add(card);
+    card.addEventListener('pointermove', (event) => {
+      const rect = card.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width;
+      const y = (event.clientY - rect.top) / rect.height;
+      card.style.setProperty('--card-x', `${x * 100}%`);
+      card.style.setProperty('--card-y', `${y * 100}%`);
+      card.style.transform = `perspective(900px) rotateX(${(0.5 - y) * 4}deg) rotateY(${(x - 0.5) * 5}deg) translateY(-7px)`;
+    });
+    card.addEventListener('pointerleave', () => { card.style.transform = ''; });
+  };
+  const scanCards = (root = document) => root.querySelectorAll('.project-card,.domain-card,.insight-card,.org-grid article').forEach(enhanceTilt);
+  scanCards();
+  new MutationObserver(() => scanCards()).observe(document.querySelector('main'), { childList: true, subtree: true });
+
+  document.querySelectorAll('.button,.nav-cta').forEach((button) => {
+    button.addEventListener('pointermove', (event) => {
+      const rect = button.getBoundingClientRect();
+      button.style.transform = `translate(${(event.clientX - rect.left - rect.width / 2) * .08}px,${(event.clientY - rect.top - rect.height / 2) * .12}px)`;
+    });
+    button.addEventListener('pointerleave', () => { button.style.transform = ''; });
+  });
 }
