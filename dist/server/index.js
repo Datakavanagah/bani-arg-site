@@ -255,6 +255,11 @@ async function handleApi(request, env, url) {
     return json({ ok: true, data: await listProjects(env) });
   }
 
+  if (url.pathname === "/api/insights" && request.method === "GET") {
+    const result = await env.DB.prepare("SELECT id,title,excerpt,category,published_at FROM posts WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT 6").all();
+    return json({ ok: true, data: result.results || [] });
+  }
+
   if (url.pathname === "/api/projects" && request.method === "POST") {
     const input = await bodyJson(request);
     const code = cleanText(input.code, 40).toUpperCase().replace(/[^A-Z0-9-]/g, "-");

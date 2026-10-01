@@ -39,12 +39,15 @@ menuButton?.addEventListener('click', () => {
 });
 
 const navLinks = [...(navigation?.querySelectorAll('a[data-section]') || [])];
-const setActiveSection = (id) => navLinks.forEach((link) => {
-  const active = link.dataset.section === id;
-  link.classList.toggle('active', active);
-  if (active) link.setAttribute('aria-current', 'page');
-  else link.removeAttribute('aria-current');
-});
+const setActiveSection = (id) => {
+  const visibleSection = ({ about: 'home', insights: 'contact' })[id] || id;
+  navLinks.forEach((link) => {
+    const active = link.dataset.section === visibleSection;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+};
 
 navLinks.forEach((link) => link.addEventListener('click', (event) => {
   const target = document.getElementById(link.dataset.section);
@@ -158,6 +161,41 @@ async function loadProjects() {
   }
 }
 loadProjects();
+
+const insightGrid = document.querySelector('.insight-grid');
+
+function insightTemplate(post, index) {
+  const number = String(index + 1).padStart(2, '0');
+  const visual = ['visual-a', 'visual-b', 'visual-c'][index % 3];
+  return `<article class="insight-card reveal">
+    <div class="insight-visual ${visual}" aria-hidden="true"><span>${number}</span></div>
+    <div><p>${escapeHtml(post.category || 'دیدگاه')}</p><h3>${escapeHtml(post.title)}</h3><span class="insight-excerpt">${escapeHtml(post.excerpt || '')}</span><a href="#contact">درخواست دریافت یادداشت <span aria-hidden="true">←</span></a></div>
+  </article>`;
+}
+
+async function loadInsights() {
+  if (!insightGrid) return;
+  const fallbackMarkup = insightGrid.innerHTML;
+  insightGrid.classList.add('loading');
+  insightGrid.setAttribute('aria-busy', 'true');
+  insightGrid.innerHTML = Array.from({ length: 3 }, () => `<article class="insight-skeleton" aria-hidden="true"><i></i><span></span><b></b><b></b><em></em></article>`).join('');
+  try {
+    const response = await fetch('/api/insights', { headers: { accept: 'application/json' } });
+    if (!response.ok) throw new Error('insights_unavailable');
+    const payload = await response.json();
+    if (!payload.ok || !Array.isArray(payload.data) || payload.data.length === 0) throw new Error('invalid_insights');
+    insightGrid.classList.remove('loading');
+    insightGrid.removeAttribute('aria-busy');
+    insightGrid.innerHTML = payload.data.map(insightTemplate).join('');
+    observeReveals(insightGrid);
+  } catch {
+    insightGrid.classList.remove('loading');
+    insightGrid.removeAttribute('aria-busy');
+    insightGrid.innerHTML = fallbackMarkup;
+    observeReveals(insightGrid);
+  }
+}
+loadInsights();
 
 const form = document.querySelector('#invest-form');
 form?.addEventListener('submit', async (event) => {
