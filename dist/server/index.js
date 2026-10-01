@@ -54,6 +54,38 @@ async function hmac(value, secret) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)));
 }
 
+async function hashPassword(password, salt = crypto.getRandomValues(new Uint8Array(16))) {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 210_000 }, material, 256);
+  return `pbkdf2$210000$${encodeBase64Url(salt)}$${encodeBase64Url(new Uint8Array(bits))}`;
+}
+
+async function verifyPassword(password, encoded) {
+  const [algorithm, iterations, salt, expected] = String(encoded || "").split("$");
+  if (algorithm !== "pbkdf2" || iterations !== "210000" || !salt || !expected) return false;
+  const actual = await hashPassword(password, decodeBase64Url(salt));
+  return timingSafeEqual(actual, encoded);
+}
+
+async function getAuthConfig(env) {
+  const fallback = { username: env.ADMIN_USERNAME || "", passwordHash: "", password: env.ADMIN_PASSWORD || "", version: "env-1" };
+  if (!env.DB) return fallback;
+  try {
+    const result = await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('admin_username','admin_password_hash','admin_auth_version')").all();
+    const values = Object.fromEntries((result.results || []).map((row) => [row.key, row.value]));
+    if (!values.admin_username || !values.admin_password_hash) return fallback;
+    return { username: values.admin_username, passwordHash: values.admin_password_hash, password: "", version: values.admin_auth_version || "db-1" };
+  } catch (error) {
+    console.error("auth_settings_read_failed", error);
+    return fallback;
+  }
+}
+
+async function credentialsMatch(username, password, config) {
+  if (!timingSafeEqual(username, config.username)) return false;
+  return config.passwordHash ? verifyPassword(password, config.passwordHash) : timingSafeEqual(password, config.password);
+}
+
 function timingSafeEqual(left, right) {
   const a = new TextEncoder().encode(String(left));
   const b = new TextEncoder().encode(String(right));
@@ -72,20 +104,21 @@ function cookieValue(request, name) {
   return "";
 }
 
-async function createSession(username, env) {
-  const payload = encodeBase64Url(JSON.stringify({ sub: username, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS }));
+async function createSession(username, version, env) {
+  const payload = encodeBase64Url(JSON.stringify({ sub: username, ver: version, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS }));
   return `${payload}.${encodeBase64Url(await hmac(payload, env.ADMIN_SESSION_SECRET))}`;
 }
 
 async function isAuthenticated(request, env) {
-  if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD || !env.ADMIN_SESSION_SECRET) return false;
+  if (!env.ADMIN_SESSION_SECRET) return false;
   const [payload, signature] = cookieValue(request, SESSION_COOKIE).split(".");
   if (!payload || !signature) return false;
   try {
     const expected = encodeBase64Url(await hmac(payload, env.ADMIN_SESSION_SECRET));
     if (!timingSafeEqual(signature, expected)) return false;
     const data = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
-    return data.sub === env.ADMIN_USERNAME && Number(data.exp) > Math.floor(Date.now() / 1000);
+    const config = await getAuthConfig(env);
+    return timingSafeEqual(data.sub, config.username) && timingSafeEqual(data.ver || "env-1", config.version) && Number(data.exp) > Math.floor(Date.now() / 1000);
   } catch { return false; }
 }
 
@@ -95,23 +128,50 @@ function sessionCookie(token, maxAge = SESSION_TTL_SECONDS) {
 
 async function handleAuth(request, env, url) {
   if (!sameOrigin(request)) return json({ ok: false, error: "invalid_origin" }, 403);
-  if (url.pathname === "/api/auth/session" && request.method === "GET") return json({ ok: true, authenticated: await isAuthenticated(request, env) });
+  if (url.pathname === "/api/auth/session" && request.method === "GET") {
+    const authenticated = await isAuthenticated(request, env);
+    const config = authenticated ? await getAuthConfig(env) : null;
+    return json({ ok: true, authenticated, username: config?.username || null });
+  }
   if (url.pathname === "/api/auth/logout" && request.method === "POST") return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
+
+  if (url.pathname === "/api/auth/credentials" && request.method === "POST") {
+    if (!await isAuthenticated(request, env)) return json({ ok: false, error: "authentication_required" }, 401);
+    if (!env.DB) return json({ ok: false, error: "database_unavailable" }, 503);
+    const input = await bodyJson(request);
+    const username = cleanText(input.username, 100);
+    const currentPassword = typeof input.current_password === "string" ? input.current_password.slice(0, 300) : "";
+    const newPassword = typeof input.new_password === "string" ? input.new_password.slice(0, 300) : "";
+    if (username.length < 4 || newPassword.length < 8 || newPassword.length > 128) return json({ ok: false, error: "invalid_credentials_format" }, 422);
+    const current = await getAuthConfig(env);
+    if (!await credentialsMatch(current.username, currentPassword, current)) return json({ ok: false, error: "current_password_invalid" }, 403);
+    const passwordHash = await hashPassword(newPassword);
+    const version = encodeBase64Url(crypto.getRandomValues(new Uint8Array(18)));
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR REPLACE INTO settings (key,value,updated_at) VALUES ('admin_username',?,CURRENT_TIMESTAMP)").bind(username),
+      env.DB.prepare("INSERT OR REPLACE INTO settings (key,value,updated_at) VALUES ('admin_password_hash',?,CURRENT_TIMESTAMP)").bind(passwordHash),
+      env.DB.prepare("INSERT OR REPLACE INTO settings (key,value,updated_at) VALUES ('admin_auth_version',?,CURRENT_TIMESTAMP)").bind(version),
+    ]);
+    const token = await createSession(username, version, env);
+    return json({ ok: true, username }, 200, { "set-cookie": sessionCookie(token) });
+  }
+
   if (url.pathname !== "/api/auth/login" || request.method !== "POST") return json({ ok: false, error: "not_found" }, 404);
-  if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD || !env.ADMIN_SESSION_SECRET) return json({ ok: false, error: "auth_not_configured" }, 503);
+  if (!env.ADMIN_SESSION_SECRET) return json({ ok: false, error: "auth_not_configured" }, 503);
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   const attempt = loginAttempts.get(ip) || { count: 0, blockedUntil: 0 };
   if (attempt.blockedUntil > Date.now()) return json({ ok: false, error: "too_many_attempts" }, 429);
   const input = await bodyJson(request);
   const username = cleanText(input.username, 100);
   const password = typeof input.password === "string" ? input.password.slice(0, 300) : "";
-  if (!timingSafeEqual(username, env.ADMIN_USERNAME) || !timingSafeEqual(password, env.ADMIN_PASSWORD)) {
+  const config = await getAuthConfig(env);
+  if (!config.username || !await credentialsMatch(username, password, config)) {
     const count = attempt.count + 1;
     loginAttempts.set(ip, count >= 5 ? { count: 0, blockedUntil: Date.now() + 10 * 60 * 1000 } : { count, blockedUntil: 0 });
     return json({ ok: false, error: "invalid_credentials" }, 401);
   }
   loginAttempts.delete(ip);
-  const token = await createSession(env.ADMIN_USERNAME, env);
+  const token = await createSession(config.username, config.version, env);
   return json({ ok: true }, 200, { "set-cookie": sessionCookie(token) });
 }
 

@@ -20,6 +20,13 @@ async function api(path, options = {}) {
   return body;
 }
 
+async function loadAdminProfile() {
+  try {
+    const session = await api('/api/auth/session');
+    if (session.username) $('#admin-username').value = session.username;
+  } catch { /* api redirects when the session has expired */ }
+}
+
 function toast(message, error = false) {
   const node = $('#toast');
   node.textContent = message;
@@ -140,6 +147,32 @@ $('#post-form').addEventListener('submit', async (event) => {
   try { await api('/api/posts', { method:'POST', body:JSON.stringify(Object.fromEntries(new FormData(form))) }); $('#post-modal').close(); form.reset(); toast('محتوا ذخیره شد.'); await loadAll(); } catch { toast('ذخیره محتوا انجام نشد.', true); }
 });
 
+$('#credentials-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+  const values = Object.fromEntries(new FormData(form));
+  if (values.new_password !== values.confirm_password) {
+    toast('تکرار رمز عبور با رمز جدید یکسان نیست.', true);
+    return;
+  }
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = 'در حال ذخیره…';
+  try {
+    const result = await api('/api/auth/credentials', { method:'POST', body:JSON.stringify({ username:values.username, current_password:values.current_password, new_password:values.new_password }) });
+    form.reset();
+    $('#admin-username').value = result.username;
+    toast('اطلاعات ورود تغییر کرد و نشست‌های قبلی بسته شدند.');
+  } catch (error) {
+    const messages = { current_password_invalid:'رمز عبور فعلی صحیح نیست.', invalid_credentials_format:'نام کاربری یا رمز جدید معتبر نیست.' };
+    toast(messages[error.message] || 'تغییر اطلاعات ورود انجام نشد.', true);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'ذخیره اطلاعات ورود';
+  }
+});
+
 document.addEventListener('click', (event) => {
   const nav = event.target.closest('[data-view]'); if (nav) switchView(nav.dataset.view);
   const go = event.target.closest('[data-go]'); if (go) switchView(go.dataset.go);
@@ -169,3 +202,4 @@ $('#logout-button').addEventListener('click', async () => {
 switchView(location.hash.replace('#','') || 'overview');
 loadAll();
 healthCheck();
+loadAdminProfile();

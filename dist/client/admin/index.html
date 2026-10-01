@@ -27,6 +27,7 @@
         <button class="nav-item" type="button" data-view="projects"><span class="nav-icon">◇</span><span>مدیریت پروژه‌ها</span></button>
         <button class="nav-item" type="button" data-view="leads"><span class="nav-icon">◎</span><span>سرمایه‌گذاران</span><b id="lead-badge" hidden>۰</b></button>
         <button class="nav-item" type="button" data-view="content"><span class="nav-icon">≡</span><span>محتوا و مقالات</span></button>
+        <button class="nav-item" type="button" data-view="settings"><span class="nav-icon">⚙</span><span>تنظیمات مدیریت</span></button>
         <button class="nav-item" type="button" data-view="system"><span class="nav-icon">⌁</span><span>وضعیت سامانه</span></button>
       </nav>
 
@@ -106,6 +107,28 @@
       <section class="dashboard-view" id="view-content" data-title="محتوا و مقالات" data-eyebrow="مدیریت انتشار">
         <div class="view-toolbar"><div><h2 class="toolbar-title">کتابخانه محتوا</h2><p class="toolbar-subtitle">مقاله‌ها و یادداشت‌های وب‌سایت را مدیریت کنید.</p></div><button class="primary-action" id="add-post-button" type="button">محتوای جدید <span>+</span></button></div>
         <div class="content-grid" id="content-grid"></div>
+      </section>
+
+      <section class="dashboard-view" id="view-settings" data-title="تنظیمات مدیریت" data-eyebrow="امنیت و حساب کاربری">
+        <div class="settings-layout">
+          <article class="panel credentials-panel">
+            <div class="panel-head"><div><p>حساب مدیر</p><h3>تغییر نام کاربری و رمز عبور</h3></div><span class="security-chip">اتصال امن</span></div>
+            <form id="credentials-form" class="credentials-form" autocomplete="off">
+              <label>نام کاربری جدید<input name="username" id="admin-username" minlength="4" maxlength="100" autocomplete="username" required dir="ltr"></label>
+              <label>رمز عبور فعلی<input name="current_password" type="password" maxlength="300" autocomplete="current-password" required dir="ltr"></label>
+              <div class="form-grid">
+                <label>رمز عبور جدید<input name="new_password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required dir="ltr"></label>
+                <label>تکرار رمز عبور جدید<input name="confirm_password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required dir="ltr"></label>
+              </div>
+              <p class="form-note">رمز عبور باید حداقل ۸ نویسه داشته باشد. پس از ذخیره، تمام نشست‌های قبلی مدیریت از اعتبار خارج می‌شوند.</p>
+              <button class="primary-action credentials-submit" type="submit">ذخیره اطلاعات ورود</button>
+            </form>
+          </article>
+          <aside class="security-guide">
+            <span>راهنمای امنیت</span><h2>حساب مدیریت را ایمن نگه دارید</h2>
+            <ul><li>از رمز اختصاصی و غیرقابل حدس استفاده کنید.</li><li>رمز را در پیام‌رسان یا مرورگر عمومی ذخیره نکنید.</li><li>پس از کار، از گزینه «خروج امن» استفاده کنید.</li></ul>
+          </aside>
+        </div>
       </section>
 
       <section class="dashboard-view" id="view-system" data-title="وضعیت سامانه" data-eyebrow="سلامت فنی">
