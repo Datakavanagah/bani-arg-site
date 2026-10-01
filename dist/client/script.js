@@ -2,6 +2,24 @@ const header = document.querySelector('.site-header');
 const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('.primary-nav');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pageLoader = document.querySelector('#site-loader');
+const loaderStartedAt = performance.now();
+let loaderDismissQueued = false;
+
+const dismissLoader = () => {
+  if (loaderDismissQueued) return;
+  loaderDismissQueued = true;
+  const remaining = Math.max(0, 420 - (performance.now() - loaderStartedAt));
+  window.setTimeout(() => {
+    document.documentElement.classList.remove('is-loading');
+    pageLoader?.classList.add('done');
+    window.setTimeout(() => pageLoader?.remove(), reduceMotion ? 0 : 360);
+  }, reduceMotion ? 0 : remaining);
+};
+
+if (document.readyState === 'complete') dismissLoader();
+else window.addEventListener('load', dismissLoader, { once: true });
+window.setTimeout(dismissLoader, 4500);
 
 const closeMenu = () => {
   menuButton?.setAttribute('aria-expanded', 'false');
@@ -171,7 +189,7 @@ form?.addEventListener('submit', async (event) => {
 });
 
 const heroWorld = document.querySelector('#hero-world');
-if (heroWorld && !reduceMotion && matchMedia('(pointer:fine)').matches) {
+if (heroWorld && !reduceMotion && matchMedia('(pointer:fine)').matches && matchMedia('(min-width: 1200px)').matches) {
   const layers = [...heroWorld.querySelectorAll('[data-depth]')];
   heroWorld.addEventListener('pointermove', (event) => {
     const box = heroWorld.getBoundingClientRect();
@@ -179,14 +197,15 @@ if (heroWorld && !reduceMotion && matchMedia('(pointer:fine)').matches) {
     const y = (event.clientY - box.top) / box.height - .5;
     layers.forEach((layer) => {
       const depth = Number(layer.dataset.depth);
-      layer.style.transform = `translate3d(${x * depth * 420}px, ${y * depth * 260}px, 0) rotateX(${-y * depth * 25}deg) rotateY(${x * depth * 35}deg)`;
+      layer.style.transform = `translate3d(${x * depth * 120}px, ${y * depth * 80}px, 0)`;
     });
   });
   heroWorld.addEventListener('pointerleave', () => layers.forEach((layer) => { layer.style.transform = ''; }));
 }
 
 const canvas = document.querySelector('#hero-canvas');
-if (canvas && !reduceMotion) {
+const enableAmbientCanvas = false;
+if (canvas && enableAmbientCanvas && !reduceMotion && matchMedia('(min-width: 1200px)').matches) {
   const context = canvas.getContext('2d');
   let width = 0;
   let height = 0;
