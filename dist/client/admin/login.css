@@ -1,12 +1,14 @@
-:root { --cyan:#54e4ff; --ink:#061017; --panel:#0a1d27; }
+@font-face { font-family:"IRYekan"; src:url("../assets/fonts/IRYekan.ttf") format("truetype"); font-weight:400; font-display:swap; }
+@font-face { font-family:"IRYekan"; src:url("../assets/fonts/IRYekanBold.ttf") format("truetype"); font-weight:700 900; font-display:swap; }
+:root { --cyan:#d4ad54; --ink:#061017; --panel:#0a1d27; }
 * { box-sizing:border-box; }
 html { color-scheme:dark; }
-body { margin:0; min-width:320px; min-height:100vh; display:grid; place-items:center; overflow-x:hidden; color:#fff; background:radial-gradient(circle at 22% 28%,rgba(15,145,207,.2),transparent 30%),radial-gradient(circle at 80% 85%,rgba(18,96,180,.18),transparent 32%),linear-gradient(145deg,#031018,#071a24 58%,#041018); font-family:"Vazirmatn",Tahoma,sans-serif; }
+body { margin:0; min-width:320px; min-height:100vh; display:grid; place-items:center; overflow-x:hidden; color:#fff; background:radial-gradient(circle at 22% 28%,rgba(21,54,119,.45),transparent 32%),radial-gradient(circle at 80% 85%,rgba(212,173,84,.13),transparent 32%),linear-gradient(145deg,#06132f,#0b214c 58%,#071631); font-family:"IRYekan","Vazirmatn",Tahoma,sans-serif; }
 body::before { content:""; position:fixed; inset:0; opacity:.13; background-image:linear-gradient(rgba(83,220,247,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(83,220,247,.12) 1px,transparent 1px); background-size:64px 64px; mask-image:radial-gradient(circle at center,#000,transparent 78%); pointer-events:none; }
 .login-shell { position:relative; width:min(1040px,calc(100% - 32px)); min-height:640px; display:grid; grid-template-columns:minmax(420px,520px) 1fr; align-items:center; gap:70px; }
 .login-card { position:relative; z-index:2; padding:38px 42px 32px; border:1px solid rgba(104,226,250,.18); border-radius:30px 8px 30px 8px; background:linear-gradient(145deg,rgba(12,34,45,.94),rgba(5,20,29,.96)); box-shadow:0 35px 100px rgba(0,0,0,.46),inset 0 1px rgba(255,255,255,.04); backdrop-filter:blur(20px); }
-.login-brand { display:inline-flex; }
-.login-brand img { width:auto; height:126px; filter:drop-shadow(0 0 22px rgba(84,228,255,.16)); }
+.login-brand { display:inline-flex; padding:8px 18px; border:1px solid rgba(212,173,84,.45); border-radius:20px 6px; background:rgba(255,255,255,.98); box-shadow:0 16px 38px rgba(0,0,0,.25),0 0 0 5px rgba(212,173,84,.07); }
+.login-brand img { width:auto; height:118px; }
 .security-badge { display:flex; align-items:center; gap:9px; margin-top:18px; color:#7eeaff; font-size:.78rem; font-weight:800; }
 .security-badge i { width:7px; height:7px; border-radius:50%; background:var(--cyan); box-shadow:0 0 14px var(--cyan); }
 h1 { margin:10px 0 8px; font-size:clamp(2rem,4vw,3rem); letter-spacing:-.04em; }
@@ -15,7 +17,7 @@ form { display:grid; gap:16px; }
 label { display:grid; gap:7px; color:#b7c9d0; font-size:.82rem; font-weight:700; }
 input { width:100%; min-height:52px; padding:0 15px; border:1px solid rgba(140,206,220,.16); border-radius:12px; outline:0; color:#fff; background:rgba(255,255,255,.045); font:inherit; transition:.2s ease; }
 input:focus { border-color:rgba(84,228,255,.65); box-shadow:0 0 0 4px rgba(84,228,255,.08); }
-button { min-height:54px; margin-top:4px; display:flex; align-items:center; justify-content:center; gap:12px; border:0; border-radius:13px; color:#031117; background:linear-gradient(135deg,#7ceeff,#2ac8ec); box-shadow:0 16px 36px rgba(32,217,255,.18); font:800 1rem "Vazirmatn",sans-serif; cursor:pointer; transition:.2s ease; }
+button { min-height:54px; margin-top:4px; display:flex; align-items:center; justify-content:center; gap:12px; border:0; border-radius:13px; color:#102653; background:linear-gradient(135deg,#f0d183,#d4ad54); box-shadow:0 16px 36px rgba(212,173,84,.2); font:800 1rem "IRYekan",sans-serif; cursor:pointer; transition:.2s ease; }
 button:hover { transform:translateY(-2px); box-shadow:0 20px 44px rgba(32,217,255,.28); }
 button:disabled { opacity:.7; cursor:wait; transform:none; }
 .login-error { padding:11px 13px; border:1px solid rgba(255,117,117,.22); border-radius:10px; color:#ffc1c1; background:rgba(157,31,31,.13); font-size:.8rem; }

@@ -1,9 +1,17 @@
+@font-face { font-family:"IRYekan"; src:url("../assets/fonts/IRYekan.ttf") format("truetype"); font-weight:400; font-display:swap; }
+@font-face { font-family:"IRYekan"; src:url("../assets/fonts/IRYekanBold.ttf") format("truetype"); font-weight:700 900; font-display:swap; }
+body,button,input,select,textarea { font-family:"IRYekan","Vazirmatn",Tahoma,sans-serif; }
+
 .admin-brand > img {
-  width: 62px;
-  height: 62px;
+  width: 74px;
+  height: 74px;
   flex: 0 0 auto;
   object-fit: contain;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .28));
+  padding: 5px;
+  border: 1px solid rgba(212, 173, 84, .45);
+  border-radius: 16px 5px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .3), 0 0 0 4px rgba(212, 173, 84, .08);
 }
 
 .admin-profile i { overflow: hidden; }

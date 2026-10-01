@@ -20,7 +20,39 @@ menuButton?.addEventListener('click', () => {
   document.body.classList.toggle('menu-open', open);
 });
 
-navigation?.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeMenu));
+const navLinks = [...(navigation?.querySelectorAll('a[data-section]') || [])];
+const setActiveSection = (id) => navLinks.forEach((link) => {
+  const active = link.dataset.section === id;
+  link.classList.toggle('active', active);
+  if (active) link.setAttribute('aria-current', 'page');
+  else link.removeAttribute('aria-current');
+});
+
+navLinks.forEach((link) => link.addEventListener('click', (event) => {
+  const target = document.getElementById(link.dataset.section);
+  if (!target) return;
+  event.preventDefault();
+  closeMenu();
+  setActiveSection(link.dataset.section);
+  target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  if (!reduceMotion) {
+    target.classList.remove('section-entering');
+    requestAnimationFrame(() => target.classList.add('section-entering'));
+    window.setTimeout(() => target.classList.remove('section-entering'), 220);
+  }
+  history.replaceState(null, '', `#${link.dataset.section}`);
+}));
+
+const sectionObserver = new IntersectionObserver((entries) => {
+  const visible = entries
+    .filter((entry) => entry.isIntersecting)
+    .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+  if (visible) setActiveSection(visible.target.id);
+}, { rootMargin: '-22% 0px -62% 0px', threshold: [0, .15, .45] });
+navLinks.forEach((link) => {
+  const section = document.getElementById(link.dataset.section);
+  if (section) sectionObserver.observe(section);
+});
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenu(); });
 
 const observer = new IntersectionObserver((entries) => {
@@ -33,7 +65,7 @@ const observer = new IntersectionObserver((entries) => {
 
 const observeReveals = (root = document) => {
   root.querySelectorAll('.reveal:not(.visible)').forEach((element, index) => {
-    element.style.transitionDelay = `${Math.min(index % 4, 3) * 70}ms`;
+    element.style.transitionDelay = `${Math.min(index % 4, 3) * 35}ms`;
     observer.observe(element);
   });
 };
@@ -76,11 +108,22 @@ filterButtons.forEach((button) => button.addEventListener('click', () => filterP
 
 async function loadProjects() {
   if (!projectGrid) return;
+  const fallbackMarkup = projectGrid.innerHTML;
+  projectGrid.classList.add('loading');
+  projectGrid.setAttribute('aria-busy', 'true');
+  projectGrid.innerHTML = Array.from({ length: 4 }, () => `
+    <article class="project-skeleton" aria-hidden="true">
+      <span class="skeleton-line short"></span><span class="skeleton-line title"></span>
+      <span class="skeleton-line"></span><span class="skeleton-line medium"></span>
+      <span class="skeleton-line footer"></span>
+    </article>`).join('');
   try {
     const response = await fetch('/api/projects', { headers: { accept: 'application/json' } });
     if (!response.ok) throw new Error('projects_unavailable');
     const payload = await response.json();
     if (!payload.ok || !Array.isArray(payload.data)) throw new Error('invalid_projects');
+    projectGrid.classList.remove('loading');
+    projectGrid.removeAttribute('aria-busy');
     projectGrid.innerHTML = payload.data.map(projectTemplate).join('');
     projectCards = [...projectGrid.querySelectorAll('.project-card')];
     observeReveals(projectGrid);
@@ -88,7 +131,12 @@ async function loadProjects() {
     const count = document.querySelector('.hero-stats div:nth-child(2) dt');
     if (count) count.textContent = faNumber(payload.data.length).padStart(2, '۰');
   } catch {
+    projectGrid.classList.remove('loading');
+    projectGrid.removeAttribute('aria-busy');
+    projectGrid.innerHTML = fallbackMarkup;
     projectCards = [...projectGrid.querySelectorAll('.project-card')];
+    observeReveals(projectGrid);
+    filterProjects(activeFilter);
   }
 }
 loadProjects();

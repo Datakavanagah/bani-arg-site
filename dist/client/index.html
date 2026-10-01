@@ -18,8 +18,8 @@
 
   <header class="site-header" id="top">
     <div class="shell nav-wrap">
-      <a class="brand" href="#top" aria-label="بانی ارگ مشاغل، صفحه اصلی">
-        <img class="brand-logo" src="assets/bani-arg-logo-light.png" alt="بانی ارگ" width="1536" height="1536">
+      <a class="brand" href="#home" aria-label="بانی ارگ مشاغل، صفحه اصلی">
+        <img class="brand-logo" src="assets/bani-arg-logo.png" alt="بانی ارگ" width="1536" height="1536">
       </a>
 
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="باز کردن فهرست">
@@ -27,19 +27,20 @@
       </button>
 
       <nav class="primary-nav" id="primary-nav" aria-label="ناوبری اصلی">
-        <a href="#about">درباره ما</a>
-        <a href="#projects">پروژه‌ها</a>
-        <a href="#structure">ساختار اجرایی</a>
-        <a href="#insights">دیدگاه‌ها</a>
-        <a href="#contact">تماس</a>
-        <a class="admin-link" href="/admin">داشبورد مدیریت</a>
-        <a class="nav-cta" href="#invest">سرمایه‌گذاری مشترک</a>
+        <a href="#home" data-section="home" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6"/></svg><span>خانه</span></a>
+        <a class="nav-secondary" href="#about" data-section="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>درباره ما</span></a>
+        <a href="#projects" data-section="projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg><span>پروژه‌ها</span></a>
+        <a href="#structure" data-section="structure"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v5M5 20v-5h14v5M5 15v-3h14v3M12 9H7v3M12 9h5v3"/></svg><span>ساختار</span></a>
+        <a class="nav-secondary" href="#insights" data-section="insights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>دیدگاه‌ها</span></a>
+        <a class="nav-cta" href="#invest" data-section="invest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4zM7 7V5h10v2M8 12h8"/></svg><span>همکاری</span></a>
+        <a href="#contact" data-section="contact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 7l8 6 8-6"/></svg><span>تماس</span></a>
+        <a class="admin-link nav-secondary" href="/admin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20c.8-4 3.2-6 7-6s6.2 2 7 6"/></svg><span>مدیریت</span></a>
       </nav>
     </div>
   </header>
 
   <main id="main">
-    <section class="hero" aria-labelledby="hero-title">
+    <section class="hero" id="home" aria-labelledby="hero-title">
       <div class="hero-grid-overlay" aria-hidden="true"></div>
       <div class="shell hero-layout">
         <div class="hero-copy reveal">
@@ -265,9 +266,9 @@
 
   <footer class="site-footer">
     <div class="shell footer-top">
-      <a class="brand footer-brand" href="#top" aria-label="بانی ارگ"><img class="brand-logo" src="assets/bani-arg-logo-light.png" alt="بانی ارگ" width="1536" height="1536"></a>
+      <a class="brand footer-brand" href="#home" aria-label="بانی ارگ"><img class="brand-logo" src="assets/bani-arg-logo.png" alt="بانی ارگ" width="1536" height="1536"></a>
       <p>پل میان نیازهای امروز شهر و استانداردهای فردای صنعت.</p>
-      <div class="footer-actions"><a href="/admin">ورود به داشبورد</a><a class="back-top" href="#top">بازگشت به بالا <span aria-hidden="true">↑</span></a></div>
+      <div class="footer-actions"><a href="/admin">ورود به داشبورد</a><a class="back-top" href="#home">بازگشت به بالا <span aria-hidden="true">↑</span></a></div>
     </div>
     <div class="shell footer-bottom"><span>© ۱۴۰۵ بانی ارگ مشاغل</span><span>تمامی حقوق محفوظ است.</span></div>
   </footer>
