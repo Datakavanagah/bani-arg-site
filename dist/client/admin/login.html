@@ -20,8 +20,9 @@
       <h1 id="login-title">ورود به مرکز مدیریت</h1>
       <p>برای مشاهده اطلاعات پروژه‌ها و درخواست‌های سرمایه‌گذاری، مشخصات مدیر را وارد کنید.</p>
       <form id="login-form">
-        <label>نام کاربری<input name="username" autocomplete="username" required autofocus></label>
-        <label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
+        <label>نام کاربری<input name="username" autocomplete="username" required autofocus dir="ltr"></label>
+        <label>رمز عبور<input id="login-password" name="password" type="password" autocomplete="current-password" required dir="ltr"></label>
+        <label class="show-password"><input id="show-password" type="checkbox"><span>نمایش رمز عبور</span></label>
         <button type="submit"><span>ورود امن</span><b aria-hidden="true">←</b></button>
         <div class="login-error" id="login-error" role="alert" aria-live="polite" hidden></div>
       </form>

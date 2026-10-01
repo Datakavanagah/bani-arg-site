@@ -1,5 +1,12 @@
 const form = document.querySelector('#login-form');
 const errorBox = document.querySelector('#login-error');
+const passwordInput = document.querySelector('#login-password');
+const showPassword = document.querySelector('#show-password');
+
+showPassword.addEventListener('change', () => {
+  passwordInput.type = showPassword.checked ? 'text' : 'password';
+  showPassword.closest('label').classList.toggle('checked', showPassword.checked);
+});
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();

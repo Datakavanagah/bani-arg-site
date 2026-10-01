@@ -1,6 +1,6 @@
 @font-face { font-family:"IRYekan"; src:url("../assets/fonts/IRYekan.ttf") format("truetype"); font-weight:400; font-display:swap; }
 @font-face { font-family:"IRYekan"; src:url("../assets/fonts/IRYekanBold.ttf") format("truetype"); font-weight:700 900; font-display:swap; }
-body,button,input,select,textarea { font-family:"IRYekan","Vazirmatn",Tahoma,sans-serif; }
+html,body,button,input,select,textarea { font-family:"IRYekan","Vazirmatn",Tahoma,sans-serif; }
 
 .admin-brand > img {
   width: 74px;
@@ -32,4 +32,4 @@ body,button,input,select,textarea { font-family:"IRYekan","Vazirmatn",Tahoma,san
   cursor: pointer;
   transition: .2s ease;
 }
-.logout-button:hover, .logout-button:focus-visible { color: #fff; border-color: rgba(115,225,246,.55); background: rgba(32,217,255,.08); }
+.logout-button:hover, .logout-button:focus-visible { color: #fff; border-color: rgba(212,173,84,.6); background: rgba(212,173,84,.1); }
