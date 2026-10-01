@@ -2,12 +2,15 @@
   "name": "bani-arg-site",
   "private": true,
   "scripts": {
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:remote": "wrangler d1 migrations apply bani-arg-db --remote",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "drizzle-orm": "0.45.2"
   },
   "devDependencies": {
-    "drizzle-kit": "0.31.10"
+    "drizzle-kit": "0.31.10",
+    "wrangler": "4.146.0"
   }
 }
