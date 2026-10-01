@@ -338,19 +338,14 @@ async function handleApi(request, env, url) {
 
 async function staticResponse(request, env, url, authenticated) {
   if (!env.ASSETS) return new Response("Assets binding unavailable", { status: 503 });
-  let assetRequest = request;
   if (url.pathname === "/admin" || url.pathname === "/admin/") {
     if (!authenticated) return Response.redirect(`${url.origin}/admin/login`, 302);
-    const target = new URL(request.url);
-    target.pathname = "/admin/index.html";
-    assetRequest = new Request(target, request);
   } else if (url.pathname === "/admin/login" || url.pathname === "/admin/login/") {
     if (authenticated) return Response.redirect(`${url.origin}/admin`, 302);
-    const target = new URL(request.url);
-    target.pathname = "/admin/login.html";
-    assetRequest = new Request(target, request);
   }
-  const response = await env.ASSETS.fetch(assetRequest);
+  // Keep the original extensionless URL. Cloudflare Assets resolves
+  // /admin/ to index.html and /admin/login to login.html without a redirect.
+  const response = await env.ASSETS.fetch(request);
   const headers = new Headers(response.headers);
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
