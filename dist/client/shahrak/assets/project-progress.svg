@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" role="img" aria-label="Project progress article">
+  <rect width="900" height="560" fill="#f8fafc"/>
+  <path d="M86 430h728v58H86z" fill="#dfe8f2"/>
+  <rect x="110" y="112" width="238" height="318" rx="18" fill="#fff" stroke="#cbd9e6" stroke-width="8"/>
+  <rect x="386" y="72" width="210" height="358" rx="18" fill="#fff" stroke="#cbd9e6" stroke-width="8"/>
+  <rect x="634" y="168" width="158" height="262" rx="18" fill="#fff" stroke="#cbd9e6" stroke-width="8"/>
+  <path d="M148 164h162M148 210h128M424 128h134M424 174h116M672 224h82M672 270h66" stroke="#102d4b" stroke-width="16" stroke-linecap="round" opacity=".24"/>
+  <path d="M142 388h632" stroke="#102d4b" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="188" cy="388" r="28" fill="#10b981"/>
+  <circle cx="491" cy="388" r="28" fill="#f59e0b"/>
+  <circle cx="714" cy="388" r="28" fill="#e30613"/>
+  <path d="M156 388h316M520 388h166" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+  <path d="M690 112l36 20 36-20v72l-36 20-36-20z" fill="#e30613"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" role="img" aria-label="Project plan and units">
+  <rect width="900" height="560" fill="#f7fbff"/>
+  <rect x="86" y="72" width="728" height="416" rx="28" fill="#fff" stroke="#c6d6e5" stroke-width="8"/>
+  <path d="M150 142h250v120H150zM432 142h318v120H432zM150 294h170v126H150zM352 294h198v126H352zM582 294h168v126H582z" fill="#e7f1fb" stroke="#9eb5cb" stroke-width="6"/>
+  <path d="M150 142h600M150 294h600M400 142v120M320 294v126M550 294v126" stroke="#fff" stroke-width="10"/>
+  <circle cx="220" cy="202" r="28" fill="#10b981"/><circle cx="518" cy="202" r="28" fill="#f59e0b"/><circle cx="236" cy="357" r="28" fill="#10b981"/><circle cx="450" cy="357" r="28" fill="#e30613"/><circle cx="666" cy="357" r="28" fill="#10b981"/>
+  <path d="M104 488l708-416" stroke="#102d4b" stroke-opacity=".16" stroke-width="14"/>
+</svg>

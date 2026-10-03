@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" role="img" aria-label="Project news article">
+  <rect width="900" height="560" fill="#f8fafc"/>
+  <rect x="96" y="78" width="708" height="404" rx="30" fill="#fff" stroke="#d3dfeb" stroke-width="8"/>
+  <rect x="140" y="126" width="300" height="210" rx="20" fill="#dcebf8"/>
+  <path d="M170 288l82-86 58 56 42-34 58 64z" fill="#102d4b" opacity=".84"/>
+  <circle cx="372" cy="174" r="28" fill="#f59e0b"/>
+  <path d="M484 142h220M484 188h168M484 234h196M140 384h560M140 428h430" stroke="#102d4b" stroke-width="20" stroke-linecap="round" opacity=".22"/>
+  <rect x="642" y="338" width="76" height="76" rx="18" fill="#e30613"/>
+  <path d="M665 376h30M680 361v30" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+</svg>
