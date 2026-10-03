@@ -1,0 +1,39 @@
+.fukatis-home{--fx-cyan:#35b9e9;--fx-gold:#f6b73c;--fx-deep:#062c52}
+.fukatis-home .aiinv-wrap{max-width:1320px}
+.fukatis-scroll-progress{position:fixed;inset:0 0 auto;z-index:999;height:3px;pointer-events:none;background:rgba(7,73,132,.08)}
+.fukatis-scroll-progress i{display:block;width:100%;height:100%;transform:scaleX(0);transform-origin:right;background:linear-gradient(90deg,var(--fx-cyan),#1479e8,var(--fx-gold));box-shadow:0 0 14px rgba(53,185,233,.55)}
+.fukatis-pointer-glow{position:fixed;z-index:0;width:460px;height:460px;margin:-230px 0 0 -230px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(53,185,233,.12),transparent 68%);filter:blur(5px);will-change:transform}
+.fukatis-home .aiinv-top{transition:transform .35s ease,box-shadow .35s ease,background .35s ease}
+.fukatis-home .aiinv-top.is-scrolled{transform:translateY(-4px);background:rgba(255,255,255,.91);box-shadow:0 22px 60px rgba(7,48,87,.18)}
+.fukatis-home .aiinv-logo{position:relative;isolation:isolate;animation:logoBreathe 4s ease-in-out infinite;background:url('../../assets/bani-arg-logo.png') center/86% no-repeat,linear-gradient(145deg,#fff,#f0f6fd)}
+.fukatis-home .aiinv-logo:after{content:"";position:absolute;inset:-7px;border:1px solid rgba(53,185,233,.36);border-radius:25px;animation:logoRing 3s ease-out infinite;z-index:-1}
+@keyframes logoBreathe{50%{transform:translateY(-3px);box-shadow:0 18px 42px rgba(18,65,108,.3)}}
+@keyframes logoRing{0%{opacity:.7;transform:scale(.88)}80%,100%{opacity:0;transform:scale(1.22)}}
+.fukatis-home .aiinv-hero{min-height:470px;overflow:hidden;transform:translateZ(0)}
+.fukatis-home .aiinv-hero-grid{grid-template-columns:minmax(0,1.08fr) minmax(330px,.92fr);gap:46px}
+.fukatis-home .aiinv-hero-title{max-width:14ch;text-wrap:balance}
+.fukatis-home .aiinv-hero-sub{max-width:62ch}
+.hero-orbit{position:absolute;border:1px solid rgba(127,211,255,.2);border-radius:50%;z-index:0;pointer-events:none}
+.orbit-a{width:480px;height:480px;left:-160px;top:-180px;animation:orbitSpin 28s linear infinite}
+.orbit-a:before,.orbit-a:after,.orbit-b:before{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:var(--fx-cyan);box-shadow:0 0 18px var(--fx-cyan)}
+.orbit-a:before{top:58px;right:80px}.orbit-a:after{bottom:82px;left:55px;background:var(--fx-gold);box-shadow:0 0 18px var(--fx-gold)}
+.orbit-b{width:260px;height:260px;right:-90px;bottom:-130px;animation:orbitSpin 18s linear infinite reverse}.orbit-b:before{top:30px;left:45px}
+@keyframes orbitSpin{to{transform:rotate(360deg)}}
+.hero-scan{position:absolute;z-index:0;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 25%,rgba(255,255,255,.055) 45%,transparent 63%);transform:translateX(100%);animation:heroScan 8s ease-in-out infinite}
+@keyframes heroScan{0%,18%{transform:translateX(100%)}55%,100%{transform:translateX(-110%)}}
+.fukatis-home .aiinv-kicker{position:relative;overflow:hidden}.fukatis-home .aiinv-kicker:after{content:"LIVE";font-size:.62rem;letter-spacing:.12em;margin-right:5px;color:#9ee8ff}
+.fukatis-home .aiinv-hero-title,.fukatis-home .aiinv-hero-sub,.fukatis-home .aiinv-hero-actions{animation:heroRise .8s cubic-bezier(.2,.75,.2,1) both}.fukatis-home .aiinv-hero-sub{animation-delay:.11s}.fukatis-home .aiinv-hero-actions{animation-delay:.2s}
+@keyframes heroRise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.fukatis-home .aiinv-metric{backdrop-filter:blur(12px);position:relative;overflow:hidden;transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
+.fukatis-home .aiinv-metric:hover{transform:translateX(-8px) scale(1.02);border-color:rgba(190,231,255,.72);box-shadow:0 18px 40px rgba(0,22,45,.25)}
+.fukatis-home .aiinv-metric:after{content:"";position:absolute;inset:0 auto 0 -25%;width:20%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);transform:skewX(-18deg);animation:metricShine 6s ease-in-out infinite}
+@keyframes metricShine{0%,30%{left:-25%}65%,100%{left:125%}}
+.fukatis-home .aiinv-btn.primary{position:relative;overflow:hidden}.fukatis-home .aiinv-btn.primary:after{content:"";position:absolute;inset:0 auto 0 -45%;width:34%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-20deg);transition:left .6s ease}.fukatis-home .aiinv-btn.primary:hover:after{left:120%}
+.fukatis-home .aiinv-guide-item,.fukatis-home .aiinv-trust-card,.fukatis-home .aiinv-card{transform-style:preserve-3d;will-change:transform;transition:transform .3s ease,box-shadow .3s ease,border-color .3s ease}
+.fukatis-home .aiinv-trust-card:hover{border-color:rgba(20,121,232,.34);box-shadow:0 24px 54px rgba(7,73,132,.14)}
+.fukatis-home .aiinv-trust-card>span{background:linear-gradient(135deg,var(--fx-deep),#1479e8);color:#fff;box-shadow:0 8px 22px rgba(20,121,232,.24)}
+.fx-reveal{opacity:0;transform:translateY(28px);transition:opacity .75s ease,transform .75s cubic-bezier(.2,.75,.2,1)}.fx-reveal.fx-visible{opacity:1;transform:none}
+.fukatis-home #aiinv-start{position:relative;overflow:hidden}.fukatis-home #aiinv-start:before{content:"";position:absolute;width:360px;height:360px;border-radius:50%;left:-180px;bottom:-210px;background:radial-gradient(circle,rgba(53,185,233,.14),transparent 68%);pointer-events:none}
+@media(max-width:980px){.fukatis-home .aiinv-hero-grid{grid-template-columns:1fr}.fukatis-home .aiinv-hero{min-height:auto}.orbit-a{left:-300px}.fukatis-pointer-glow{display:none}}
+@media(max-width:720px){.fukatis-home .aiinv-top{position:relative;top:auto}.fukatis-home .aiinv-hero{border-radius:24px}.fukatis-home .aiinv-hero-title{font-size:2rem}.fukatis-home .aiinv-metric:hover{transform:none}.hero-orbit{opacity:.55}}
+@media(prefers-reduced-motion:reduce){.fukatis-home *{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}.fx-reveal{opacity:1;transform:none}.fukatis-pointer-glow{display:none}}
