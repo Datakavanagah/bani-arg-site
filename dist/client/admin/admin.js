@@ -1,9 +1,10 @@
-const state = { projects: [], leads: [], posts: [], stats: null };
+const state = { projects: [], leads: [], posts: [], fukatis: [], stats: null };
 const numberFa = new Intl.NumberFormat('fa-IR');
 const dateFa = new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' });
 const statusLabels = { new: 'جدید', reviewing: 'در حال بررسی', contacted: 'تماس گرفته شد', qualified: 'واجد شرایط', closed: 'بسته‌شده' };
 const categoryLabels = { infra: 'زیرساختی', digital: 'زیست‌بوم هوشمند', deep: 'فناوری عمیق' };
 const projectStatusLabels = { active: 'در دست اجرا', pilot: 'پایلوت', study: 'مطالعه', concept: 'مفهومی', completed: 'تکمیل‌شده', paused: 'متوقف' };
+const fukatisStatusLabels = { pending_verification:'در انتظار تأیید', verified:'تأیید اولیه', completed:'ثبت نهایی', reviewing:'در حال بررسی', approved:'تأیید مدیریت', rejected:'رد شده' };
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -61,6 +62,9 @@ function renderStats() {
   const newLeads = Number(stats.leads?.new_count || 0);
   $('#lead-badge').hidden = newLeads === 0;
   $('#lead-badge').textContent = numberFa.format(newLeads);
+  const pendingFukatis = Number(stats.fukatis?.pending || 0);
+  $('#fukatis-badge').hidden = pendingFukatis === 0;
+  $('#fukatis-badge').textContent = numberFa.format(pendingFukatis);
 }
 
 function renderOverview() {
@@ -100,6 +104,13 @@ function renderLeads() {
   $('#lead-board').innerHTML = leadCards().map((lead) => `<article class="lead-card"><div class="lead-card-head"><div class="lead-person"><strong>${escapeHtml(lead.name)}</strong><span>${escapeHtml(lead.company || 'بدون نام شرکت')}</span></div><time>${dateFa.format(new Date(`${lead.created_at}Z`))}</time></div><div class="lead-contact"><span>${escapeHtml(lead.phone)}</span><span>${escapeHtml(lead.interest)}</span></div><div class="lead-meta"><span>${escapeHtml(lead.investment_range)}</span><span>${statusLabels[lead.status] || lead.status}</span></div><select class="lead-status" data-id="${lead.id}" aria-label="تغییر وضعیت ${escapeHtml(lead.name)}">${Object.entries(statusLabels).map(([key,label]) => `<option value="${key}" ${key === lead.status ? 'selected' : ''}>${label}</option>`).join('')}</select></article>`).join('') || '<p class="empty-state">درخواستی مطابق فیلتر پیدا نشد.</p>';
 }
 
+function renderFukatis() {
+  const query = $('#fukatis-search').value.trim().toLowerCase();
+  const filter = $('#fukatis-status-filter').value;
+  const rows = state.fukatis.filter((item) => (filter === 'all' || item.status === filter) && (!query || `${item.full_name} ${item.phone} ${item.tracking_code} ${item.username}`.toLowerCase().includes(query)));
+  $('#fukatis-table-body').innerHTML = rows.map((item) => `<tr><td><div class="project-cell"><strong>${escapeHtml(item.full_name)}</strong><span>${escapeHtml(item.phone)} · ${escapeHtml(item.username)}</span></div></td><td>${escapeHtml(item.property_label)}</td><td dir="ltr">${escapeHtml(item.tracking_code)}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><a class="text-button" target="_blank" rel="noopener" href="/api/fukatis/documents/${item.id}/identity">کارت ملی</a><a class="text-button" target="_blank" rel="noopener" href="/api/fukatis/documents/${item.id}/license">جواز</a>${item.signed_at ? `<a class="text-button" target="_blank" rel="noopener" href="/api/fukatis/documents/${item.id}/signature">امضا</a>` : ''}</div></td><td><select class="fukatis-status" data-id="${item.id}" aria-label="تغییر وضعیت ${escapeHtml(item.full_name)}">${Object.entries(fukatisStatusLabels).map(([key,label]) => `<option value="${key}" ${key === item.status ? 'selected' : ''}>${label}</option>`).join('')}</select></td><td>${dateFa.format(new Date(`${item.created_at}Z`))}</td></tr>`).join('') || '<tr><td colspan="6" class="empty-state">ثبت‌نامی مطابق فیلتر وجود ندارد.</td></tr>';
+}
+
 function renderPosts() {
   $('#content-grid').innerHTML = state.posts.map((post) => `<article class="content-card"><div class="content-card-top"><span>${escapeHtml(post.category)}</span><b class="status-pill ${post.status === 'published' ? '' : 'study'}">${post.status === 'published' ? 'منتشرشده' : post.status === 'draft' ? 'پیش‌نویس' : 'آرشیو'}</b></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><footer><span>#${numberFa.format(post.id)}</span><time>${dateFa.format(new Date(`${post.created_at}Z`))}</time></footer></article>`).join('') || '<p class="empty-state">محتوایی ثبت نشده است.</p>';
 }
@@ -107,9 +118,9 @@ function renderPosts() {
 async function loadAll(showToast = false) {
   $('#refresh-button').disabled = true;
   try {
-    const [stats, projects, leads, posts] = await Promise.all([api('/api/dashboard/stats'), api('/api/projects'), api('/api/leads'), api('/api/posts')]);
-    state.stats = stats.data; state.projects = projects.data; state.leads = leads.data; state.posts = posts.data;
-    renderStats(); renderOverview(); renderProjects(); renderLeads(); renderPosts(); setConnectionError(false);
+    const [stats, projects, leads, posts, fukatis] = await Promise.all([api('/api/dashboard/stats'), api('/api/projects'), api('/api/leads'), api('/api/posts'), api('/api/fukatis/registrations')]);
+    state.stats = stats.data; state.projects = projects.data; state.leads = leads.data; state.posts = posts.data; state.fukatis = fukatis.data;
+    renderStats(); renderOverview(); renderProjects(); renderLeads(); renderPosts(); renderFukatis(); setConnectionError(false);
     if (showToast) toast('اطلاعات به‌روزرسانی شد.');
   } catch (error) {
     console.error(error); setConnectionError(true); if (showToast) toast('به‌روزرسانی اطلاعات ناموفق بود.', true);
@@ -183,6 +194,9 @@ document.addEventListener('change', async (event) => {
   if (event.target.matches('.lead-status')) {
     try { await api(`/api/leads/${event.target.dataset.id}`, { method:'PATCH', body:JSON.stringify({ status:event.target.value, notes:'' }) }); toast('وضعیت درخواست به‌روزرسانی شد.'); await loadAll(); } catch { toast('تغییر وضعیت انجام نشد.', true); }
   }
+  if (event.target.matches('.fukatis-status')) {
+    try { await api(`/api/fukatis/registrations/${event.target.dataset.id}`, { method:'PATCH', body:JSON.stringify({ status:event.target.value, admin_notes:'' }) }); toast('وضعیت ثبت‌نام فوکاتیس به‌روزرسانی شد.'); await loadAll(); } catch { toast('تغییر وضعیت انجام نشد.', true); }
+  }
 });
 
 $('.mobile-sidebar-toggle').addEventListener('click', (event) => { const open = !$('#sidebar').classList.contains('open'); $('#sidebar').classList.toggle('open', open); event.currentTarget.setAttribute('aria-expanded', String(open)); });
@@ -193,6 +207,8 @@ $('#project-search').addEventListener('input', renderProjects);
 $('#project-category-filter').addEventListener('change', renderProjects);
 $('#lead-search').addEventListener('input', renderLeads);
 $('#lead-status-filter').addEventListener('change', renderLeads);
+$('#fukatis-search').addEventListener('input', renderFukatis);
+$('#fukatis-status-filter').addEventListener('change', renderFukatis);
 $('#health-check-button').addEventListener('click', healthCheck);
 $('#logout-button').addEventListener('click', async () => {
   try { await fetch('/api/auth/logout', { method:'POST', headers:{'content-type':'application/json'}, body:'{}' }); }

@@ -13,3 +13,7 @@ binding = "DB"
 database_name = "bani-arg-db"
 database_id = "76cba2de-942b-453f-a851-6755ae89f6d3"
 migrations_dir = "drizzle"
+
+[[kv_namespaces]]
+binding = "FUKATIS_DOCUMENTS"
+id = "cecc98d9d6dd478a84beb00eb2766b71"

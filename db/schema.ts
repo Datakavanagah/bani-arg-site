@@ -60,3 +60,35 @@ export const settings = sqliteTable("settings", {
   value: text("value").notNull(),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
+
+export const fukatisPropertyInventory = sqliteTable("fukatis_property_inventory", {
+  code: text("code").primaryKey(),
+  label: text("label").notNull(),
+  areaM2: integer("area_m2").notNull(),
+  depositToman: integer("deposit_toman").notNull(),
+  capacity: integer("capacity").notNull().default(0),
+  reserved: integer("reserved").notNull().default(0),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  trackingCode: text("tracking_code").notNull().unique(),
+  fullName: text("full_name").notNull(),
+  phone: text("phone").notNull().unique(),
+  username: text("username").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  nationalId: text("national_id").notNull().unique(),
+  licenseNumber: text("license_number").notNull(),
+  propertyType: text("property_type").notNull().references(() => fukatisPropertyInventory.code),
+  propertyLabel: text("property_label").notNull(),
+  bankLoan: integer("bank_loan").notNull().default(0),
+  status: text("status").notNull().default("pending_verification"),
+  identityObjectKey: text("identity_object_key").notNull().default(""),
+  licenseObjectKey: text("license_object_key").notNull().default(""),
+  signatureObjectKey: text("signature_object_key").notNull().default(""),
+  verifiedAt: text("verified_at"),
+  signedAt: text("signed_at"),
+  adminNotes: text("admin_notes").notNull().default(""),
+  ...timestamps,
+}, (table) => [index("idx_fukatis_registrations_status").on(table.status, table.createdAt)]);

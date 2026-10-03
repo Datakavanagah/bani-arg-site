@@ -1,0 +1,108 @@
+(function () {
+  'use strict';
+  var flow = document.querySelector('.aiinv-flow');
+  var token = '';
+  var signup = {};
+  var canvas = document.querySelector('#aiinv_signature');
+  var ctx = canvas && canvas.getContext('2d');
+  var drawing = false;
+  var signed = false;
+
+  function $(selector) { return document.querySelector(selector); }
+  function digits(value) { return String(value || '').replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); }
+  function toast(message, type) {
+    var node = document.querySelector('.aiinv-toast');
+    node.textContent = message;
+    node.className = 'aiinv-toast show' + (type === 'error' ? ' error' : '');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { node.className = 'aiinv-toast'; }, type === 'error' ? 5200 : 3000);
+  }
+  function setLoading(button, loading, label) {
+    if (!button) return;
+    if (loading) { button.dataset.label = button.textContent; button.disabled = true; button.textContent = label || 'در حال پردازش...'; }
+    else { button.disabled = false; button.textContent = button.dataset.label || button.textContent; }
+  }
+  function setStep(step) {
+    flow.dataset.step = String(step);
+    document.querySelectorAll('.aiinv-step-pane').forEach(function (pane) { pane.style.display = Number(pane.dataset.step) === step ? '' : 'none'; });
+    document.querySelectorAll('.aiinv-step').forEach(function (item) { item.classList.toggle('active', Number(item.dataset.step) === step); });
+    if (step === 3) setTimeout(resizeCanvas, 30);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function errorText(code) {
+    var map = {
+      invalid_registration_fields:'اطلاعات واردشده کامل یا معتبر نیست.', registration_exists:'این نام کاربری، شماره تماس یا کد ملی قبلاً ثبت شده است.', property_unavailable:'ظرفیت این نوع ملک تکمیل شده است.', invalid_document:'حجم فایل خالی یا بیش از حد مجاز است.', invalid_document_type:'فرمت فایل مجاز نیست.', storage_unavailable:'فضای امن مدارک در دسترس نیست.', verification_failed:'کد تایید با ۴ رقم آخر کد ملی یکی نیست.', invalid_registration_token:'مهلت ثبت‌نام تمام شده؛ لطفاً دوباره شروع کنید.', registration_not_verified:'تأیید اطلاعات و قوانین کامل نشده است.', payload_too_large:'حجم فایل‌ها بیش از حد مجاز است.'
+    };
+    return map[code] || 'ارتباط با سامانه ناموفق بود؛ دوباره تلاش کنید.';
+  }
+  async function jsonResponse(response) {
+    var body = await response.json().catch(function () { return {}; });
+    if (!response.ok || body.ok === false) throw new Error(body.error || 'request_failed');
+    return body;
+  }
+  async function loadProperties() {
+    var select = $('#aiinv_property_type');
+    try {
+      var body = await jsonResponse(await fetch('/api/fukatis/properties'));
+      select.innerHTML = '<option value="">انتخاب کنید...</option>' + body.data.map(function (item) {
+        var deposit = new Intl.NumberFormat('fa-IR').format(item.deposit_toman);
+        return '<option value="' + item.code + '" data-available="' + item.available + '" ' + (Number(item.available) < 1 ? 'disabled' : '') + '>' + item.label + ' | پیش‌پرداخت ' + deposit + ' تومان | ظرفیت ' + new Intl.NumberFormat('fa-IR').format(item.available) + '</option>';
+      }).join('');
+    } catch (_) { select.innerHTML = '<option value="">دریافت ظرفیت ناموفق بود</option>'; }
+  }
+  $('#aiinv_property_type').addEventListener('change', function () {
+    var option = this.selectedOptions[0];
+    $('#aiinv_property_status').textContent = option && option.value ? 'ظرفیت باقی‌مانده این نوع: ' + new Intl.NumberFormat('fa-IR').format(option.dataset.available) + ' موقعیت' : 'ظرفیت هر لوکیشن در لحظه ثبت‌نام کنترل می‌شود.';
+  });
+
+  document.querySelectorAll('[data-prev]').forEach(function (button) { button.addEventListener('click', function () { setStep(Number(button.dataset.prev)); }); });
+
+  $('#aiinv_step1_submit').addEventListener('click', async function () {
+    var button = this;
+    signup = {
+      full_name: $('#aiinv_fullname').value.trim(), phone: digits($('#aiinv_phone').value).replace(/\D/g,''), username: $('#aiinv_username').value.trim() || ('user_' + Date.now()), password: $('#aiinv_password').value, national_id: digits($('#aiinv_nid').value).replace(/\D/g,''), license_number: digits($('#aiinv_license').value).trim(), property_type: $('#aiinv_property_type').value
+    };
+    if (!signup.full_name) return toast('نام و نام خانوادگی را وارد کنید','error');
+    if (!/^09\d{9}$/.test(signup.phone)) return toast('شماره موبایل معتبر نیست','error');
+    if (signup.password.length < 8) return toast('رمز عبور باید حداقل ۸ کاراکتر باشد','error');
+    if (!/^\d{10}$/.test(signup.national_id)) return toast('کد ملی باید ۱۰ رقم باشد','error');
+    if (!signup.license_number) return toast('شماره جواز کسب را وارد کنید','error');
+    if (!signup.property_type) return toast('نوع ملک را انتخاب کنید','error');
+    if (!$('#aiinv_file_nid').files[0] || !$('#aiinv_file_license').files[0]) return toast('تصویر کارت ملی و جواز را انتخاب کنید','error');
+    var data = new FormData(); Object.keys(signup).forEach(function (key) { data.set(key, signup[key]); });
+    data.set('bank_loan', $('#aiinv_bank_loan').checked ? '1' : '0'); data.set('identity_file', $('#aiinv_file_nid').files[0]); data.set('license_file', $('#aiinv_file_license').files[0]);
+    setLoading(button,true,'در حال بارگذاری مدارک...');
+    try { var body = await jsonResponse(await fetch('/api/fukatis/register',{method:'POST',body:data})); token=body.token; toast('اطلاعات ثبت شد؛ کد تایید را وارد کنید'); setStep(2); }
+    catch(error){ toast(errorText(error.message),'error'); }
+    finally{ setLoading(button,false); }
+  });
+
+  $('#aiinv_step2_verify').addEventListener('click', async function () {
+    var button=this, code=digits($('#aiinv_otp').value).replace(/\D/g,'');
+    if(code.length!==4)return toast('کد ۴ رقمی را وارد کنید','error');
+    setLoading(button,true);
+    try { await jsonResponse(await fetch('/api/fukatis/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token,code:code})})); toast('احراز هویت اولیه موفق بود'); setStep(3); }
+    catch(error){toast(errorText(error.message),'error');} finally{setLoading(button,false);}
+  });
+
+  function resizeCanvas(){ if(!canvas)return; var rect=canvas.getBoundingClientRect(); var ratio=Math.max(1,window.devicePixelRatio||1); canvas.width=Math.max(300,Math.round(rect.width*ratio)); canvas.height=Math.max(150,Math.round(rect.height*ratio)); ctx=canvas.getContext('2d'); ctx.scale(ratio,ratio); ctx.strokeStyle='#153b67';ctx.lineWidth=2.4;ctx.lineCap='round';ctx.lineJoin='round'; signed=false; }
+  function point(event){var rect=canvas.getBoundingClientRect();return{x:event.clientX-rect.left,y:event.clientY-rect.top};}
+  if(canvas){canvas.addEventListener('pointerdown',function(event){drawing=true;signed=true;canvas.setPointerCapture(event.pointerId);var p=point(event);ctx.beginPath();ctx.moveTo(p.x,p.y);});canvas.addEventListener('pointermove',function(event){if(!drawing)return;var p=point(event);ctx.lineTo(p.x,p.y);ctx.stroke();});canvas.addEventListener('pointerup',function(){drawing=false;});canvas.addEventListener('pointercancel',function(){drawing=false;});}
+  $('#aiinv_sig_clear').addEventListener('click',function(){ctx.clearRect(0,0,canvas.width,canvas.height);signed=false;$('#aiinv_sig_upload').value='';toast('امضا پاک شد');});
+  $('#aiinv_sig_upload').addEventListener('change',function(){if(this.files[0])signed=true;});
+  function canvasFile(){return new Promise(function(resolve){canvas.toBlob(function(blob){resolve(new File([blob],'signature.png',{type:'image/png'}));},'image/png',.88);});}
+
+  $('#aiinv_step3_finish').addEventListener('click',async function(){
+    var button=this, upload=$('#aiinv_sig_upload').files[0];
+    if(!signed&&!upload)return toast('لطفا ابتدا قرارداد را امضا کنید','error');
+    if(!$('#aiinv_accept').checked||!$('#aiinv_kyc_simple').checked)return toast('تایید قوانین و مالکیت مدارک لازم است','error');
+    setLoading(button,true,'در حال ثبت نهایی...');
+    try{
+      var data=new FormData();data.set('token',token);data.set('accept_contract','1');data.set('confirm_identity','1');data.set('signature_file',upload||await canvasFile());
+      var body=await jsonResponse(await fetch('/api/fukatis/finalize',{method:'POST',body:data}));
+      $('#aiinv_result_property').textContent=body.property_label;$('#aiinv_result_user').textContent=body.username;$('#aiinv_result_phone').textContent=body.phone;$('#aiinv_track').textContent=body.tracking_code;toast('ثبت‌نام با موفقیت انجام شد');setStep(4);
+    }catch(error){toast(errorText(error.message),'error');}finally{setLoading(button,false);}
+  });
+  addEventListener('resize',function(){if(flow.dataset.step==='3')resizeCanvas();});
+  loadProperties();
+})();
