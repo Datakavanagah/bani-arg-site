@@ -1,6 +1,7 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const SESSION_COOKIE = "bani_arg_admin";
+const FUKATIS_SESSION_COOKIE = "fukatis_user";
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
 let seedReady;
 const loginAttempts = new Map();
@@ -221,6 +222,32 @@ async function registrationFromToken(token, env) {
   } catch { return null; }
 }
 
+async function createFukatisUserSession(registration, env) {
+  const payload = encodeBase64Url(JSON.stringify({ id: registration.id, username: registration.username, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS }));
+  return `${payload}.${encodeBase64Url(await hmac(`fukatis-user:${payload}`, env.ADMIN_SESSION_SECRET))}`;
+}
+
+async function currentFukatisUser(request, env) {
+  const token = cookieValue(request, FUKATIS_SESSION_COOKIE);
+  const [payload, signature] = String(token || "").split(".");
+  if (!payload || !signature || !env.ADMIN_SESSION_SECRET) return null;
+  const expected = encodeBase64Url(await hmac(`fukatis-user:${payload}`, env.ADMIN_SESSION_SECRET));
+  if (!timingSafeEqual(signature, expected)) return null;
+  try {
+    const data = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
+    if (!data.id || Number(data.exp) <= Math.floor(Date.now() / 1000)) return null;
+    return await env.DB.prepare("SELECT * FROM fukatis_registrations WHERE id=? AND username=? LIMIT 1").bind(Number(data.id), String(data.username)).first() || null;
+  } catch { return null; }
+}
+
+function fukatisUserCookie(token, maxAge = SESSION_TTL_SECONDS) {
+  return `${FUKATIS_SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+}
+
+function safeFukatisUser(row) {
+  return { id: row.id, tracking_code: row.tracking_code, full_name: row.full_name, phone: row.phone, username: row.username, property_type: row.property_type, property_label: row.property_label, bank_loan: Boolean(row.bank_loan), status: row.status, verified_at: row.verified_at, signed_at: row.signed_at, created_at: row.created_at };
+}
+
 function safeExtension(file) {
   const types = { "image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf" };
   return types[file?.type] || "";
@@ -240,6 +267,42 @@ async function handleFukatisApi(request, env, url) {
   if (url.pathname === "/api/fukatis/properties" && request.method === "GET") {
     const result = await env.DB.prepare("SELECT code,label,area_m2,deposit_toman,capacity,reserved,(capacity-reserved) available FROM fukatis_property_inventory ORDER BY code").all();
     return json({ ok: true, data: result.results || [] });
+  }
+
+  if (url.pathname === "/api/fukatis/login" && request.method === "POST") {
+    const input = await bodyJson(request);
+    const username = cleanText(input.username, 60);
+    const password = String(input.password || "").slice(0, 128);
+    const registration = await env.DB.prepare("SELECT * FROM fukatis_registrations WHERE username=? LIMIT 1").bind(username).first();
+    if (!registration || !await verifyPassword(password, registration.password_hash)) return json({ ok: false, error: "invalid_credentials" }, 401);
+    const session = await createFukatisUserSession(registration, env);
+    return json({ ok: true, user: safeFukatisUser(registration) }, 200, { "set-cookie": fukatisUserCookie(session) });
+  }
+
+  if (url.pathname === "/api/fukatis/session" && request.method === "GET") {
+    const user = await currentFukatisUser(request, env);
+    return json({ ok: true, authenticated: Boolean(user), user: user ? safeFukatisUser(user) : null });
+  }
+
+  if (url.pathname === "/api/fukatis/logout" && request.method === "POST") return json({ ok: true }, 200, { "set-cookie": fukatisUserCookie("", 0) });
+
+  if (url.pathname === "/api/fukatis/profile" && request.method === "GET") {
+    const user = await currentFukatisUser(request, env);
+    if (!user) return json({ ok: false, error: "authentication_required" }, 401);
+    return json({ ok: true, user: safeFukatisUser(user) });
+  }
+
+  if (url.pathname === "/api/fukatis/reset-password" && request.method === "POST") {
+    const input = await bodyJson(request);
+    const username = cleanText(input.username, 60);
+    const phone = normalizeDigits(input.phone).replace(/\D/g, "");
+    const nationalId = normalizeDigits(input.national_id).replace(/\D/g, "");
+    const password = String(input.password || "").slice(0, 128);
+    if (password.length < 8) return json({ ok: false, error: "invalid_password" }, 422);
+    const row = await env.DB.prepare("SELECT id FROM fukatis_registrations WHERE username=? AND phone=? AND national_id=? LIMIT 1").bind(username, phone, nationalId).first();
+    if (!row) return json({ ok: false, error: "identity_mismatch" }, 403);
+    await env.DB.prepare("UPDATE fukatis_registrations SET password_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(await hashPassword(password), row.id).run();
+    return json({ ok: true });
   }
 
   if (url.pathname === "/api/fukatis/register" && request.method === "POST") {
