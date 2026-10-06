@@ -1,71 +1,362 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="robots" content="noindex,nofollow">
-  <title>ثبت‌نام سرمایه‌گذار</title>
-  <link rel="icon" href="../../assets/bani-arg-logo.png" type="image/png">
-  <link rel="stylesheet" href="font/style.css">
-  <link rel="stylesheet" href="ui.css?v=20261004-2">
-  <link rel="stylesheet" href="../../assets/motion-system.css?v=20261004-1">
-</head>
-<body>
-  <div class="aiinv-bg">
-    <div class="aiinv-wrap">
-      <div class="glass aiinv-panel aiinv-flow" data-step="1">
-        <div class="aiinv-top" style="margin-bottom:10px">
-          <div class="aiinv-brand"><div class="aiinv-logo" aria-label="لوگوی بانی ارگ"></div><div><h1 class="aiinv-title">ثبت‌نام سرمایه‌گذار</h1><p class="aiinv-sub">انتخاب ملک، تایید هویت، قرارداد و امضای نهایی</p></div></div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-start"><a class="aiinv-btn ghost" href="../">بازگشت</a><a class="aiinv-btn" href="../">صفحه پروژه</a></div>
-        </div>
-        <div class="aiinv-stepper">
-          <div class="aiinv-step active" data-step="1"><span class="dot"></span> اطلاعات، نوع ملک و مدارک</div>
-          <div class="aiinv-step" data-step="2"><span class="dot"></span> احراز هویت ساده و کد یکتا</div>
-          <div class="aiinv-step" data-step="3"><span class="dot"></span> قرارداد و امضا</div>
-          <div class="aiinv-step" data-step="4"><span class="dot"></span> نتیجه و پیگیری</div>
-        </div>
-        <div class="neon-line"></div>
-        <div class="aiinv-step-pane" data-step="1">
-          <div class="glass-soft aiinv-panel" style="padding:16px;"><div class="aiinv-form">
-            <div class="aiinv-field"><span class="aiinv-label">نام و نام خانوادگی</span><input id="aiinv_fullname" class="aiinv-input" placeholder="مثال: علی رضایی" autocomplete="name"></div>
-            <div class="aiinv-field"><span class="aiinv-label">شماره تماس</span><input id="aiinv_phone" class="aiinv-input" placeholder="09xxxxxxxxx" inputmode="numeric" autocomplete="tel"></div>
-            <div class="aiinv-field"><span class="aiinv-label">نام کاربری</span><input id="aiinv_username" class="aiinv-input" placeholder="در صورت خالی بودن خودکار ساخته می‌شود" autocomplete="username" dir="ltr"></div>
-            <div class="aiinv-field"><span class="aiinv-label">رمز عبور</span><input id="aiinv_password" class="aiinv-input" type="password" placeholder="حداقل 8 کاراکتر" autocomplete="new-password" dir="ltr"></div>
-            <div class="aiinv-field"><span class="aiinv-label">کد ملی</span><input id="aiinv_nid" class="aiinv-input" inputmode="numeric" placeholder="10 رقم"></div>
-            <div class="aiinv-field"><span class="aiinv-label">شماره جواز کسب</span><input id="aiinv_license" class="aiinv-input" placeholder="مثال: 123456789"></div>
-            <div class="aiinv-field col-span-2"><span class="aiinv-label">انتخاب نوع ملک</span><select id="aiinv_property_type" class="aiinv-input"><option value="">در حال دریافت ظرفیت‌ها...</option></select></div>
-            <div class="aiinv-note col-span-2" id="aiinv_property_status">ظرفیت هر لوکیشن در لحظه ثبت‌نام کنترل می‌شود.</div>
-            <div class="aiinv-drop col-span-2"><div><b>تصویر کارت ملی</b><small><br>فرمت مجاز: JPG / PNG / PDF ـ حداکثر ۵ مگابایت</small></div><input class="aiinv-file" id="aiinv_file_nid" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
-            <div class="aiinv-drop col-span-2"><div><b>تصویر جواز</b><small><br>فرمت مجاز: JPG / PNG / PDF ـ حداکثر ۵ مگابایت</small></div><input class="aiinv-file" id="aiinv_file_license" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
-            <div class="col-span-2" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><label class="aiinv-note" style="cursor:pointer;"><input type="checkbox" id="aiinv_bank_loan" style="margin-left:8px;vertical-align:middle;"> متقاضی مشمول پرداخت مرحله‌ای از محل وام بانک مسکن هستم.</label><button type="button" id="aiinv_step1_submit" class="aiinv-btn primary">دریافت کد تایید</button></div>
-          </div></div>
-        </div>
-        <div class="aiinv-step-pane" data-step="2" style="display:none">
-          <div class="glass-soft aiinv-panel" style="padding:16px;"><div class="aiinv-note" style="margin-bottom:12px;">بدون پیامک: برای احراز هویت ساده، 4 رقم آخر کد ملی را وارد کنید.<br>پس از تایید، کد یکتای سرمایه‌گذار برای شما ثبت می‌شود.</div><div class="aiinv-form">
-            <div class="aiinv-field col-span-2"><span class="aiinv-label">4 رقم آخر کد ملی</span><input id="aiinv_otp" class="aiinv-input" placeholder="مثال: 1234" inputmode="numeric"></div>
-            <div class="col-span-2" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-start"><button type="button" class="aiinv-btn ghost" data-prev="1">بازگشت</button><button type="button" id="aiinv_step2_verify" class="aiinv-btn primary">تایید و ادامه</button></div>
-          </div></div>
-        </div>
-        <div class="aiinv-step-pane" data-step="3" style="display:none">
-          <div class="glass-soft aiinv-panel" style="padding:16px;"><div class="aiinv-note"><b>قرارداد سرمایه‌گذاری (نسخه خام)</b><br>حداکثر ظرف 44 ساعت نسخه قرارداد آماده می‌شود. متن نهایی پس از بررسی مدیریت پروژه صادر خواهد شد.</div><div class="neon-line"></div>
-            <div class="aiinv-sign" data-signed="0">
-              <div><div class="aiinv-note" style="margin-bottom:10px;"><b>امضای دیجیتال</b><br>داخل کادر امضا کنید یا تصویر امضا آپلود نمایید.</div><canvas id="aiinv_signature" class="aiinv-canvas"></canvas><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;"><button type="button" id="aiinv_sig_clear" class="aiinv-btn ghost">پاک کردن امضا</button></div><div class="aiinv-drop" style="margin-top:10px;"><div><b>آپلود تصویر امضا</b></div><input id="aiinv_sig_upload" class="aiinv-file" type="file" accept=".jpg,.jpeg,.png"></div></div>
-              <div><div class="aiinv-note" style="margin-bottom:10px;"><b>تایید نهایی</b><br>با تایید این مرحله، درخواست شماره‌گذاری شده و برای مدیریت پروژه ارسال می‌شود.</div><label class="aiinv-note" style="display:block;cursor:pointer;"><input type="checkbox" id="aiinv_accept" style="margin-left:8px;vertical-align:middle;"> شرایط و قوانین قرارداد را مطالعه کردم و می‌پذیرم.</label><label class="aiinv-note" style="display:block;cursor:pointer;margin-top:8px;"><input type="checkbox" id="aiinv_kyc_simple" style="margin-left:8px;vertical-align:middle;"> تایید می‌کنم مالک شماره تماس و مدارک ثبت‌شده هستم.</label><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;justify-content:flex-start"><button type="button" class="aiinv-btn ghost" data-prev="2">بازگشت</button><button type="button" id="aiinv_step3_finish" class="aiinv-btn primary">ثبت نهایی و دریافت کد پیگیری</button></div></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>ثبت‌نام سرمایه‌گذار</title>
+    <link rel="icon" href="../../assets/bani-arg-logo.png" type="image/png" />
+    <link rel="stylesheet" href="font/style.css" />
+    <link rel="stylesheet" href="ui.css?v=20261005-final" />
+    <link rel="stylesheet" href="../../assets/motion-system.css?v=20261004-1" />
+  </head>
+  <body class="registration-page">
+    <div class="aiinv-bg">
+      <div class="aiinv-wrap">
+        <div class="glass aiinv-panel aiinv-flow" data-step="1">
+          <div class="aiinv-top" style="margin-bottom: 10px">
+            <div class="aiinv-brand">
+              <div class="aiinv-logo" aria-label="لوگوی بانی ارگ"></div>
+              <div>
+                <h1 class="aiinv-title" data-site-key="signup_title">ثبت‌نام سرمایه‌گذار</h1>
+                <p class="aiinv-sub" data-site-key="signup_subtitle">
+                  انتخاب ملک، تایید هویت، قرارداد و امضای نهایی
+                </p>
+              </div>
+            </div>
+            <div
+              style="
+                display: flex;
+                gap: 10px;
+                flex-wrap: wrap;
+                justify-content: flex-start;
+              "
+            >
+              <a class="aiinv-btn ghost" href="../">بازگشت</a
+              ><a class="aiinv-btn" href="../">صفحه پروژه</a>
+            </div>
+          </div>
+          <div class="aiinv-stepper">
+            <div class="aiinv-step active" data-step="1">
+              <span class="dot"></span> اطلاعات، نوع ملک و مدارک
+            </div>
+            <div class="aiinv-step" data-step="2">
+              <span class="dot"></span> احراز هویت ساده و کد یکتا
+            </div>
+            <div class="aiinv-step" data-step="3">
+              <span class="dot"></span> قرارداد و امضا
+            </div>
+            <div class="aiinv-step" data-step="4">
+              <span class="dot"></span> نتیجه و پیگیری
+            </div>
+          </div>
+          <div class="neon-line"></div>
+          <div class="aiinv-step-pane" data-step="1">
+            <div class="glass-soft aiinv-panel" style="padding: 16px">
+              <div class="aiinv-form">
+                <div class="aiinv-field">
+                  <span class="aiinv-label">نام و نام خانوادگی</span
+                  ><input
+                    id="aiinv_fullname"
+                    class="aiinv-input"
+                    placeholder="مثال: علی رضایی"
+                    autocomplete="name"
+                  />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">شماره تماس</span
+                  ><input
+                    id="aiinv_phone"
+                    class="aiinv-input"
+                    placeholder="09xxxxxxxxx"
+                    inputmode="numeric"
+                    autocomplete="tel"
+                  />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">نام کاربری</span
+                  ><input
+                    id="aiinv_username"
+                    class="aiinv-input"
+                    placeholder="در صورت خالی بودن خودکار ساخته می‌شود"
+                    autocomplete="username"
+                    dir="ltr"
+                  />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">رمز عبور</span
+                  ><input
+                    id="aiinv_password"
+                    class="aiinv-input"
+                    type="password"
+                    placeholder="حداقل ۱۰ کاراکتر، شامل حرف انگلیسی و عدد"
+                    autocomplete="new-password"
+                    dir="ltr"
+                  />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">کد ملی</span
+                  ><input
+                    id="aiinv_nid"
+                    class="aiinv-input"
+                    inputmode="numeric"
+                    placeholder="10 رقم"
+                  />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">شماره جواز کسب</span
+                  ><input
+                    id="aiinv_license"
+                    class="aiinv-input"
+                    placeholder="مثال: 123456789"
+                  />
+                </div>
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">انتخاب نوع ملک</span
+                  ><select id="aiinv_property_type" class="aiinv-input">
+                    <option value="">در حال دریافت ظرفیت‌ها...</option>
+                  </select>
+                </div>
+                <div class="aiinv-note col-span-2" id="aiinv_property_status">
+                  ظرفیت هر لوکیشن در لحظه ثبت‌نام کنترل می‌شود.
+                </div>
+                <div class="aiinv-drop col-span-2">
+                  <div>
+                    <b>تصویر کارت ملی</b
+                    ><small
+                      ><br />فرمت مجاز: JPG / PNG / PDF ـ حداکثر ۵
+                      مگابایت</small
+                    >
+                  </div>
+                  <input
+                    class="aiinv-file"
+                    id="aiinv_file_nid"
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.pdf"
+                  />
+                </div>
+                <div class="aiinv-drop col-span-2">
+                  <div>
+                    <b>تصویر جواز</b
+                    ><small
+                      ><br />فرمت مجاز: JPG / PNG / PDF ـ حداکثر ۵
+                      مگابایت</small
+                    >
+                  </div>
+                  <input
+                    class="aiinv-file"
+                    id="aiinv_file_license"
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.pdf"
+                  />
+                </div>
+                <div
+                  class="col-span-2"
+                  style="
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 12px;
+                    flex-wrap: wrap;
+                  "
+                >
+                  <label class="aiinv-note" style="cursor: pointer"
+                    ><input
+                      type="checkbox"
+                      id="aiinv_bank_loan"
+                      style="margin-left: 8px; vertical-align: middle"
+                    />
+                    متقاضی مشمول پرداخت مرحله‌ای از محل وام بانک مسکن
+                    هستم.</label
+                  ><button
+                    type="button"
+                    id="aiinv_step1_submit"
+                    class="aiinv-btn primary"
+                  >
+                    دریافت کد تایید
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="aiinv-step-pane" data-step="2" style="display: none">
+            <div class="glass-soft aiinv-panel" style="padding: 16px">
+              <div class="aiinv-note" style="margin-bottom: 12px">
+                کد یک‌بارمصرف به شماره موبایل ثبت‌شده ارسال شده و ۵ دقیقه اعتبار
+                دارد.
+              </div>
+              <div class="aiinv-form">
+                <label class="aiinv-field col-span-2"
+                  ><span class="aiinv-label">کد پیامکی ۶ رقمی</span
+                  ><input
+                    id="aiinv_otp"
+                    class="aiinv-input"
+                    placeholder="مثال: 123456"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                /></label>
+                <div
+                  class="col-span-2"
+                  style="
+                    display: flex;
+                    gap: 10px;
+                    flex-wrap: wrap;
+                    justify-content: flex-start;
+                  "
+                >
+                  <button type="button" class="aiinv-btn ghost" data-prev="1">
+                    بازگشت</button
+                  ><button
+                    type="button"
+                    id="aiinv_step2_verify"
+                    class="aiinv-btn primary"
+                  >
+                    تایید و ادامه
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="aiinv-step-pane" data-step="3" style="display: none">
+            <div class="glass-soft aiinv-panel" style="padding: 16px">
+              <div class="aiinv-note">
+                <b>قرارداد سرمایه‌گذاری (نسخه خام)</b><br />حداکثر ظرف 44 ساعت
+                نسخه قرارداد آماده می‌شود. متن نهایی پس از بررسی مدیریت پروژه
+                صادر خواهد شد.
+              </div>
+              <div class="neon-line"></div>
+              <div class="aiinv-sign" data-signed="0">
+                <div>
+                  <div class="aiinv-note" style="margin-bottom: 10px">
+                    <b>امضای دیجیتال</b><br />داخل کادر امضا کنید یا تصویر امضا
+                    آپلود نمایید.
+                  </div>
+                  <canvas id="aiinv_signature" class="aiinv-canvas"></canvas>
+                  <div
+                    style="
+                      display: flex;
+                      gap: 10px;
+                      flex-wrap: wrap;
+                      margin-top: 10px;
+                    "
+                  >
+                    <button
+                      type="button"
+                      id="aiinv_sig_clear"
+                      class="aiinv-btn ghost"
+                    >
+                      پاک کردن امضا
+                    </button>
+                  </div>
+                  <div class="aiinv-drop" style="margin-top: 10px">
+                    <div><b>آپلود تصویر امضا</b></div>
+                    <input
+                      id="aiinv_sig_upload"
+                      class="aiinv-file"
+                      type="file"
+                      accept=".jpg,.jpeg,.png"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div class="aiinv-note" style="margin-bottom: 10px">
+                    <b>تایید نهایی</b><br />با تایید این مرحله، درخواست
+                    شماره‌گذاری شده و برای مدیریت پروژه ارسال می‌شود.
+                  </div>
+                  <label
+                    class="aiinv-note"
+                    style="display: block; cursor: pointer"
+                    ><input
+                      type="checkbox"
+                      id="aiinv_accept"
+                      style="margin-left: 8px; vertical-align: middle"
+                    />
+                    شرایط و قوانین قرارداد را مطالعه کردم و می‌پذیرم.</label
+                  ><label
+                    class="aiinv-note"
+                    style="display: block; cursor: pointer; margin-top: 8px"
+                    ><input
+                      type="checkbox"
+                      id="aiinv_kyc_simple"
+                      style="margin-left: 8px; vertical-align: middle"
+                    />
+                    تایید می‌کنم مالک شماره تماس و مدارک ثبت‌شده هستم.</label
+                  >
+                  <div
+                    style="
+                      display: flex;
+                      gap: 10px;
+                      flex-wrap: wrap;
+                      margin-top: 12px;
+                      justify-content: flex-start;
+                    "
+                  >
+                    <button type="button" class="aiinv-btn ghost" data-prev="2">
+                      بازگشت</button
+                    ><button
+                      type="button"
+                      id="aiinv_step3_finish"
+                      class="aiinv-btn primary"
+                    >
+                      ثبت نهایی و دریافت کد پیگیری
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="aiinv-step-pane" data-step="4" style="display: none">
+            <div class="glass-soft aiinv-panel" style="padding: 16px">
+              <div class="aiinv-success-card">
+                <div class="aiinv-success-mark">✓</div>
+                <div>
+                  <b>ثبت‌نام با موفقیت انجام شد</b
+                  ><span>کد پیگیری درخواست شما صادر شد.</span>
+                </div>
+              </div>
+              <div class="neon-line"></div>
+              <div class="aiinv-form">
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">شماره پیگیری</span>
+                  <div
+                    style="
+                      margin-top: 10px;
+                      font-size: 22px;
+                      font-weight: 900;
+                      letter-spacing: 0.6px;
+                    "
+                  >
+                    <span id="aiinv_track">—</span>
+                  </div>
+                </div>
+                <div class="aiinv-note col-span-2">
+                  نوع ملک انتخابی: <b id="aiinv_result_property">—</b><br />نام
+                  کاربری: <b id="aiinv_result_user">—</b><br />شماره تماس:
+                  <b id="aiinv_result_phone">—</b><br />وضعیت رمز عبور:
+                  <b id="aiinv_result_pass">برای امنیت نمایش داده نمی‌شود</b>
+                </div>
+                <div
+                  class="col-span-2"
+                  style="
+                    display: flex;
+                    gap: 10px;
+                    flex-wrap: wrap;
+                    justify-content: flex-start;
+                  "
+                >
+                  <a class="aiinv-btn primary" href="../login/"
+                    >ورود به پنل کاربری</a
+                  ><a class="aiinv-btn ghost" href="/">بازگشت به بانی ارگ</a>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-        <div class="aiinv-step-pane" data-step="4" style="display:none">
-          <div class="glass-soft aiinv-panel" style="padding:16px;"><div class="aiinv-success-card"><div class="aiinv-success-mark">✓</div><div><b>ثبت‌نام با موفقیت انجام شد</b><span>کد پیگیری درخواست شما صادر شد.</span></div></div><div class="neon-line"></div><div class="aiinv-form">
-            <div class="aiinv-field col-span-2"><span class="aiinv-label">شماره پیگیری</span><div style="margin-top:10px;font-size:22px;font-weight:900;letter-spacing:.6px"><span id="aiinv_track">—</span></div></div>
-            <div class="aiinv-note col-span-2">نوع ملک انتخابی: <b id="aiinv_result_property">—</b><br>نام کاربری: <b id="aiinv_result_user">—</b><br>شماره تماس: <b id="aiinv_result_phone">—</b><br>وضعیت رمز عبور: <b id="aiinv_result_pass">برای امنیت نمایش داده نمی‌شود</b></div>
-            <div class="col-span-2" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-start"><a class="aiinv-btn primary" href="../login/">ورود به پنل کاربری</a><a class="aiinv-btn ghost" href="/">بازگشت به بانی ارگ</a></div>
-          </div></div>
-        </div>
+        <div class="aiinv-toast" aria-live="polite"></div>
       </div>
-      <div class="aiinv-toast" aria-live="polite"></div>
     </div>
-  </div>
-  <script src="register.js?v=20261004-2"></script>
-  <script src="../../assets/motion-system.js?v=20261004-1"></script>
-</body>
+    <script src="../assets/site-runtime.js?v=20261005-1"></script>
+    <script src="register.js?v=20261005-final"></script>
+    <script src="../../assets/motion-system.js?v=20261004-2"></script>
+  </body>
 </html>

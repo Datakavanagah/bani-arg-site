@@ -606,6 +606,12 @@ input,button,select,textarea{
   .aiinv-hero-grid{ grid-template-columns:1fr; }
 }
 @media (max-width:720px){
+  html,body{width:100%;max-width:100%;overflow-x:clip}
+  .aiinv-bg,.aiinv-wrap,.aiinv-panel,.aiinv-top,.aiinv-brand,.aiinv-grid,.aiinv-form,.aiinv-dashboard-grid{box-sizing:border-box;min-width:0;max-width:100%;width:100%}
+  .aiinv-wrap{padding-inline:10px}.aiinv-top{display:grid;grid-template-columns:1fr;gap:12px}.aiinv-top>div:last-child{width:100%}
+  .aiinv-top .aiinv-btn{flex:1 1 120px;text-align:center;justify-content:center}
+  .aiinv-title{font-size:clamp(1.25rem,7vw,1.75rem);overflow-wrap:anywhere}.aiinv-input,.aiinv-btn{max-width:100%}
+  .aiinv-hero h2{font-size:clamp(2rem,10vw,3rem);overflow-wrap:anywhere}
   .aiinv-bg{ padding:24px 16px 48px; }
   .aiinv-top{ flex-direction:column; align-items:stretch; }
   .aiinv-title{ font-size:1.22rem; }
@@ -1156,6 +1162,11 @@ a{ color:inherit; }
 }
 @media (max-width:460px){ .aiinv-dash-tabs{ grid-template-columns:1fr; } }
 
+/* Dedicated township administration: compact, fluid and safe on narrow screens. */
+.aiinv-toolbar{display:flex;gap:10px;margin-bottom:14px}.aiinv-toolbar .aiinv-input{width:100%}.aiinv-table-wrap{width:100%;overflow-x:auto;border-radius:14px}.aiinv-table-wrap .aiinv-table{min-width:680px}.aiinv-user-summary{width:100%;text-align:right}.aiinv-admin .aiinv-top-actions button{font-family:inherit}
+@media(max-width:720px){.aiinv-admin .aiinv-dashboard-top{align-items:flex-start}.aiinv-admin .aiinv-top-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.aiinv-admin .aiinv-top-actions>*{width:100%;min-width:0}.aiinv-admin .aiinv-dashboard-hero{padding:18px}.aiinv-admin .aiinv-admin-quick-actions{grid-template-columns:minmax(0,1fr)}.aiinv-admin .aiinv-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.aiinv-admin .aiinv-kpi{min-width:0;padding:14px}.aiinv-admin .kpi-value{font-size:1.6rem}.aiinv-admin .aiinv-user-edit{grid-template-columns:minmax(0,1fr)}.aiinv-admin .aiinv-actions{align-items:stretch}.aiinv-admin .aiinv-actions>*{flex:1 1 130px}}
+@media(max-width:420px){.aiinv-admin .aiinv-kpi-grid{grid-template-columns:minmax(0,1fr)!important}.aiinv-admin .aiinv-top-actions{grid-template-columns:minmax(0,1fr)}}
+
 .aiinv-doc-card{display:grid;gap:14px}
 .aiinv-doc-card{padding:0;overflow:hidden}
 .aiinv-doc-head b{font-size:1rem}
@@ -1458,6 +1469,32 @@ textarea:focus-visible{outline:3px solid var(--ui-focus);outline-offset:2px}
 
 /* Runtime theme values: keep the customizer authoritative without expensive effects. */
 .aiinv-bg{background:var(--ui-canvas)}
+/* Mobile-first fluid controls and thumb navigation */
+@media (max-width:720px){
+  html,body{width:100%;max-width:100%;overflow-x:clip}
+  body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .aiinv-bg{width:100%;max-width:100%;padding:10px 10px calc(104px + env(safe-area-inset-bottom));overflow:clip}
+  .aiinv-wrap{width:100%;max-width:100%;padding-inline:0}
+  .aiinv-panel,.glass,.glass-soft{max-width:100%;min-width:0}
+  .aiinv-flow{transform:none!important;transform-style:flat!important;filter:none!important;will-change:auto!important}
+  .aiinv-form{width:100%;min-width:0;grid-template-columns:minmax(0,1fr)!important}
+  .aiinv-field,.col-span-2{width:100%;max-width:100%;min-width:0;grid-column:auto!important}
+  .aiinv-input,.aiinv-textarea,select.aiinv-input{display:block;width:100%!important;max-width:100%;min-width:0}
+  .aiinv-drop{display:grid;width:100%;max-width:100%;min-width:0;gap:10px;overflow:hidden;padding:16px}
+  .aiinv-file{display:block;width:100%;max-width:100%;min-width:0;margin:0;font-size:.78rem;white-space:normal;overflow:hidden}
+  .aiinv-file::file-selector-button{display:block;width:100%;max-width:100%;min-height:44px;margin:0 0 8px;padding:8px 10px;border:1px solid #b9cfe3;border-radius:9px;background:#fff;color:#153b67;font:inherit;font-weight:800}
+  .aiinv-stepper{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;max-width:100%;overflow:visible}
+  .aiinv-step{min-width:0!important;width:100%;padding:8px 6px;font-size:.72rem;white-space:normal;text-align:center}
+  .aiinv-sign{grid-template-columns:minmax(0,1fr)!important;width:100%;min-width:0}
+  .aiinv-canvas{width:100%!important;max-width:100%;touch-action:none}
+  .aiinv-top{position:relative!important;inset:auto!important;top:auto!important;width:100%;max-width:100%;padding:12px;margin-bottom:12px!important;transform:none!important;animation:none!important}
+  .aiinv-top>div:last-child,.aiinv-top-actions{position:fixed!important;z-index:1000;right:10px;left:10px;bottom:max(10px,env(safe-area-inset-bottom));width:auto!important;max-width:none!important;display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;padding:6px;border:1px solid rgba(20,121,232,.22);border-radius:18px;background:rgba(255,255,255,.96);box-shadow:0 12px 38px rgba(8,31,56,.2);backdrop-filter:blur(16px)}
+  .aiinv-top>div:last-child .aiinv-btn,.aiinv-top-actions .aiinv-btn{width:100%!important;min-width:0;min-height:52px;padding:7px 5px;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.72rem;line-height:1.35;white-space:normal}
+}
+@media (max-width:370px){
+  .aiinv-panel,.aiinv-card-inner{padding:14px}
+  .aiinv-top>div:last-child .aiinv-btn,.aiinv-top-actions .aiinv-btn{font-size:.66rem;padding-inline:3px}
+}
 .glass,.glass-soft,.aiinv-panel,.aiinv-card,.aiinv-guide,.aiinv-hero{background:var(--ui-paper)}
 .aiinv-btn.primary{background:linear-gradient(135deg,var(--ui-accent),var(--ui-accent-dark));border-color:var(--ui-accent-dark)}
 
@@ -1767,4 +1804,44 @@ select.aiinv-input{
   .aiinv-bg .aiinv-hero{border-right-width:4px}
   .aiinv-bg .aiinv-hero::before{width:210px;height:210px;inset:-120px -80px auto auto;border-width:38px}
   .aiinv-bg .aiinv-hero::after{background-size:28px 28px;opacity:.48}
+}
+
+/* Persian long-form copy stays balanced and readable across the city pages. */
+.aiinv-bg p,.aiinv-note,.aiinv-guide-item span,.aiinv-trust-card p,.aiinv-card p{text-align:justify;text-justify:inter-word;text-align-last:right}
+
+/* Final mobile containment: every city surface and control follows the viewport. */
+.aiinv-bg img,.aiinv-bg svg,.aiinv-bg canvas{max-width:100%}
+@media(max-width:720px){
+  .aiinv-wrap,.aiinv-top,.aiinv-hero,.aiinv-guide,.aiinv-panel,.aiinv-card,.aiinv-trust-card,.aiinv-metric,.aiinv-stepper,.aiinv-dashboard-hero,.aiinv-dashboard-grid{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  .aiinv-grid,.aiinv-guide-grid,.aiinv-trust-grid,.aiinv-admin-grid,.aiinv-kpi-grid,.aiinv-dashboard-grid.three,.aiinv-dashboard-grid.split{display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%;max-width:100%;min-width:0;gap:10px}
+  .aiinv-brand{width:100%;max-width:100%;min-width:0;align-items:center}
+  .aiinv-brand>div:last-child{min-width:0}
+  .aiinv-title{font-size:clamp(1rem,5.8vw,1.35rem);line-height:1.55;overflow-wrap:anywhere}
+  .aiinv-sub{font-size:.72rem;line-height:1.7}
+  .aiinv-hero-title{overflow-wrap:anywhere;text-wrap:balance}
+  .aiinv-btn{max-width:100%;overflow-wrap:anywhere}
+  .aiinv-top>div:last-child,.aiinv-top-actions{max-width:calc(100vw - 20px)!important;overflow:hidden}
+  .aiinv-top>div:last-child .aiinv-btn,.aiinv-top-actions .aiinv-btn{font-size:clamp(.58rem,2.8vw,.72rem)}
+  .aiinv-support-widget{bottom:calc(102px + env(safe-area-inset-bottom))}
+  .aiinv-table-scroll{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+@media(max-width:350px){
+  .aiinv-bg{padding-inline:6px}
+  .aiinv-top{padding:10px}
+  .aiinv-logo{width:44px;height:44px;flex:0 0 44px}
+  .aiinv-top>div:last-child,.aiinv-top-actions{right:5px;left:5px;max-width:calc(100vw - 10px)!important;gap:3px;padding:4px}
+  .aiinv-top>div:last-child .aiinv-btn,.aiinv-top-actions .aiinv-btn{min-height:50px;padding-inline:2px;font-size:.58rem}
+}
+
+/* Final small-screen navigation and overflow guard. */
+html,body{max-width:100%;overflow-x:clip}
+img,svg,video,canvas{max-width:100%}
+@media(max-width:720px){
+  body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .aiinv-admin .aiinv-top-actions{display:flex!important;flex-wrap:nowrap!important;grid-auto-flow:unset!important;overflow-x:auto!important;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;max-width:calc(100vw - 20px)!important;scrollbar-width:none}
+  .aiinv-admin .aiinv-top-actions::-webkit-scrollbar{display:none}
+  .aiinv-admin .aiinv-top-actions>*{flex:0 0 62px!important;width:62px!important;min-width:62px!important;max-width:62px!important;scroll-snap-align:start}
+  .aiinv-table-wrap{-webkit-overflow-scrolling:touch}
+  .aiinv-form,.aiinv-user-edit{grid-template-columns:minmax(0,1fr)!important}
+  .col-span-2{grid-column:auto!important}
 }

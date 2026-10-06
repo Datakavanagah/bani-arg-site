@@ -606,6 +606,11 @@ input,button,select,textarea{
   .aiinv-hero-grid{ grid-template-columns:1fr; }
 }
 @media (max-width:720px){
+  html,body{width:100%;max-width:100%;overflow-x:clip}
+  .aiinv-bg,.aiinv-wrap,.aiinv-panel,.aiinv-top,.aiinv-brand,.aiinv-grid,.aiinv-form,.aiinv-dashboard-grid,.aiinv-sign{box-sizing:border-box;min-width:0;max-width:100%;width:100%}
+  .aiinv-wrap{padding-inline:10px}.aiinv-top{display:grid;grid-template-columns:1fr;gap:12px}.aiinv-top>div:last-child{width:100%}
+  .aiinv-top .aiinv-btn{flex:1 1 120px;text-align:center;justify-content:center}
+  .aiinv-title{font-size:clamp(1.25rem,7vw,1.75rem);overflow-wrap:anywhere}.aiinv-input,.aiinv-btn,.aiinv-drop,.aiinv-canvas{max-width:100%}
   .aiinv-bg{ padding:24px 16px 48px; }
   .aiinv-top{ flex-direction:column; align-items:stretch; }
   .aiinv-title{ font-size:1.22rem; }
@@ -1458,6 +1463,32 @@ textarea:focus-visible{outline:3px solid var(--ui-focus);outline-offset:2px}
 
 /* Runtime theme values: keep the customizer authoritative without expensive effects. */
 .aiinv-bg{background:var(--ui-canvas)}
+/* Mobile-first fluid controls and thumb navigation */
+@media (max-width:720px){
+  html,body{width:100%;max-width:100%;overflow-x:clip}
+  body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .aiinv-bg{width:100%;max-width:100%;padding:10px 10px calc(104px + env(safe-area-inset-bottom));overflow:clip}
+  .aiinv-wrap{width:100%;max-width:100%;padding-inline:0}
+  .aiinv-panel,.glass,.glass-soft{max-width:100%;min-width:0}
+  .aiinv-flow{transform:none!important;transform-style:flat!important;filter:none!important;will-change:auto!important}
+  .aiinv-form{width:100%;min-width:0;grid-template-columns:minmax(0,1fr)!important}
+  .aiinv-field,.col-span-2{width:100%;max-width:100%;min-width:0;grid-column:auto!important}
+  .aiinv-input,.aiinv-textarea,select.aiinv-input{display:block;width:100%!important;max-width:100%;min-width:0}
+  .aiinv-drop{display:grid;width:100%;max-width:100%;min-width:0;gap:10px;overflow:hidden;padding:16px}
+  .aiinv-file{display:block;width:100%;max-width:100%;min-width:0;margin:0;font-size:.78rem;white-space:normal;overflow:hidden}
+  .aiinv-file::file-selector-button{display:block;width:100%;max-width:100%;min-height:44px;margin:0 0 8px;padding:8px 10px;border:1px solid #b9cfe3;border-radius:9px;background:#fff;color:#153b67;font:inherit;font-weight:800}
+  .aiinv-stepper{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;max-width:100%;overflow:visible}
+  .aiinv-step{min-width:0!important;width:100%;padding:8px 6px;font-size:.72rem;white-space:normal;text-align:center}
+  .aiinv-sign{grid-template-columns:minmax(0,1fr)!important;width:100%;min-width:0}
+  .aiinv-canvas{width:100%!important;max-width:100%;touch-action:none}
+  .aiinv-top{position:relative!important;inset:auto!important;top:auto!important;width:100%;max-width:100%;padding:12px;margin-bottom:12px!important;transform:none!important;animation:none!important}
+  .aiinv-top>div:last-child,.aiinv-top-actions{position:fixed!important;z-index:1000;right:10px;left:10px;bottom:max(10px,env(safe-area-inset-bottom));width:auto!important;max-width:none!important;display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;padding:6px;border:1px solid rgba(20,121,232,.22);border-radius:18px;background:rgba(255,255,255,.96);box-shadow:0 12px 38px rgba(8,31,56,.2);backdrop-filter:blur(16px)}
+  .aiinv-top>div:last-child .aiinv-btn,.aiinv-top-actions .aiinv-btn{width:100%!important;min-width:0;min-height:52px;padding:7px 5px;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.72rem;line-height:1.35;white-space:normal}
+}
+@media (max-width:370px){
+  .aiinv-panel,.aiinv-card-inner{padding:14px}
+  .aiinv-top>div:last-child .aiinv-btn,.aiinv-top-actions .aiinv-btn{font-size:.66rem;padding-inline:3px}
+}
 .glass,.glass-soft,.aiinv-panel,.aiinv-card,.aiinv-guide,.aiinv-hero{background:var(--ui-paper)}
 .aiinv-btn.primary{background:linear-gradient(135deg,var(--ui-accent),var(--ui-accent-dark));border-color:var(--ui-accent-dark)}
 
@@ -1768,3 +1799,30 @@ select.aiinv-input{
   .aiinv-bg .aiinv-hero::before{width:210px;height:210px;inset:-120px -80px auto auto;border-width:38px}
   .aiinv-bg .aiinv-hero::after{background-size:28px 28px;opacity:.48}
 }
+
+/* Keep form surfaces stable under the pointer and align explanatory copy. */
+.registration-page .aiinv-panel,.registration-page .glass,.registration-page .glass-soft{transform:none!important;transform-style:flat!important;will-change:auto!important}
+.registration-page .aiinv-note,.registration-page p{text-align:justify;text-justify:inter-word;text-align-last:right}
+
+/* Final registration responsiveness and thumb-safe navigation. */
+.registration-page img,.registration-page svg,.registration-page canvas{max-width:100%}
+@media(max-width:720px){
+  .registration-page .aiinv-wrap,.registration-page .aiinv-top,.registration-page .aiinv-panel,.registration-page .glass,.registration-page .glass-soft,.registration-page .aiinv-stepper,.registration-page .aiinv-step-pane{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  .registration-page .aiinv-brand{width:100%;max-width:100%;min-width:0}
+  .registration-page .aiinv-brand>div:last-child{min-width:0}
+  .registration-page .aiinv-title{font-size:clamp(1rem,5.8vw,1.35rem);line-height:1.55;overflow-wrap:anywhere}
+  .registration-page .aiinv-sub{font-size:.72rem;line-height:1.7}
+  .registration-page .aiinv-btn{max-width:100%;overflow-wrap:anywhere}
+  .registration-page .aiinv-top>div:last-child{max-width:calc(100vw - 20px)!important;overflow:hidden}
+  .registration-page .aiinv-top>div:last-child .aiinv-btn{font-size:clamp(.62rem,3.2vw,.75rem)}
+  .registration-page .aiinv-support-widget{bottom:calc(102px + env(safe-area-inset-bottom))}
+}
+@media(max-width:350px){
+  .registration-page .aiinv-bg{padding-inline:6px}
+  .registration-page .aiinv-logo{width:44px;height:44px;flex:0 0 44px}
+  .registration-page .aiinv-top>div:last-child{right:5px;left:5px;max-width:calc(100vw - 10px)!important;gap:3px;padding:4px}
+}
+
+html,body{max-width:100%;overflow-x:clip}
+img,svg,video,canvas{max-width:100%}
+@media(max-width:720px){body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}.registration-page .aiinv-form{grid-template-columns:minmax(0,1fr)!important}.registration-page .col-span-2{grid-column:auto!important}.registration-page input,.registration-page select,.registration-page textarea{min-width:0;max-width:100%}}

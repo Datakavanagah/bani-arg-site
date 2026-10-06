@@ -1,6 +1,139 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ورود سرمایه‌گذار | فوکاتیس</title><link rel="icon" href="../../assets/bani-arg-logo.png" type="image/png"><link rel="stylesheet" href="../font/style.css"><link rel="stylesheet" href="../assets/ui.css?v=20261004-3"><link rel="stylesheet" href="../../assets/motion-system.css?v=20261004-1"></head><body><div class="aiinv-bg"><div class="aiinv-wrap">
-<div class="aiinv-top"><div class="aiinv-brand"><div class="aiinv-logo" aria-label="لوگوی بانی ارگ"></div><div><h1 class="aiinv-title">ورود به پنل سرمایه‌گذار</h1><p class="aiinv-sub">با نام کاربری و رمز عبور وارد شوید یا رمز عبور خود را بازیابی کنید.</p></div></div><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="aiinv-btn ghost" href="../">خانه</a><a class="aiinv-btn" href="../register/">ثبت‌نام</a></div></div>
-<div class="glass aiinv-panel"><div class="aiinv-dashboard-grid split">
-<div class="glass-soft aiinv-panel"><h3 class="aiinv-admin-title">ورود به حساب</h3><form id="aiinv_login_form" class="aiinv-form aiinv-login"><div class="aiinv-field"><span class="aiinv-label">نام کاربری</span><input id="aiinv_login_username" class="aiinv-input" placeholder="نام کاربری" autocomplete="username" dir="ltr"></div><div class="aiinv-field"><span class="aiinv-label">رمز عبور</span><input id="aiinv_login_password" class="aiinv-input" type="password" placeholder="رمز عبور" autocomplete="current-password" dir="ltr"></div><div class="col-span-2" style="display:flex;gap:10px;justify-content:flex-start;flex-wrap:wrap"><button type="submit" class="aiinv-btn primary">ورود</button><a class="aiinv-btn ghost" href="../project/">مشاهده شرایط سرمایه‌گذاری</a></div></form></div>
-<div class="glass-soft aiinv-panel"><h3 class="aiinv-admin-title">فراموشی رمز عبور</h3><p class="aiinv-helper">برای تغییر رمز، نام کاربری، شماره تماس و کد ملی ثبت‌شده را وارد کنید.</p><form id="aiinv_reset_form" class="aiinv-form"><div class="aiinv-field"><span class="aiinv-label">نام کاربری</span><input id="reset_username" class="aiinv-input" dir="ltr"></div><div class="aiinv-field"><span class="aiinv-label">شماره تماس</span><input id="reset_phone" class="aiinv-input" inputmode="numeric" placeholder="09xxxxxxxxx"></div><div class="aiinv-field"><span class="aiinv-label">کد ملی</span><input id="reset_nid" class="aiinv-input" inputmode="numeric"></div><div class="aiinv-field"><span class="aiinv-label">رمز عبور جدید</span><input id="reset_password" class="aiinv-input" type="password" autocomplete="new-password" dir="ltr"></div><div class="col-span-2"><button type="submit" class="aiinv-btn primary">تغییر رمز عبور</button></div></form></div>
-</div></div><div class="aiinv-toast" aria-live="polite"></div></div></div><script src="login.js?v=20261004-1"></script><script src="../../assets/motion-system.js?v=20261004-1"></script></body></html>
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>ورود به سامانه | شهرک صنفی استاندارد سامان</title>
+    <link rel="icon" href="../../assets/bani-arg-logo.png" type="image/png" />
+    <link rel="stylesheet" href="../font/style.css" />
+    <link rel="stylesheet" href="../assets/ui.css?v=20261005-final" />
+    <link rel="stylesheet" href="../../assets/motion-system.css?v=20261004-1" />
+  </head>
+  <body>
+    <div class="aiinv-bg">
+      <div class="aiinv-wrap">
+        <div class="aiinv-top">
+          <div class="aiinv-brand">
+            <div class="aiinv-logo" aria-label="لوگوی بانی ارگ"></div>
+            <div>
+              <h1 class="aiinv-title" data-site-key="login_title">ورود به سامانه شهرک سامان</h1>
+              <p class="aiinv-sub" data-site-key="login_subtitle">
+                مدیر سامانه و سرمایه‌گذاران از همین صفحه وارد حساب خود می‌شوند.
+              </p>
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap">
+            <a class="aiinv-btn ghost" href="../">خانه</a
+            ><a class="aiinv-btn" href="../register/">ثبت‌نام</a>
+          </div>
+        </div>
+        <div class="glass aiinv-panel">
+          <div class="aiinv-dashboard-grid split">
+            <div class="glass-soft aiinv-panel">
+              <h3 class="aiinv-admin-title">ورود به حساب</h3>
+              <form id="aiinv_login_form" class="aiinv-form aiinv-login">
+                <label class="aiinv-field"
+                  ><span class="aiinv-label">نام کاربری</span
+                  ><input
+                    id="aiinv_login_username"
+                    class="aiinv-input"
+                    placeholder="نام کاربری"
+                    autocomplete="username"
+                    dir="ltr" /></label
+                ><label class="aiinv-field"
+                  ><span class="aiinv-label">رمز عبور</span
+                  ><input
+                    id="aiinv_login_password"
+                    class="aiinv-input"
+                    type="password"
+                    placeholder="رمز عبور"
+                    autocomplete="current-password"
+                    dir="ltr"
+                /></label>
+                <div
+                  class="col-span-2"
+                  style="
+                    display: flex;
+                    gap: 10px;
+                    justify-content: flex-start;
+                    flex-wrap: wrap;
+                  "
+                >
+                  <button type="submit" class="aiinv-btn primary">ورود</button
+                  ><a class="aiinv-btn ghost" href="../project/"
+                    >مشاهده شرایط سرمایه‌گذاری</a
+                  >
+                </div>
+              </form>
+            </div>
+            <div class="glass-soft aiinv-panel">
+              <h3 class="aiinv-admin-title">فراموشی رمز عبور</h3>
+              <p class="aiinv-helper">
+                پس از تطبیق اولیه، کد یک‌بارمصرف به شماره ثبت‌شده ارسال می‌شود.
+              </p>
+              <form id="aiinv_reset_form" class="aiinv-form">
+                <label class="aiinv-field"
+                  ><span class="aiinv-label">نام کاربری</span
+                  ><input
+                    id="reset_username"
+                    class="aiinv-input"
+                    autocomplete="username"
+                    dir="ltr" /></label
+                ><label class="aiinv-field"
+                  ><span class="aiinv-label">شماره تماس</span
+                  ><input
+                    id="reset_phone"
+                    class="aiinv-input"
+                    autocomplete="tel"
+                    inputmode="numeric"
+                    placeholder="09xxxxxxxxx" /></label
+                ><label class="aiinv-field"
+                  ><span class="aiinv-label">کد ملی</span
+                  ><input
+                    id="reset_nid"
+                    class="aiinv-input"
+                    inputmode="numeric" /></label
+                ><label class="aiinv-field"
+                  ><span class="aiinv-label">کد پیامکی ۶ رقمی</span
+                  ><input
+                    id="reset_code"
+                    class="aiinv-input"
+                    inputmode="numeric"
+                    autocomplete="one-time-code" /></label
+                ><label class="aiinv-field"
+                  ><span class="aiinv-label"
+                    >رمز جدید (حداقل ۱۰ کاراکتر، شامل حرف و عدد)</span
+                  ><input
+                    id="reset_password"
+                    class="aiinv-input"
+                    type="password"
+                    autocomplete="new-password"
+                    dir="ltr"
+                /></label>
+                <div
+                  class="col-span-2"
+                  style="display: flex; gap: 10px; flex-wrap: wrap"
+                >
+                  <button
+                    type="button"
+                    id="reset_request"
+                    class="aiinv-btn ghost"
+                  >
+                    ارسال کد</button
+                  ><button type="submit" class="aiinv-btn primary">
+                    تغییر رمز عبور
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        <div class="aiinv-toast" aria-live="polite"></div>
+      </div>
+    </div>
+    <script src="../assets/site-runtime.js?v=20261005-1"></script>
+    <script src="login.js?v=20261005-1"></script>
+    <script src="../../assets/motion-system.js?v=20261004-2"></script>
+  </body>
+</html>

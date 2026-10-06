@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /shahrak/login/
+Disallow: /shahrak/profile/
+Sitemap: https://bani-arg-site.bani-arg-site.workers.dev/sitemap.xml

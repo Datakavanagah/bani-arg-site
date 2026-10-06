@@ -24,6 +24,7 @@ html{scroll-behavior:smooth}
 .motion-section::before{content:"";position:absolute;z-index:0;inset:8% auto auto -12%;width:min(34vw,440px);height:min(34vw,440px);border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(circle,rgba(53,185,233,.075),transparent 70%);transform:translate3d(-28px,34px,0) scale(.82);transition:opacity 1.1s ease,transform 1.3s var(--motion-ease)}
 .motion-section.motion-section-active::before{opacity:1;transform:none}
 .motion-section>*{position:relative;z-index:1}
+.motion-section>.investment-glow{position:absolute;z-index:0}
 .motion-ready .hero-copy,.motion-ready .aiinv-hero-grid{animation:motionHeroIn 1s var(--motion-ease) both}
 @keyframes motionHeroIn{from{opacity:0;filter:blur(10px);transform:translateY(34px) scale(.985)}to{opacity:1;filter:none;transform:none}}
 .motion-ready .hero-visual{animation:motionHeroVisual 1.15s var(--motion-ease) 100ms both}

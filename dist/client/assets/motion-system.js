@@ -54,6 +54,7 @@
     addEventListener('pointermove',function(event){tx=event.clientX;ty=event.clientY},{passive:true});
     (function move(){x+=(tx-x)*.1;y+=(ty-y)*.1;ambient.style.transform='translate3d('+x+'px,'+y+'px,0)';requestAnimationFrame(move)})();
     document.querySelectorAll('.motion-surface').forEach(function(card){
+      if(document.body.classList.contains('registration-page'))return;
       card.addEventListener('pointermove',function(event){var rect=card.getBoundingClientRect();var px=(event.clientX-rect.left)/rect.width;var py=(event.clientY-rect.top)/rect.height;card.style.transform='perspective(1000px) rotateX('+((.5-py)*3.5)+'deg) rotateY('+((px-.5)*4.5)+'deg) translateY(-6px)'});
       card.addEventListener('pointerleave',function(){card.style.transform=''})
     })

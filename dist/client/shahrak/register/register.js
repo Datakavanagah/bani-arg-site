@@ -7,6 +7,8 @@
   var ctx = canvas && canvas.getContext('2d');
   var drawing = false;
   var signed = false;
+  document.querySelectorAll('.aiinv-field input,.aiinv-field select,.aiinv-drop input').forEach(function (control) { var box=control.closest('.aiinv-field,.aiinv-drop'); var label=box&&box.querySelector('.aiinv-label,b'); if(label&&!control.getAttribute('aria-label'))control.setAttribute('aria-label',label.textContent.trim()); });
+  if(canvas){canvas.setAttribute('role','img');canvas.setAttribute('aria-label','کادر رسم امضای دیجیتال');canvas.setAttribute('tabindex','0');}
 
   function $(selector) { return document.querySelector(selector); }
   function digits(value) { return String(value || '').replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); }
@@ -31,7 +33,7 @@
   }
   function errorText(code) {
     var map = {
-      invalid_registration_fields:'اطلاعات واردشده کامل یا معتبر نیست.', registration_exists:'این نام کاربری، شماره تماس یا کد ملی قبلاً ثبت شده است.', property_unavailable:'ظرفیت این نوع ملک تکمیل شده است.', invalid_document:'حجم فایل خالی یا بیش از حد مجاز است.', invalid_document_type:'فرمت فایل مجاز نیست.', storage_unavailable:'فضای امن مدارک در دسترس نیست.', verification_failed:'کد تایید با ۴ رقم آخر کد ملی یکی نیست.', invalid_registration_token:'مهلت ثبت‌نام تمام شده؛ لطفاً دوباره شروع کنید.', registration_not_verified:'تأیید اطلاعات و قوانین کامل نشده است.', payload_too_large:'حجم فایل‌ها بیش از حد مجاز است.'
+      invalid_registration_fields:'اطلاعات واردشده کامل یا معتبر نیست.', registration_exists:'این نام کاربری، شماره تماس یا کد ملی قبلاً ثبت شده است.', property_unavailable:'ظرفیت این نوع ملک تکمیل شده است.', invalid_document:'حجم فایل خالی یا بیش از حد مجاز است.', invalid_document_type:'فرمت فایل مجاز نیست.', storage_unavailable:'فضای امن مدارک در دسترس نیست.', verification_failed:'کد پیامکی نامعتبر یا منقضی شده است.', sms_not_configured:'سامانه پیامکی هنوز فعال نشده است؛ با پشتیبانی تماس بگیرید.', sms_delivery_failed:'ارسال پیامک ناموفق بود؛ کمی بعد دوباره تلاش کنید.', too_many_attempts:'تعداد تلاش‌ها بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.', invalid_registration_token:'مهلت ثبت‌نام تمام شده؛ لطفاً دوباره شروع کنید.', registration_not_verified:'تأیید اطلاعات و قوانین کامل نشده است.', payload_too_large:'حجم فایل‌ها بیش از حد مجاز است.'
     };
     return map[code] || 'ارتباط با سامانه ناموفق بود؛ دوباره تلاش کنید.';
   }
@@ -64,7 +66,7 @@
     };
     if (!signup.full_name) return toast('نام و نام خانوادگی را وارد کنید','error');
     if (!/^09\d{9}$/.test(signup.phone)) return toast('شماره موبایل معتبر نیست','error');
-    if (signup.password.length < 8) return toast('رمز عبور باید حداقل ۸ کاراکتر باشد','error');
+    if (signup.password.length < 10 || !/[A-Za-z]/.test(signup.password) || !/\d/.test(signup.password)) return toast('رمز عبور باید حداقل ۱۰ کاراکتر و شامل حرف انگلیسی و عدد باشد','error');
     if (!/^\d{10}$/.test(signup.national_id)) return toast('کد ملی باید ۱۰ رقم باشد','error');
     if (!signup.license_number) return toast('شماره جواز کسب را وارد کنید','error');
     if (!signup.property_type) return toast('نوع ملک را انتخاب کنید','error');
@@ -79,7 +81,7 @@
 
   $('#aiinv_step2_verify').addEventListener('click', async function () {
     var button=this, code=digits($('#aiinv_otp').value).replace(/\D/g,'');
-    if(code.length!==4)return toast('کد ۴ رقمی را وارد کنید','error');
+    if(code.length!==6)return toast('کد ۶ رقمی پیامک‌شده را وارد کنید','error');
     setLoading(button,true);
     try { await jsonResponse(await fetch('/api/fukatis/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token,code:code})})); toast('احراز هویت اولیه موفق بود'); setStep(3); }
     catch(error){toast(errorText(error.message),'error');} finally{setLoading(button,false);}

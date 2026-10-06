@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#eef6fc" />
+    <title>پنل مدیریت شهرک صنفی استاندارد سامان</title>
+    <link rel="icon" href="/assets/favicon.png" type="image/png" />
+    <link rel="stylesheet" href="../font/style.css" />
+    <link rel="stylesheet" href="../assets/ui.css?v=20261005-final3" />
+  </head>
+  <body>
+    <div class="aiinv-bg">
+      <div
+        class="aiinv-wrap aiinv-admin aiinv-tabbed-dashboard"
+        data-admin-dashboard="1"
+      >
+        <div class="aiinv-top aiinv-dashboard-top">
+          <div class="aiinv-brand">
+            <div class="aiinv-logo"></div>
+            <div>
+              <h1 class="aiinv-title">پنل مدیریت شهرک سامان</h1>
+              <p class="aiinv-sub">
+                کنترل مالی، کاربران، مدارک، تیکت‌ها، واحدها و محتوای پروژه در
+                بخش‌های جداگانه
+              </p>
+            </div>
+          </div>
+          <div class="aiinv-top-actions" style="display:flex!important;flex-wrap:nowrap!important">
+            <a class="aiinv-btn primary" href="../customizer/">شخصی‌ساز سایت</a
+            ><a class="aiinv-btn ghost" href="../">صفحه شهرک</a
+            ><a class="aiinv-btn ghost" href="../profile/">پنل کاربر</a
+            ><a class="aiinv-btn" href="../register/">ثبت‌نام جدید</a
+            ><button class="aiinv-btn ghost" id="admin-logout" type="button">
+              خروج
+            </button>
+          </div>
+        </div>
+        <section class="glass aiinv-panel aiinv-dashboard-hero">
+          <div>
+            <div class="aiinv-kicker">مرکز کنترل مدیریت</div>
+            <h2>هر بخش فقط ابزارهای مربوط به خودش را نشان می‌دهد</h2>
+            <p>
+              از این پنل برای تأیید مدارک، مدیریت کاربران، پاسخ به درخواست‌ها،
+              کنترل پرداخت‌ها، تنظیم واحدها و انتشار اخبار پروژه استفاده کنید.
+            </p>
+          </div>
+          <div class="aiinv-admin-quick-actions">
+            <a href="#" data-tab-jump="admin-overview">گزارش کلی</a
+            ><a href="#" data-tab-jump="admin-finance">مالی و قرارداد</a
+            ><a href="#" data-tab-jump="admin-users-panel">کاربران و تیکت‌ها</a
+            ><a href="#" data-tab-jump="admin-content">محتوا و گالری</a>
+          </div>
+        </section>
+        <nav class="glass aiinv-dash-tabs" data-tabs="admin">
+          <button class="active" type="button" data-tab-target="admin-overview">
+            گزارش کلی</button
+          ><button type="button" data-tab-target="admin-finance">
+            مالی و قرارداد</button
+          ><button type="button" data-tab-target="admin-users-panel">
+            کاربران، مدارک و تیکت</button
+          ><button type="button" data-tab-target="admin-inventory-panel">
+            واحدها و جوازها</button
+          ><button type="button" data-tab-target="admin-content">
+            محتوا و گالری
+          </button>
+        </nav>
+        <section class="aiinv-tab-panel active" data-tab-panel="admin-overview">
+          <div class="glass aiinv-panel">
+            <div class="aiinv-kpi-grid">
+              <div class="glass aiinv-kpi">
+                <div class="kpi-title">سرمایه‌گذار فعال</div>
+                <div class="kpi-value" data-kpi="active_investors">۰</div>
+                <div class="kpi-sub">نفر</div>
+              </div>
+              <div class="glass aiinv-kpi">
+                <div class="kpi-title">واحدهای باقی‌مانده</div>
+                <div class="kpi-value" data-kpi="remaining_units">۰</div>
+                <div class="kpi-sub">واحد</div>
+              </div>
+              <div class="glass aiinv-kpi">
+                <div class="kpi-title">تراکنش امروز</div>
+                <div class="kpi-value" data-kpi="today_tx">۰</div>
+                <div class="kpi-sub">ثبت</div>
+              </div>
+              <div class="glass aiinv-kpi">
+                <div class="kpi-title">شاخص پیگیری</div>
+                <div class="kpi-value" data-kpi="risk_score">۰</div>
+                <div class="kpi-sub">از ۱۰۰</div>
+              </div>
+            </div>
+          </div>
+          <div class="aiinv-dashboard-grid split" style="margin-top: 16px">
+            <div class="glass aiinv-panel aiinv-wide-panel">
+              <div class="aiinv-panel-headline">
+                <div>
+                  <h3 class="aiinv-admin-title">روند جذب سرمایه</h3>
+                  <p>
+                    نمودار خطی پرداخت‌های ثبت‌شده را در بازه‌های زمانی بررسی
+                    کنید.
+                  </p>
+                </div>
+                <div class="aiinv-chart-filters">
+                  <button class="active" type="button" data-chart-range="daily">
+                    روزانه</button
+                  ><button type="button" data-chart-range="weekly">هفتگی</button
+                  ><button type="button" data-chart-range="monthly">
+                    ماهانه
+                  </button>
+                </div>
+              </div>
+              <canvas
+                class="aiinv-admin-chart"
+                width="760"
+                height="280"
+                data-chart="funding"
+              ></canvas>
+            </div>
+            <div class="glass aiinv-panel">
+              <h3 class="aiinv-admin-title">وضعیت بکاپ</h3>
+              <div class="aiinv-form-actions" style="margin-bottom: 10px">
+                <button
+                  type="button"
+                  id="aiinv_backup_now"
+                  class="aiinv-btn primary"
+                >
+                  بررسی وضعیت بکاپ
+                </button>
+              </div>
+              <div class="aiinv-admin-list" data-admin-list="backups"></div>
+            </div>
+            <div class="glass aiinv-panel">
+              <h3 class="aiinv-admin-title">هشدار پرداخت بانکی</h3>
+              <div class="aiinv-admin-list" data-admin-list="bankAlerts"></div>
+            </div>
+            <div class="glass aiinv-panel aiinv-wide-panel">
+              <h3 class="aiinv-admin-title">تراکنش‌های اخیر</h3>
+              <div class="aiinv-table-wrap">
+                <table class="aiinv-table">
+                  <thead>
+                    <tr>
+                      <th>کاربر</th>
+                      <th>مبلغ</th>
+                      <th>وضعیت</th>
+                      <th>زمان</th>
+                    </tr>
+                  </thead>
+                  <tbody data-admin-table="transactions"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="aiinv-tab-panel" data-tab-panel="admin-finance">
+          <div class="aiinv-dashboard-grid split">
+            <div class="glass aiinv-panel">
+              <h3 class="aiinv-admin-title">ثبت دستی تراکنش</h3>
+              <form class="aiinv-form" id="aiinv_admin_tx_form">
+                <div class="aiinv-field">
+                  <span class="aiinv-label">نام کاربری</span
+                  ><input class="aiinv-input" id="tx_username" required />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">مبلغ</span
+                  ><input
+                    class="aiinv-input"
+                    id="tx_amount"
+                    inputmode="numeric"
+                    required
+                  />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">شماره پیگیری</span
+                  ><input class="aiinv-input" id="tx_ref" required />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">وضعیت</span
+                  ><select class="aiinv-input" id="tx_status">
+                    <option value="approved">تأیید شده</option>
+                    <option value="pending">در انتظار</option>
+                    <option value="rejected">رد شده</option>
+                  </select>
+                </div>
+                <div class="col-span-2">
+                  <button class="aiinv-btn primary" type="submit">
+                    ثبت تراکنش
+                  </button>
+                </div>
+              </form>
+            </div>
+            <div class="glass aiinv-panel">
+              <h3 class="aiinv-admin-title">اتصال یا اصلاح قرارداد کاربر</h3>
+              <p class="aiinv-helper">
+                برای ساخت یا اصلاح لینک قرارداد، نام کاربری و کد قرارداد را وارد
+                کنید.
+              </p>
+              <form class="aiinv-form" id="aiinv_admin_contract_form">
+                <div class="aiinv-field">
+                  <span class="aiinv-label">نام کاربری</span
+                  ><input class="aiinv-input" id="contract_username" />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">کد قرارداد</span
+                  ><input
+                    class="aiinv-input"
+                    id="contract_track"
+                    placeholder="SAMAN-2026-123456"
+                  />
+                </div>
+                <div class="col-span-2">
+                  <button class="aiinv-btn primary" type="submit">
+                    ثبت/ویرایش قرارداد
+                  </button>
+                </div>
+              </form>
+            </div>
+            <div class="glass aiinv-panel">
+              <h3 class="aiinv-admin-title">
+                کارت‌به‌کارت‌های در انتظار تأیید
+              </h3>
+              <div class="aiinv-table-wrap">
+                <table class="aiinv-table">
+                  <thead>
+                    <tr>
+                      <th>کاربر</th>
+                      <th>مبلغ</th>
+                      <th>شماره پیگیری</th>
+                      <th>عملیات</th>
+                    </tr>
+                  </thead>
+                  <tbody data-admin-table="pending-card"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="glass aiinv-panel">
+              <h3 class="aiinv-admin-title">قراردادهای ثبت‌شده</h3>
+              <div class="aiinv-table-wrap">
+                <table class="aiinv-table">
+                  <thead>
+                    <tr>
+                      <th>کد قرارداد</th>
+                      <th>کاربر</th>
+                      <th>نوع امضا</th>
+                      <th>فایل قرارداد</th>
+                    </tr>
+                  </thead>
+                  <tbody data-admin-table="contracts"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="aiinv-tab-panel" data-tab-panel="admin-users-panel">
+          <div class="aiinv-dashboard-grid split">
+            <div class="glass aiinv-panel" id="admin-docs">
+              <h3 class="aiinv-admin-title">تأیید مدارک و جواز کسب</h3>
+              <div
+                class="aiinv-admin-list"
+                data-admin-list="pendingDocuments"
+              ></div>
+            </div>
+            <div class="glass aiinv-panel" id="admin-users">
+              <h3 class="aiinv-admin-title">مدیریت کاربران</h3>
+              <div class="aiinv-admin-list" data-admin-list="users"></div>
+            </div>
+            <div class="glass aiinv-panel aiinv-wide-panel" id="admin-support">
+              <h3 class="aiinv-admin-title">تیکت‌ها و گفتگوی پشتیبانی</h3>
+              <div class="aiinv-admin-list" data-admin-list="tickets"></div>
+            </div>
+            <div class="glass aiinv-panel aiinv-wide-panel" id="admin-feedback">
+              <h3 class="aiinv-admin-title">انتقادات و پیشنهادات کاربران</h3>
+              <div class="aiinv-admin-list" data-admin-list="feedback"></div>
+            </div>
+            <div class="glass aiinv-panel aiinv-wide-panel" id="admin-notify">
+              <h3 class="aiinv-admin-title">ارسال اطلاعیه</h3>
+              <form class="aiinv-form" id="aiinv_admin_notify_form">
+                <div class="aiinv-field">
+                  <span class="aiinv-label">گیرنده</span
+                  ><input
+                    class="aiinv-input"
+                    id="aiinv_notify_target"
+                    placeholder="all یا نام کاربری"
+                  />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">عنوان</span
+                  ><input class="aiinv-input" id="aiinv_notify_title" />
+                </div>
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">پیام</span
+                  ><textarea
+                    class="aiinv-textarea"
+                    id="aiinv_notify_body"
+                  ></textarea>
+                </div>
+                <div class="col-span-2">
+                  <button class="aiinv-btn primary" type="submit">
+                    ارسال اطلاعیه
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+        <section class="aiinv-tab-panel" data-tab-panel="admin-inventory-panel">
+          <div class="aiinv-dashboard-grid split">
+            <div class="glass aiinv-panel" id="admin-units">
+              <h3 class="aiinv-admin-title">واحدهای پیش‌فروش</h3>
+              <form class="aiinv-form" id="aiinv_inventory_form">
+                <div class="aiinv-field">
+                  <span class="aiinv-label">کد نوع</span
+                  ><input class="aiinv-input" id="inv_type" placeholder="A" />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">ظرفیت باقی‌مانده</span
+                  ><input
+                    class="aiinv-input"
+                    id="inv_remain"
+                    inputmode="numeric"
+                  />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">پیش‌پرداخت</span
+                  ><input
+                    class="aiinv-input"
+                    id="inv_prepay"
+                    inputmode="numeric"
+                  />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">عنوان</span
+                  ><input class="aiinv-input" id="inv_label" />
+                </div>
+                <div class="col-span-2">
+                  <button class="aiinv-btn primary" type="submit">
+                    ذخیره واحد
+                  </button>
+                </div>
+              </form>
+              <div
+                class="aiinv-admin-list"
+                data-admin-list="inventory"
+                style="margin-top: 12px"
+              ></div>
+            </div>
+            <div class="glass aiinv-panel" id="admin-license-codes">
+              <h3 class="aiinv-admin-title">کدهای مجاز جواز کسب</h3>
+              <p class="aiinv-helper">
+                کدها را دستی ثبت کنید یا فایل CSV/TXT خروجی اکسل را انتخاب کنید.
+              </p>
+              <form class="aiinv-form" id="aiinv_license_code_form">
+                <div class="aiinv-field">
+                  <span class="aiinv-label">کد جواز تأییدشده</span
+                  ><input class="aiinv-input" id="license_code_value" />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">عنوان/نام صاحب جواز</span
+                  ><input class="aiinv-input" id="license_code_title" />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">وضعیت</span
+                  ><select class="aiinv-input" id="license_code_status">
+                    <option value="active">فعال</option>
+                    <option value="disabled">غیرفعال</option>
+                  </select>
+                </div>
+                <div class="col-span-2">
+                  <button class="aiinv-btn primary" type="submit">
+                    ذخیره کد جواز
+                  </button>
+                </div>
+              </form>
+              <form
+                class="aiinv-form"
+                id="aiinv_license_file_form"
+                style="margin-top: 14px"
+              >
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">فایل CSV یا TXT کدها</span
+                  ><input
+                    class="aiinv-file"
+                    id="license_codes_file"
+                    type="file"
+                    accept=".csv,.txt"
+                  />
+                </div>
+                <div class="col-span-2">
+                  <button class="aiinv-btn ghost" type="submit">
+                    بارگذاری فهرست کدها از فایل
+                  </button>
+                </div>
+              </form>
+              <div
+                class="aiinv-admin-list"
+                data-admin-list="licenseCodes"
+                style="margin-top: 12px"
+              ></div>
+            </div>
+            <div class="glass aiinv-panel aiinv-wide-panel" id="admin-settings">
+              <h3 class="aiinv-admin-title">تنظیمات پشتیبانی و قرارداد</h3>
+              <form class="aiinv-form" id="aiinv_admin_settings_form">
+                <div class="aiinv-field">
+                  <span class="aiinv-label">شماره تماس پشتیبانی</span
+                  ><input class="aiinv-input" id="set_support_phone" />
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">آیدی تلگرام</span
+                  ><input class="aiinv-input" id="set_support_telegram" />
+                </div>
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">وضعیت پروژه</span
+                  ><textarea
+                    class="aiinv-textarea"
+                    id="set_project_status"
+                  ></textarea>
+                </div>
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">متن قرارداد قابل نمایش</span
+                  ><textarea
+                    class="aiinv-textarea aiinv-textarea-lg"
+                    id="set_contract_text"
+                  ></textarea>
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">امضای شرکت (URL/Data)</span
+                  ><input class="aiinv-input" id="set_company_signature" />
+                </div>
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">مهر شرکت (URL/Data)</span
+                  ><input class="aiinv-input" id="set_company_stamp" />
+                </div>
+                <div class="col-span-2">
+                  <button class="aiinv-btn primary" type="submit">
+                    ذخیره تنظیمات
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+        <section class="aiinv-tab-panel" data-tab-panel="admin-content">
+          <div class="aiinv-dashboard-grid split">
+            <div class="glass aiinv-panel aiinv-wide-panel" id="admin-blog">
+              <h3 class="aiinv-admin-title">مقاله، وبلاگ و گالری تصاویر</h3>
+              <form class="aiinv-form" id="aiinv_post_form">
+                <input type="hidden" id="post_id" />
+                <div class="aiinv-field">
+                  <span class="aiinv-label">نوع محتوا</span
+                  ><select class="aiinv-input" id="post_type">
+                    <option value="article">مقاله</option>
+                    <option value="blog">وبلاگ</option>
+                    <option value="gallery">گالری تصویر</option>
+                  </select>
+                </div>
+                <div class="aiinv-field">
+                  <span class="aiinv-label">وضعیت انتشار</span
+                  ><select class="aiinv-input" id="post_status">
+                    <option value="published">منتشر شود</option>
+                    <option value="draft">پیش‌نویس</option>
+                  </select>
+                </div>
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">عنوان</span
+                  ><input class="aiinv-input" id="post_title" />
+                </div>
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">خلاصه کوتاه</span
+                  ><input class="aiinv-input" id="post_summary" />
+                </div>
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">تصویر شاخص</span
+                  ><input
+                    class="aiinv-input"
+                    id="post_image"
+                    placeholder="https://..."
+                  /><input
+                    class="aiinv-file"
+                    id="post_image_file"
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp"
+                  />
+                </div>
+                <div class="aiinv-field col-span-2">
+                  <span class="aiinv-label">متن کامل</span
+                  ><textarea
+                    class="aiinv-textarea aiinv-textarea-lg"
+                    id="post_body"
+                  ></textarea>
+                </div>
+                <div class="col-span-2">
+                  <button class="aiinv-btn primary" type="submit">
+                    ذخیره و انتشار محتوا
+                  </button>
+                </div>
+              </form>
+              <div
+                class="aiinv-admin-list"
+                data-admin-list="posts"
+                style="margin-top: 12px"
+              ></div>
+            </div>
+          </div>
+        </section>
+        <div class="aiinv-toast" aria-live="polite"></div>
+      </div>
+    </div>
+    <script src="../assets/site-runtime.js?v=20261005-1"></script>
+    <script src="admin.js?v=20261005-1"></script>
+  </body>
+</html>

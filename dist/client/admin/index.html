@@ -26,7 +26,7 @@
         <button class="nav-item active" type="button" data-view="overview"><span class="nav-icon">◫</span><span>نمای کلی</span></button>
         <button class="nav-item" type="button" data-view="projects"><span class="nav-icon">◇</span><span>مدیریت پروژه‌ها</span></button>
         <button class="nav-item" type="button" data-view="leads"><span class="nav-icon">◎</span><span>سرمایه‌گذاران</span><b id="lead-badge" hidden>۰</b></button>
-        <button class="nav-item" type="button" data-view="fukatis"><span class="nav-icon">F</span><span>ثبت‌نام فوکاتیس</span><b id="fukatis-badge" hidden>۰</b></button>
+        <a class="nav-item" href="/shahrak/admin/"><span class="nav-icon">F</span><span>مدیریت تخصصی شهرک</span><b id="fukatis-badge" hidden>۰</b></a>
         <button class="nav-item" type="button" data-view="content"><span class="nav-icon">≡</span><span>محتوا و مقالات</span></button>
         <button class="nav-item" type="button" data-view="settings"><span class="nav-icon">⚙</span><span>تنظیمات مدیریت</span></button>
         <button class="nav-item" type="button" data-view="system"><span class="nav-icon">⌁</span><span>وضعیت سامانه</span></button>
@@ -105,7 +105,7 @@
         <div class="lead-board" id="lead-board"></div>
       </section>
 
-      <section class="dashboard-view" id="view-fukatis" data-title="ثبت‌نام‌های فوکاتیس" data-eyebrow="مدارک و تخصیص شهرک">
+      <section class="dashboard-view" id="view-fukatis" data-title="ثبت‌نام‌های شهرک سامان" data-eyebrow="مدارک و تخصیص شهرک">
         <div class="view-toolbar">
           <div class="search-box"><span>⌕</span><input id="fukatis-search" type="search" placeholder="جست‌وجوی نام، تلفن یا کد پیگیری..."></div>
           <select id="fukatis-status-filter" aria-label="فیلتر وضعیت"><option value="all">همه وضعیت‌ها</option><option value="pending_verification">در انتظار تأیید</option><option value="verified">تأیید اولیه</option><option value="completed">ثبت نهایی</option><option value="reviewing">در حال بررسی</option><option value="approved">تأیید مدیریت</option><option value="rejected">رد شده</option></select>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>شخصی‌ساز شهرک سامان</title>
+    <link rel="icon" href="../../assets/bani-arg-logo.png" />
+    <link rel="stylesheet" href="../font/style.css" />
+    <link rel="stylesheet" href="customizer.css?v=20261005-1" />
+  </head>
+  <body>
+    <header class="fk-bar">
+      <div class="fk-brand">
+        <a href="../admin/" class="fk-back" aria-label="بازگشت به مدیریت">←</a>
+        <div>
+          <strong>شخصی‌ساز شهرک سامان</strong
+          ><span id="save-state">در حال دریافت تنظیمات…</span>
+        </div>
+      </div>
+      <div class="fk-actions">
+        <select id="preview-page" aria-label="صفحه پیش‌نمایش">
+          <option value="../">صفحه اصلی</option>
+          <option value="../project/">معرفی پروژه</option>
+          <option value="../register/">ثبت‌نام</option>
+          <option value="../login/">ورود</option>
+          <option value="../documents/">مستندات</option>
+          <option value="../experience-360/">نمای ۳۶۰</option></select
+        ><button class="fk-btn" id="save-draft" type="button">
+          ذخیره پیش‌نویس</button
+        ><button class="fk-btn primary" id="publish" type="button">
+          انتشار تغییرات
+        </button>
+      </div>
+    </header>
+    <main class="fk-shell">
+      <aside class="fk-controls">
+        <div class="fk-intro">
+          <b>ویرایش بصری سایت</b>
+          <p>
+            تغییرات را زنده ببینید؛ فقط با انتخاب «انتشار تغییرات» برای کاربران
+            نمایش داده می‌شوند.
+          </p>
+        </div>
+        <div id="fields"></div>
+        <section class="fk-revisions">
+          <h2>تاریخچه و بازگردانی</h2>
+          <div id="revision-list"><p>هنوز نسخه‌ای ثبت نشده است.</p></div>
+        </section>
+      </aside>
+      <section class="fk-preview">
+        <div class="fk-preview-toolbar">
+          <b>پیش‌نمایش زنده</b>
+          <div role="group" aria-label="اندازه پیش‌نمایش">
+            <button class="active" data-device="desktop">دسکتاپ</button
+            ><button data-device="tablet">تبلت</button
+            ><button data-device="mobile">موبایل</button>
+          </div>
+        </div>
+        <div class="fk-stage" data-device="desktop">
+          <iframe id="preview" src="../" title="پیش‌نمایش سایت"></iframe>
+        </div>
+      </section>
+    </main>
+    <div class="fk-toast" id="toast" aria-live="polite"></div>
+    <script src="customizer.js?v=20261005-1"></script>
+  </body>
+</html>

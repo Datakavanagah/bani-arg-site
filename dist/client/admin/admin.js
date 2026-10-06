@@ -195,7 +195,7 @@ document.addEventListener('change', async (event) => {
     try { await api(`/api/leads/${event.target.dataset.id}`, { method:'PATCH', body:JSON.stringify({ status:event.target.value, notes:'' }) }); toast('وضعیت درخواست به‌روزرسانی شد.'); await loadAll(); } catch { toast('تغییر وضعیت انجام نشد.', true); }
   }
   if (event.target.matches('.fukatis-status')) {
-    try { await api(`/api/fukatis/registrations/${event.target.dataset.id}`, { method:'PATCH', body:JSON.stringify({ status:event.target.value, admin_notes:'' }) }); toast('وضعیت ثبت‌نام فوکاتیس به‌روزرسانی شد.'); await loadAll(); } catch { toast('تغییر وضعیت انجام نشد.', true); }
+    try { await api(`/api/fukatis/registrations/${event.target.dataset.id}`, { method:'PATCH', body:JSON.stringify({ status:event.target.value, admin_notes:'' }) }); toast('وضعیت ثبت‌نام شهرک سامان به‌روزرسانی شد.'); await loadAll(); } catch { toast('تغییر وضعیت انجام نشد.', true); }
   }
 });
 

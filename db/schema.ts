@@ -78,6 +78,7 @@ export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
   phone: text("phone").notNull().unique(),
   username: text("username").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  sessionVersion: integer("session_version").notNull().default(1),
   nationalId: text("national_id").notNull().unique(),
   licenseNumber: text("license_number").notNull(),
   propertyType: text("property_type").notNull().references(() => fukatisPropertyInventory.code),

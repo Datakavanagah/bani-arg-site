@@ -1,0 +1,273 @@
+import { createServer } from "node:http";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { dirname, extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
+
+import worker from "../dist/server/index.js";
+
+const runtimeRoot = dirname(fileURLToPath(import.meta.url));
+const projectRoot = resolve(runtimeRoot, "..");
+const clientRoot = join(projectRoot, "dist", "client");
+const dataRoot = resolve(process.env.DATA_DIR || join(projectRoot, "data"));
+const databasePath = resolve(process.env.SQLITE_PATH || join(dataRoot, "bani-arg.sqlite"));
+const objectRoot = resolve(process.env.OBJECT_STORAGE_DIR || join(dataRoot, "objects"));
+const port = parsePort(process.env.PORT || "3000");
+const host = process.env.HOST || "0.0.0.0";
+
+await mkdir(dirname(databasePath), { recursive: true });
+await mkdir(objectRoot, { recursive: true });
+
+const sqlite = new DatabaseSync(databasePath, { enableForeignKeyConstraints: true });
+sqlite.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;");
+await applyMigrations(sqlite);
+
+const env = {
+  ...process.env,
+  DB: createD1Compatibility(sqlite),
+  FUKATIS_DOCUMENTS: createLocalObjectStore(objectRoot),
+  ASSETS: createStaticAssetsBinding(clientRoot),
+};
+
+const server = createServer(async (request, response) => {
+  try {
+    const webRequest = await toWebRequest(request);
+    const webResponse = await worker.fetch(webRequest, env);
+    await sendWebResponse(response, webResponse, request.method === "HEAD");
+  } catch (error) {
+    console.error("node_request_failed", safeRequestPath(request.url), safeError(error));
+    if (!response.headersSent) {
+      response.writeHead(500, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      });
+    }
+    response.end(JSON.stringify({ ok: false, error: "internal_error" }));
+  }
+});
+
+server.requestTimeout = 30_000;
+server.headersTimeout = 35_000;
+server.keepAliveTimeout = 5_000;
+server.listen(port, host, () => console.log(`bani-arg-site listening on http://${host}:${port}`));
+
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.once(signal, () => {
+    server.close(() => {
+      sqlite.close();
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  });
+}
+
+function parsePort(value) {
+  const parsed = Number.parseInt(String(value), 10);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65_535) throw new Error("PORT must be an integer between 1 and 65535");
+  return parsed;
+}
+
+async function toWebRequest(request) {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(request.headers)) {
+    if (Array.isArray(value)) for (const item of value) headers.append(name, item);
+    else if (value !== undefined) headers.set(name, value);
+  }
+  if (!headers.has("cf-connecting-ip")) {
+    const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    headers.set("cf-connecting-ip", forwarded || request.socket.remoteAddress || "unknown");
+  }
+  const proto = headers.get("x-forwarded-proto") || "http";
+  const authority = headers.get("x-forwarded-host") || headers.get("host") || `localhost:${port}`;
+  const url = `${proto}://${authority}${request.url || "/"}`;
+  const method = request.method || "GET";
+  const body = method === "GET" || method === "HEAD" ? undefined : await readRequestBody(request, 12 * 1024 * 1024);
+  return new Request(url, { method, headers, body, redirect: "manual" });
+}
+
+async function readRequestBody(request, maximumBytes) {
+  const declared = Number.parseInt(request.headers["content-length"] || "0", 10);
+  if (Number.isFinite(declared) && declared > maximumBytes) throw new Error("request_body_too_large");
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of request) {
+    total += chunk.length;
+    if (total > maximumBytes) throw new Error("request_body_too_large");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function sendWebResponse(response, webResponse, omitBody) {
+  response.statusCode = webResponse.status;
+  response.statusMessage = webResponse.statusText || response.statusMessage;
+  const setCookies = typeof webResponse.headers.getSetCookie === "function" ? webResponse.headers.getSetCookie() : [];
+  for (const [name, value] of webResponse.headers) {
+    if (name.toLowerCase() !== "set-cookie") response.setHeader(name, value);
+  }
+  if (setCookies.length) response.setHeader("set-cookie", setCookies);
+  else if (webResponse.headers.has("set-cookie")) response.setHeader("set-cookie", webResponse.headers.get("set-cookie"));
+  if (omitBody || !webResponse.body) return response.end();
+  response.end(Buffer.from(await webResponse.arrayBuffer()));
+}
+
+function createD1Compatibility(database) {
+  class BoundStatement {
+    constructor(sql, parameters = []) {
+      this.sql = sql;
+      this.parameters = parameters.map(normalizeSqlValue);
+    }
+    bind(...parameters) { return new BoundStatement(this.sql, parameters); }
+    first(column) {
+      const row = database.prepare(this.sql).get(...this.parameters);
+      if (!row) return null;
+      return column ? row[column] ?? null : row;
+    }
+    all() { return { success: true, results: database.prepare(this.sql).all(...this.parameters) }; }
+    run() { return runStatement(database, this.sql, this.parameters); }
+    raw() { return database.prepare(this.sql).all(...this.parameters).map((row) => Object.values(row)); }
+  }
+
+  return {
+    prepare(sql) { return new BoundStatement(sql); },
+    batch(statements) {
+      database.exec("BEGIN IMMEDIATE");
+      try {
+        const results = statements.map((statement) => runStatement(database, statement.sql, statement.parameters));
+        database.exec("COMMIT");
+        return results;
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
+    },
+    exec(sql) {
+      database.exec(sql);
+      return { count: 1, duration: 0 };
+    },
+  };
+}
+
+function runStatement(database, sql, parameters) {
+  const result = database.prepare(sql).run(...parameters);
+  const lastRowId = typeof result.lastInsertRowid === "bigint" ? Number(result.lastInsertRowid) : result.lastInsertRowid;
+  return { success: true, meta: { changes: result.changes, last_row_id: lastRowId || undefined }, results: [] };
+}
+
+function normalizeSqlValue(value) {
+  if (value === undefined) return null;
+  if (typeof value === "boolean") return value ? 1 : 0;
+  return value;
+}
+
+async function applyMigrations(database) {
+  database.exec("CREATE TABLE IF NOT EXISTS _node_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+  const migrationDirectory = join(projectRoot, "drizzle");
+  const migrations = ["0000_lush_korath.sql", "0001_fukatis_registration.sql", "0002_security_integrations.sql", "0003_saman_customizer.sql"];
+  for (const name of migrations) {
+    if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;
+    const sql = await readFile(join(migrationDirectory, name), "utf8");
+    database.exec("BEGIN IMMEDIATE");
+    try {
+      for (const statement of sql.split("--> statement-breakpoint").map((item) => item.trim()).filter(Boolean)) database.exec(statement);
+      database.prepare("INSERT INTO _node_migrations(name) VALUES(?)").run(name);
+      database.exec("COMMIT");
+    } catch (error) {
+      database.exec("ROLLBACK");
+      throw new Error(`Migration ${name} failed: ${safeError(error)}`);
+    }
+  }
+}
+
+function createLocalObjectStore(root) {
+  const location = (key) => {
+    const digest = createHash("sha256").update(String(key)).digest("hex");
+    return { data: join(root, `${digest}.bin`), metadata: join(root, `${digest}.json`) };
+  };
+  return {
+    async put(key, value, options = {}) {
+      const paths = location(key);
+      const bytes = await toBuffer(value);
+      const suffix = `${process.pid}-${randomUUID()}`;
+      const temporaryData = `${paths.data}.${suffix}.tmp`;
+      const temporaryMetadata = `${paths.metadata}.${suffix}.tmp`;
+      await writeFile(temporaryData, bytes, { mode: 0o600 });
+      await writeFile(temporaryMetadata, JSON.stringify({ key: String(key), metadata: options.metadata || {} }), { mode: 0o600 });
+      await rename(temporaryData, paths.data);
+      await rename(temporaryMetadata, paths.metadata);
+    },
+    async getWithMetadata(key, type = "text") {
+      const paths = location(key);
+      try {
+        const [value, record] = await Promise.all([readFile(paths.data), readFile(paths.metadata, "utf8")]);
+        const parsed = JSON.parse(record);
+        return { value: type === "arrayBuffer" ? value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) : value.toString("utf8"), metadata: parsed.metadata || {} };
+      } catch (error) {
+        if (error?.code === "ENOENT") return null;
+        throw error;
+      }
+    },
+    async delete(key) {
+      const paths = location(key);
+      await Promise.all([unlink(paths.data).catch(ignoreMissing), unlink(paths.metadata).catch(ignoreMissing)]);
+    },
+  };
+}
+
+async function toBuffer(value) {
+  if (Buffer.isBuffer(value)) return value;
+  if (value instanceof Uint8Array) return Buffer.from(value);
+  if (value instanceof ArrayBuffer) return Buffer.from(value);
+  if (value && typeof value.arrayBuffer === "function") return Buffer.from(await value.arrayBuffer());
+  return Buffer.from(String(value));
+}
+
+function ignoreMissing(error) {
+  if (error?.code !== "ENOENT") throw error;
+}
+
+function createStaticAssetsBinding(root) {
+  const mimeTypes = new Map([
+    [".html", "text/html; charset=utf-8"], [".css", "text/css; charset=utf-8"], [".js", "text/javascript; charset=utf-8"],
+    [".json", "application/json; charset=utf-8"], [".svg", "image/svg+xml"], [".png", "image/png"], [".jpg", "image/jpeg"],
+    [".jpeg", "image/jpeg"], [".webp", "image/webp"], [".ico", "image/x-icon"], [".woff", "font/woff"],
+    [".woff2", "font/woff2"], [".ttf", "font/ttf"], [".xml", "application/xml; charset=utf-8"], [".txt", "text/plain; charset=utf-8"],
+  ]);
+  return {
+    async fetch(request) {
+      let pathname;
+      try { pathname = decodeURIComponent(new URL(request.url).pathname); }
+      catch { return new Response("Bad request", { status: 400 }); }
+      const relative = pathname.replaceAll("\\", "/").replace(/^\/+/, "");
+      const candidates = relative === "" ? ["index.html"] : relative.endsWith("/") ? [`${relative}index.html`] : [relative, `${relative}.html`, `${relative}/index.html`];
+      for (const candidate of candidates) {
+        const filePath = resolve(root, candidate);
+        if (filePath !== root && !filePath.startsWith(`${root}${sep}`)) continue;
+        try {
+          const info = await stat(filePath);
+          if (!info.isFile()) continue;
+          const file = await open(filePath, "r");
+          try {
+            const bytes = await file.readFile();
+            return new Response(request.method === "HEAD" ? null : bytes, { headers: { "content-type": mimeTypes.get(extname(filePath).toLowerCase()) || "application/octet-stream", "content-length": String(info.size) } });
+          } finally {
+            await file.close();
+          }
+        } catch (error) {
+          if (error?.code !== "ENOENT") throw error;
+        }
+      }
+      return new Response("Not found", { status: 404 });
+    },
+  };
+}
+
+function safeRequestPath(value) {
+  try { return new URL(value || "/", "http://localhost").pathname; }
+  catch { return "/"; }
+}
+
+function safeError(error) {
+  return String(error?.message || "unknown_error").replace(/[\r\n]/g, " ").slice(0, 500);
+}

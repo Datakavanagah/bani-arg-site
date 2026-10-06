@@ -102,15 +102,24 @@ const escapeHtml = (value = '') => String(value).replace(/[&<>'"]/g, (char) => (
 
 function projectTemplate(project, index) {
   const tags = Array.isArray(project.tags) ? project.tags : [];
+  const isSaman = project.code === 'SAMAN' || project.title === 'پیشرفت پروژه سامان';
   const classes = ['project-card', 'reveal'];
   if (project.featured) classes.push('project-spotlight');
+  if (isSaman) classes.push('project-card-linked');
   if (!project.featured && index === 6) classes.push('project-wide');
   const symbol = project.featured ? '<div class="project-symbol city" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' : '';
   const orbit = index === 6 ? '<div class="orbit-graphic" aria-hidden="true"><span></span><span></span><span></span><i></i></div>' : '';
+  const title = isSaman ? 'پیشرفت پروژه سامان' : project.title;
+  const summary = isSaman ? 'مرکز ساماندهی صنعتگران اراک؛ انتقال واحدهای صنفی و صنعتی، استانداردسازی فضای کار و توسعه زیرساخت حرفه‌ای شهر.' : project.summary;
+  const renderedTags = isSaman ? ['توسعه پایدار شهری', 'زیرساخت استاندارد'] : tags;
+  const progress = isSaman
+    ? '<div class="project-progress project-progress-steps"><div><span>مطالعات</span><span>۱۰۰٪</span></div><i><b style="width:100%"></b></i><div><span>اخذ مجوز</span><span>۱۰۰٪</span></div><i><b style="width:100%"></b></i><div><span>پیشرفت پروژه</span><span>۱۰٪</span></div><i><b style="width:10%"></b></i></div><span class="project-open-label">مشاهده صفحه شهرک <span aria-hidden="true">←</span></span>'
+    : `<div class="project-progress"><div><span>پیشرفت پروژه</span><span>${faNumber(project.progress)}٪</span></div><i><b style="width:${Number(project.progress) || 0}%"></b></i></div>`;
   return `<article class="${classes.join(' ')}" data-category="${escapeHtml(project.category)}">
+    ${isSaman ? '<a class="project-card-link" href="/shahrak/" aria-label="مشاهده صفحه شهرک صنفی استاندارد سامان"></a>' : ''}
     <div class="project-top"><span class="project-index">${String(index + 1).padStart(2, '0')}</span><span class="status ${statusClass[project.status] || 'study'}">${escapeHtml(project.status_label)}</span></div>
     ${symbol}
-    <div class="project-content"><p class="project-type">${escapeHtml(project.title_en)}</p><h3>${escapeHtml(project.title)}</h3><p>${escapeHtml(project.summary)}</p><div class="tags">${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div><div class="project-progress"><div><span>پیشرفت پروژه</span><span>${faNumber(project.progress)}٪</span></div><i><b style="width:${Number(project.progress) || 0}%"></b></i></div></div>
+    <div class="project-content"><p class="project-type">${escapeHtml(project.title_en)}</p><h3>${escapeHtml(title)}</h3><p>${escapeHtml(summary)}</p><div class="tags">${renderedTags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div>${progress}</div>
     ${orbit}
   </article>`;
 }

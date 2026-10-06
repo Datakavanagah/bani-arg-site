@@ -18,7 +18,8 @@ form.addEventListener('submit', async (event) => {
     const response = await fetch('/api/auth/login', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(values) });
     const body = await response.json().catch(() => ({}));
     if (!response.ok || !body.ok) throw new Error(body.error || 'login_failed');
-    location.replace('/admin');
+    const next = new URLSearchParams(location.search).get('next');
+    location.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/admin');
   } catch (error) {
     const messages = { invalid_credentials:'نام کاربری یا رمز عبور صحیح نیست.', too_many_attempts:'تعداد تلاش‌ها زیاد بود؛ ده دقیقه بعد دوباره امتحان کنید.', auth_not_configured:'ورود مدیریت هنوز پیکربندی نشده است.' };
     errorBox.textContent = messages[error.message] || 'ورود انجام نشد؛ دوباره تلاش کنید.';
