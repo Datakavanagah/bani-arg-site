@@ -1,6 +1,7 @@
-const state = { projects: [], leads: [], posts: [], fukatis: [], stats: null };
+const state = { projects: [], leads: [], posts: [], fukatis: [], stats: null, services: null };
 const numberFa = new Intl.NumberFormat('fa-IR');
 const dateFa = new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' });
+const dateTimeFa = new Intl.DateTimeFormat('fa-IR', { dateStyle:'medium', timeStyle:'short' });
 const statusLabels = { new: 'جدید', reviewing: 'در حال بررسی', contacted: 'تماس گرفته شد', qualified: 'واجد شرایط', closed: 'بسته‌شده' };
 const categoryLabels = { infra: 'زیرساختی', digital: 'زیست‌بوم هوشمند', deep: 'فناوری عمیق' };
 const projectStatusLabels = { active: 'در دست اجرا', pilot: 'پایلوت', study: 'مطالعه', concept: 'مفهومی', completed: 'تکمیل‌شده', paused: 'متوقف' };
@@ -115,12 +116,47 @@ function renderPosts() {
   $('#content-grid').innerHTML = state.posts.map((post) => `<article class="content-card"><div class="content-card-top"><span>${escapeHtml(post.category)}</span><b class="status-pill ${post.status === 'published' ? '' : 'study'}">${post.status === 'published' ? 'منتشرشده' : post.status === 'draft' ? 'پیش‌نویس' : 'آرشیو'}</b></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><footer><span>#${numberFa.format(post.id)}</span><time>${dateFa.format(new Date(`${post.created_at}Z`))}</time></footer></article>`).join('') || '<p class="empty-state">محتوایی ثبت نشده است.</p>';
 }
 
+function renderExternalServices() {
+  const data = state.services;
+  if (!data) return;
+  const form = $('#external-services-form');
+  const values = {
+    payment_name:data.payment?.name || '', payment_api_url:data.payment?.api_url || '',
+    sms_name:data.sms?.name || '', sms_api_url:data.sms?.api_url || '', sms_sender:data.sms?.sender || '',
+    backup_email:data.backup?.email || '', resend_from_email:data.backup?.resend_from_email || '',
+  };
+  Object.entries(values).forEach(([name,value]) => { if (form.elements[name]) form.elements[name].value = value; });
+  form.elements.backup_daily_enabled.checked = Boolean(data.backup?.daily_enabled);
+  for (const input of ['payment_api_key','sms_api_key','resend_api_key']) form.elements[input].value = '';
+  for (const input of ['clear_payment_api_key','clear_sms_api_key','clear_resend_api_key']) form.elements[input].checked = false;
+  setServiceState('#payment-service-state', data.payment?.api_key_configured, data.payment?.operational);
+  setServiceState('#sms-service-state', data.sms?.api_key_configured, data.sms?.operational);
+  setServiceState('#backup-service-state', data.backup?.resend_api_key_configured && data.backup?.email && data.backup?.resend_from_email, data.backup?.daily_enabled);
+  renderBackupStatus(data.last_backup);
+}
+
+function setServiceState(selector, configured, operational) {
+  const node = $(selector);
+  node.classList.toggle('configured', Boolean(configured));
+  node.textContent = operational ? 'فعال' : configured ? 'تنظیم شده' : 'تنظیم نشده';
+}
+
+function renderBackupStatus(backup) {
+  const node = $('#backup-status');
+  if (!backup) { node.innerHTML = '<strong>آخرین بکاپ</strong><span>هنوز اجرایی ثبت نشده است.</span>'; return; }
+  const labels = { success:'موفق', failed:'ناموفق', running:'در حال اجرا', skipped:'رد شده' };
+  const when = backup.finished_at || backup.started_at;
+  const size = backup.file_size ? ` · ${numberFa.format(Math.ceil(Number(backup.file_size) / 1024))} کیلوبایت` : '';
+  const error = backup.error_message ? ` · خطا: ${escapeHtml(backup.error_message)}` : '';
+  node.innerHTML = `<strong>آخرین بکاپ: ${labels[backup.status] || escapeHtml(backup.status)}</strong><span>${when ? dateTimeFa.format(new Date(`${when}Z`)) : '—'}${size}${error}</span>`;
+}
+
 async function loadAll(showToast = false) {
   $('#refresh-button').disabled = true;
   try {
-    const [stats, projects, leads, posts, fukatis] = await Promise.all([api('/api/dashboard/stats'), api('/api/projects'), api('/api/leads'), api('/api/posts'), api('/api/fukatis/registrations')]);
-    state.stats = stats.data; state.projects = projects.data; state.leads = leads.data; state.posts = posts.data; state.fukatis = fukatis.data;
-    renderStats(); renderOverview(); renderProjects(); renderLeads(); renderPosts(); renderFukatis(); setConnectionError(false);
+    const [stats, projects, leads, posts, fukatis, services] = await Promise.all([api('/api/dashboard/stats'), api('/api/projects'), api('/api/leads'), api('/api/posts'), api('/api/fukatis/registrations'), api('/api/admin/external-services')]);
+    state.stats = stats.data; state.projects = projects.data; state.leads = leads.data; state.posts = posts.data; state.fukatis = fukatis.data; state.services = services.data;
+    renderStats(); renderOverview(); renderProjects(); renderLeads(); renderPosts(); renderFukatis(); renderExternalServices(); setConnectionError(false);
     if (showToast) toast('اطلاعات به‌روزرسانی شد.');
   } catch (error) {
     console.error(error); setConnectionError(true); if (showToast) toast('به‌روزرسانی اطلاعات ناموفق بود.', true);
@@ -182,6 +218,42 @@ $('#credentials-form').addEventListener('submit', async (event) => {
     button.disabled = false;
     button.textContent = 'ذخیره اطلاعات ورود';
   }
+});
+
+$('#external-services-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form=event.currentTarget;if(!form.reportValidity())return;
+  const values=Object.fromEntries(new FormData(form));
+  const payload={
+    payment_name:values.payment_name,payment_api_url:values.payment_api_url,payment_api_key:values.payment_api_key,
+    clear_payment_api_key:Boolean(values.clear_payment_api_key),sms_name:values.sms_name,sms_api_url:values.sms_api_url,
+    sms_sender:values.sms_sender,sms_api_key:values.sms_api_key,clear_sms_api_key:Boolean(values.clear_sms_api_key),
+    backup_email:values.backup_email,resend_from_email:values.resend_from_email,resend_api_key:values.resend_api_key,
+    clear_resend_api_key:Boolean(values.clear_resend_api_key),backup_daily_enabled:Boolean(values.backup_daily_enabled),
+  };
+  const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent='در حال ذخیره…';
+  try{const result=await api('/api/admin/external-services',{method:'PUT',body:JSON.stringify(payload)});state.services={...result.data,last_backup:state.services?.last_backup||null};renderExternalServices();toast('تنظیمات سرویس‌ها به‌صورت امن ذخیره شد.');}
+  catch(error){const messages={encryption_not_configured:'کلید رمزنگاری Worker تنظیم نشده است.',invalid_service_settings:'آدرس API یا ایمیل معتبر نیست.'};toast(messages[error.message]||'ذخیره تنظیمات انجام نشد.',true);}
+  finally{button.disabled=false;button.textContent='ذخیره تنظیمات سرویس‌ها';}
+});
+
+$('#backup-test-button').addEventListener('click',async(event)=>{
+  const button=event.currentTarget;button.disabled=true;button.textContent='در حال ساخت و ارسال…';
+  try{await api('/api/admin/backups/test',{method:'POST',body:'{}'});toast('بکاپ آزمایشی رمزنگاری و ارسال شد.');await loadAll();}
+  catch(error){const messages={email_not_configured:'ایمیل فرستنده، گیرنده یا کلید Resend کامل نیست.',encryption_not_configured:'کلید رمزنگاری Worker تنظیم نشده است.',resend_delivery_failed:'Resend ارسال بکاپ را نپذیرفت.',backup_locked:'یک بکاپ دیگر در حال اجراست.'};toast(messages[error.message]||'ارسال بکاپ آزمایشی ناموفق بود.',true);}
+  finally{button.disabled=false;button.textContent='ارسال بکاپ آزمایشی';}
+});
+
+$('#backup-download-button').addEventListener('click',async(event)=>{
+  const button=event.currentTarget;button.disabled=true;button.textContent='در حال آماده‌سازی…';
+  try{
+    const response=await fetch('/api/admin/backups/download',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+    if(response.status===401){location.replace('/admin/login');return;}
+    if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.error||`HTTP ${response.status}`);}
+    const blob=await response.blob(),disposition=response.headers.get('content-disposition')||'',match=disposition.match(/filename="([^"]+)"/i),objectUrl=URL.createObjectURL(blob);
+    const link=document.createElement('a');link.href=objectUrl;link.download=match?.[1]||'bani-arg.backup.json';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(objectUrl);toast('بکاپ رمزنگاری‌شده دانلود شد.');await loadAll();
+  }catch(error){toast(error.message==='encryption_not_configured'?'کلید رمزنگاری Worker تنظیم نشده است.':'دانلود بکاپ انجام نشد.',true);}
+  finally{button.disabled=false;button.textContent='دانلود دستی بکاپ';}
 });
 
 document.addEventListener('click', (event) => {

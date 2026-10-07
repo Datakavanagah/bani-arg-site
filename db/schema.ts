@@ -93,3 +93,42 @@ export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
   adminNotes: text("admin_notes").notNull().default(""),
   ...timestamps,
 }, (table) => [index("idx_fukatis_registrations_status").on(table.status, table.createdAt)]);
+
+export const fukatisCapacityReservations = sqliteTable("fukatis_capacity_reservations", {
+  registrationId: integer("registration_id").primaryKey().references(() => fukatisRegistrations.id, { onDelete: "cascade" }),
+  propertyCode: text("property_code").notNull().references(() => fukatisPropertyInventory.code),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("idx_fukatis_capacity_reservations_property").on(table.propertyCode)]);
+
+export const externalServiceSettings = sqliteTable("external_service_settings", {
+  id: integer("id").primaryKey(),
+  paymentName: text("payment_name").notNull().default(""),
+  paymentApiUrl: text("payment_api_url").notNull().default(""),
+  paymentApiKeyEncrypted: text("payment_api_key_encrypted").notNull().default(""),
+  smsName: text("sms_name").notNull().default(""),
+  smsApiUrl: text("sms_api_url").notNull().default(""),
+  smsSender: text("sms_sender").notNull().default(""),
+  smsApiKeyEncrypted: text("sms_api_key_encrypted").notNull().default(""),
+  backupEmail: text("backup_email").notNull().default(""),
+  backupDailyEnabled: integer("backup_daily_enabled").notNull().default(0),
+  resendApiKeyEncrypted: text("resend_api_key_encrypted").notNull().default(""),
+  resendFromEmail: text("resend_from_email").notNull().default(""),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const backupRuns = sqliteTable("backup_runs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  triggerType: text("trigger_type").notNull(),
+  status: text("status").notNull(),
+  fileSize: integer("file_size").notNull().default(0),
+  emailSent: integer("email_sent").notNull().default(0),
+  errorMessage: text("error_message").notNull().default(""),
+  startedAt: text("started_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  finishedAt: text("finished_at"),
+}, (table) => [index("idx_backup_runs_started").on(table.startedAt)]);
+
+export const backupLocks = sqliteTable("backup_locks", {
+  lockName: text("lock_name").primaryKey(),
+  ownerToken: text("owner_token").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});

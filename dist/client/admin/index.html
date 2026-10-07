@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=20261001-2">
-  <link rel="stylesheet" href="branding.css?v=20261001-2">
+  <link rel="stylesheet" href="/admin/admin.css?v=20261007-3">
+  <link rel="stylesheet" href="/admin/branding.css?v=20261001-2">
 </head>
 <body>
   <div class="dashboard-shell">
@@ -29,6 +29,7 @@
         <a class="nav-item" href="/shahrak/admin/"><span class="nav-icon">F</span><span>مدیریت تخصصی شهرک</span><b id="fukatis-badge" hidden>۰</b></a>
         <button class="nav-item" type="button" data-view="content"><span class="nav-icon">≡</span><span>محتوا و مقالات</span></button>
         <button class="nav-item" type="button" data-view="settings"><span class="nav-icon">⚙</span><span>تنظیمات مدیریت</span></button>
+        <button class="nav-item" type="button" data-view="services"><span class="nav-icon">⌘</span><span>سرویس‌های بیرونی</span></button>
         <button class="nav-item" type="button" data-view="system"><span class="nav-icon">⌁</span><span>وضعیت سامانه</span></button>
       </nav>
 
@@ -126,8 +127,8 @@
               <label>نام کاربری جدید<input name="username" id="admin-username" minlength="4" maxlength="100" autocomplete="username" required dir="ltr"></label>
               <label>رمز عبور فعلی<input name="current_password" type="password" maxlength="300" autocomplete="current-password" required dir="ltr"></label>
               <div class="form-grid">
-                <label>رمز عبور جدید<input name="new_password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required dir="ltr"></label>
-                <label>تکرار رمز عبور جدید<input name="confirm_password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required dir="ltr"></label>
+                <label>رمز عبور جدید<input name="new_password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required dir="ltr"></label>
+                <label>تکرار رمز عبور جدید<input name="confirm_password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required dir="ltr"></label>
               </div>
               <p class="form-note">رمز عبور باید حداقل ۸ نویسه داشته باشد. پس از ذخیره، تمام نشست‌های قبلی مدیریت از اعتبار خارج می‌شوند.</p>
               <button class="primary-action credentials-submit" type="submit">ذخیره اطلاعات ورود</button>
@@ -138,6 +139,51 @@
             <ul><li>از رمز اختصاصی و غیرقابل حدس استفاده کنید.</li><li>رمز را در پیام‌رسان یا مرورگر عمومی ذخیره نکنید.</li><li>پس از کار، از گزینه «خروج امن» استفاده کنید.</li></ul>
           </aside>
         </div>
+      </section>
+
+      <section class="dashboard-view" id="view-services" data-title="سرویس‌های بیرونی" data-eyebrow="اتصال امن و پشتیبان‌گیری">
+        <form id="external-services-form" class="services-layout" autocomplete="off">
+          <article class="panel service-panel">
+            <div class="panel-head"><div><p>پرداخت</p><h3>درگاه پرداخت</h3></div><span class="service-state" id="payment-service-state">در حال بررسی</span></div>
+            <div class="service-fields">
+              <label>نام درگاه<input name="payment_name" maxlength="120" placeholder="نام شرکت ارائه‌دهنده"></label>
+              <label>آدرس API درگاه<input name="payment_api_url" type="url" maxlength="1000" dir="ltr" placeholder="https://..."></label>
+              <label>API Key درگاه<input name="payment_api_key" type="password" maxlength="500" dir="ltr" placeholder="برای حفظ مقدار فعلی خالی بگذارید"></label>
+              <label class="clear-secret"><input name="clear_payment_api_key" type="checkbox"> حذف کلید ذخیره‌شده</label>
+            </div>
+            <p class="service-note">فعال‌سازی عملیاتی پس از دریافت نام سرویس و مستندات رسمی Request، Verify و Callback انجام می‌شود.</p>
+          </article>
+
+          <article class="panel service-panel">
+            <div class="panel-head"><div><p>پیامک و OTP</p><h3>پنل پیامکی</h3></div><span class="service-state" id="sms-service-state">در حال بررسی</span></div>
+            <div class="service-fields">
+              <label>نام پنل پیامکی<input name="sms_name" maxlength="120" placeholder="نام شرکت ارائه‌دهنده"></label>
+              <label>آدرس API پیامک<input name="sms_api_url" type="url" maxlength="1000" dir="ltr" placeholder="https://..."></label>
+              <label>شماره یا خط ارسال‌کننده<input name="sms_sender" maxlength="80" dir="ltr"></label>
+              <label>API Key پنل پیامکی<input name="sms_api_key" type="password" maxlength="500" dir="ltr" placeholder="برای حفظ مقدار فعلی خالی بگذارید"></label>
+              <label class="clear-secret"><input name="clear_sms_api_key" type="checkbox"> حذف کلید ذخیره‌شده</label>
+            </div>
+            <p class="service-note">OTP موجود دارای اعتبار پنج‌دقیقه‌ای، مصرف یک‌باره و محدودیت تلاش است؛ اتصال نهایی به قالب رسمی سرویس نیاز دارد.</p>
+          </article>
+
+          <article class="panel service-panel backup-service-panel">
+            <div class="panel-head"><div><p>بکاپ رمزنگاری‌شده</p><h3>ارسال روزانه با Resend</h3></div><span class="service-state" id="backup-service-state">در حال بررسی</span></div>
+            <div class="service-fields service-fields-wide">
+              <label>ایمیل دریافت نسخه پشتیبان<input name="backup_email" type="email" maxlength="254" dir="ltr"></label>
+              <label>ایمیل فرستنده تأییدشده در Resend<input name="resend_from_email" type="email" maxlength="254" dir="ltr" placeholder="backup@example.com"></label>
+              <label>API Key سرویس Resend<input name="resend_api_key" type="password" maxlength="500" dir="ltr" placeholder="برای حفظ مقدار فعلی خالی بگذارید"></label>
+              <label class="toggle-field"><input name="backup_daily_enabled" type="checkbox"><span>بکاپ روزانه فعال باشد</span></label>
+              <label class="clear-secret"><input name="clear_resend_api_key" type="checkbox"> حذف کلید Resend ذخیره‌شده</label>
+            </div>
+            <div class="backup-status" id="backup-status"><strong>آخرین بکاپ</strong><span>هنوز اجرایی ثبت نشده است.</span></div>
+            <div class="service-actions">
+              <button class="ghost-action" id="backup-test-button" type="button">ارسال بکاپ آزمایشی</button>
+              <button class="ghost-action" id="backup-download-button" type="button">دانلود دستی بکاپ</button>
+            </div>
+          </article>
+
+          <div class="service-savebar"><p>کلیدها رمزنگاری می‌شوند و پس از ذخیره دیگر قابل مشاهده نیستند.</p><button class="primary-action" type="submit">ذخیره تنظیمات سرویس‌ها</button></div>
+        </form>
       </section>
 
       <section class="dashboard-view" id="view-system" data-title="وضعیت سامانه" data-eyebrow="سلامت فنی">
@@ -176,6 +222,6 @@
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="admin.js?v=20261004-1"></script>
+  <script src="/admin/admin.js?v=20261007-2"></script>
 </body>
 </html>

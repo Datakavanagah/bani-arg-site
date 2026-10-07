@@ -1,20 +1,22 @@
 # Secrets must be configured with `wrangler secret put NAME` in production.
 OTP_SECRET=replace-with-random-32-byte-secret
 RATE_LIMIT_SECRET=replace-with-another-random-secret
+INTEGRATIONS_ENCRYPTION_KEY=replace-with-a-separate-random-secret-of-at-least-32-characters
 
-# Generic SMS JSON adapter
-SMS_PROVIDER=generic
-SMS_API_URL=https://sms-provider.example/v1/send
-SMS_API_KEY=replace-with-provider-key
-SMS_SENDER=3000XXXX
+# Legacy environment adapter. Leave blank until the exact provider and its
+# official request/response documentation have been reviewed.
+SMS_PROVIDER=
+SMS_API_URL=
+SMS_API_KEY=
+SMS_SENDER=
 SMS_TEMPLATE=
 
-# Generic payment JSON adapter
-PAYMENT_PROVIDER=generic
-PAYMENT_REQUEST_URL=https://gateway.example/payment/request
-PAYMENT_VERIFY_URL=https://gateway.example/payment/verify
-PAYMENT_API_KEY=replace-with-provider-key
-PAYMENT_MERCHANT_ID=replace-with-merchant-id
+# Legacy payment environment adapter. Do not enable without official docs.
+PAYMENT_PROVIDER=
+PAYMENT_REQUEST_URL=
+PAYMENT_VERIFY_URL=
+PAYMENT_API_KEY=
+PAYMENT_MERCHANT_ID=
 
 # eNamad public badge configuration
 ENAMAD_LOGO_URL=https://trustseal.enamad.ir/logo.aspx?id=YOUR_ID&Code=YOUR_CODE

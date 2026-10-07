@@ -134,7 +134,9 @@ function createD1Compatibility(database) {
     batch(statements) {
       database.exec("BEGIN IMMEDIATE");
       try {
-        const results = statements.map((statement) => runStatement(database, statement.sql, statement.parameters));
+        const results = statements.map((statement) => /^\s*(?:SELECT|WITH|PRAGMA)\b/i.test(statement.sql)
+          ? { success:true,results:database.prepare(statement.sql).all(...statement.parameters),meta:{changes:0} }
+          : runStatement(database, statement.sql, statement.parameters));
         database.exec("COMMIT");
         return results;
       } catch (error) {
@@ -164,7 +166,7 @@ function normalizeSqlValue(value) {
 async function applyMigrations(database) {
   database.exec("CREATE TABLE IF NOT EXISTS _node_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
   const migrationDirectory = join(projectRoot, "drizzle");
-  const migrations = ["0000_lush_korath.sql", "0001_fukatis_registration.sql", "0002_security_integrations.sql", "0003_saman_customizer.sql"];
+  const migrations = ["0000_lush_korath.sql", "0001_fukatis_registration.sql", "0002_security_integrations.sql", "0003_saman_customizer.sql", "0004_external_services_backups.sql", "0005_atomic_capacity_reservations.sql"];
   for (const name of migrations) {
     if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;
     const sql = await readFile(join(migrationDirectory, name), "utf8");

@@ -42,8 +42,11 @@ DATA_DIR=/data
 - `FUKATIS_ADMIN_SESSION_SECRET`
 - `OTP_SECRET`
 - `RATE_LIMIT_SECRET`
+- `INTEGRATIONS_ENCRYPTION_KEY`
 
 تنظیمات پیامک و پرداخت فقط پس از انتخاب شرکت و بررسی مستندات رسمی آن شرکت وارد شوند.
+
+Cron تعریف‌شده در `wrangler.toml` فقط روی Cloudflare Workers اجرا می‌شود. اگر نسخه اصلی روی PaaS ابرهاست، برای اجرای روزانه بکاپ باید Scheduled Job خود PaaS را به Worker منتقل کنید یا یک زمان‌بند خارجی معتبر داشته باشید؛ اجرای هم‌زمان با قفل دیتابیس کنترل می‌شود. بکاپ زیرساختی خود ابرها از دیسک `/data` نیز باید جداگانه فعال بماند.
 
 ## بررسی قبل از انتشار
 

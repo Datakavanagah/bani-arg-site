@@ -6,6 +6,13 @@ const FUKATIS_ADMIN_SESSION_COOKIE = "saman_admin";
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
 let seedReady;
 const NO_STORE = { "cache-control": "no-store, max-age=0", pragma: "no-cache" };
+const BACKUP_TABLES = [
+  "projects", "investment_leads", "posts", "contact_messages", "settings",
+  "fukatis_property_inventory", "fukatis_registrations", "verification_challenges",
+  "request_limits", "sms_delivery_log", "payment_transactions", "audit_events",
+  "fukatis_site_config_revisions", "fukatis_license_codes", "fukatis_contracts",
+  "fukatis_notifications", "fukatis_capacity_reservations", "external_service_settings", "backup_runs",
+];
 
 const PROJECT_SEEDS = [
   ["SAMAN", "پیشرفت پروژه سامان", "Physical Infrastructure", "مرکز ساماندهی صنعتگران اراک؛ انتقال واحدهای صنفی و صنعتی، استانداردسازی فضای کار و توسعه زیرساخت حرفه‌ای شهر.", "infra", "active", "در دست اجرا", 10, '["توسعه پایدار شهری","زیرساخت استاندارد"]', 1, 1],
@@ -99,11 +106,15 @@ async function issueChallenge(env, purpose, subjectId, destination) {
 
 async function consumeChallenge(env, purpose, subjectId, code) {
   const row = await env.DB.prepare("SELECT * FROM verification_challenges WHERE purpose=? AND subject_id=? AND consumed_at IS NULL ORDER BY id DESC LIMIT 1").bind(purpose, String(subjectId)).first();
-  if (!row || Number(row.expires_at) < Math.floor(Date.now()/1000) || Number(row.attempts) >= 5) return false;
+  const now = Math.floor(Date.now()/1000);
+  if (!row || Number(row.expires_at) < now || Number(row.attempts) >= 5) return false;
   const expected = await sha256(`${purpose}:${subjectId}:${code}:${env.OTP_SECRET || env.ADMIN_SESSION_SECRET}`);
-  if (!timingSafeEqual(expected, row.code_hash)) { await env.DB.prepare("UPDATE verification_challenges SET attempts=attempts+1 WHERE id=?").bind(row.id).run(); return false; }
-  await env.DB.prepare("UPDATE verification_challenges SET consumed_at=CURRENT_TIMESTAMP WHERE id=? AND consumed_at IS NULL").bind(row.id).run();
-  return true;
+  if (!timingSafeEqual(expected, row.code_hash)) {
+    await env.DB.prepare("UPDATE verification_challenges SET attempts=attempts+1 WHERE id=? AND consumed_at IS NULL AND attempts<5").bind(row.id).run();
+    return false;
+  }
+  const consumed = await env.DB.prepare("UPDATE verification_challenges SET consumed_at=CURRENT_TIMESTAMP WHERE id=? AND consumed_at IS NULL AND attempts<5 AND expires_at>=?").bind(row.id,now).run();
+  return Number(consumed.meta?.changes || 0) === 1;
 }
 
 function encodeBase64Url(value) {
@@ -122,6 +133,139 @@ function decodeBase64Url(value) {
 async function hmac(value, secret) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)));
+}
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(value) {
+  const binary = atob(String(value || ""));
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+async function encryptionKey(env, purpose) {
+  if (!env.INTEGRATIONS_ENCRYPTION_KEY || String(env.INTEGRATIONS_ENCRYPTION_KEY).length < 32) throw new Error("encryption_not_configured");
+  const material = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${purpose}:${env.INTEGRATIONS_ENCRYPTION_KEY}`));
+  return crypto.subtle.importKey("raw", material, { name:"AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+async function encryptValue(value, env, purpose = "settings") {
+  if (!value) return "";
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name:"AES-GCM", iv }, await encryptionKey(env, purpose), new TextEncoder().encode(String(value))));
+  return `v1.${bytesToBase64(iv)}.${bytesToBase64(ciphertext)}`;
+}
+
+async function decryptValue(envelope, env, purpose = "settings") {
+  if (!envelope) return "";
+  const [version, iv, ciphertext] = String(envelope).split(".");
+  if (version !== "v1" || !iv || !ciphertext) throw new Error("invalid_encrypted_value");
+  const plaintext = await crypto.subtle.decrypt({ name:"AES-GCM", iv:base64ToBytes(iv) }, await encryptionKey(env, purpose), base64ToBytes(ciphertext));
+  return new TextDecoder().decode(plaintext);
+}
+
+function validHttpsUrl(value) {
+  if (!value) return "";
+  try { const url = new URL(value); return url.protocol === "https:" ? url.href.slice(0, 1000) : ""; }
+  catch { return ""; }
+}
+
+function validEmail(value) {
+  const email = cleanText(value, 254).toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
+}
+
+async function readExternalServiceRow(env) {
+  return await env.DB.prepare("SELECT * FROM external_service_settings WHERE id=1 LIMIT 1").first() || {
+    id:1,payment_name:"",payment_api_url:"",payment_api_key_encrypted:"",sms_name:"",sms_api_url:"",sms_sender:"",sms_api_key_encrypted:"",backup_email:"",backup_daily_enabled:0,resend_api_key_encrypted:"",resend_from_email:"",
+  };
+}
+
+function safeExternalServices(row) {
+  return {
+    payment:{ name:row.payment_name || "", api_url:row.payment_api_url || "", api_key_configured:Boolean(row.payment_api_key_encrypted), operational:false },
+    sms:{ name:row.sms_name || "", api_url:row.sms_api_url || "", sender:row.sms_sender || "", api_key_configured:Boolean(row.sms_api_key_encrypted), operational:false },
+    backup:{ email:row.backup_email || "", daily_enabled:Boolean(row.backup_daily_enabled), resend_api_key_configured:Boolean(row.resend_api_key_encrypted), resend_from_email:row.resend_from_email || "" },
+  };
+}
+
+function sanitizedError(error) {
+  const allowed = new Set(["backup_locked", "backup_not_configured", "email_not_configured", "encryption_not_configured", "resend_delivery_failed", "backup_too_large", "property_unavailable", "payload_too_large"]);
+  return allowed.has(error?.message) ? error.message : "internal_error";
+}
+
+function publicErrorResponse(error) {
+  const safe = sanitizedError(error);
+  const status = safe === "payload_too_large" ? 413
+    : safe === "property_unavailable" || safe === "backup_locked" ? 409
+    : ["backup_not_configured", "email_not_configured", "encryption_not_configured", "resend_delivery_failed"].includes(safe) ? 503
+    : safe === "backup_too_large" ? 422
+    : 500;
+  return { safe, status };
+}
+
+async function acquireBackupLock(env) {
+  const now = Math.floor(Date.now() / 1000);
+  const ownerToken = crypto.randomUUID();
+  await env.DB.prepare("DELETE FROM backup_locks WHERE lock_name='daily-backup' AND expires_at<?").bind(now).run();
+  const claimed = await env.DB.prepare("INSERT OR IGNORE INTO backup_locks(lock_name,owner_token,expires_at) VALUES('daily-backup',?,?)").bind(ownerToken,now + 900).run();
+  return Number(claimed.meta?.changes || 0) === 1 ? ownerToken : "";
+}
+
+async function createEncryptedBackup(env) {
+  const tables = {};
+  const snapshot = await env.DB.batch(BACKUP_TABLES.map((table) => env.DB.prepare(`SELECT * FROM ${table}`)));
+  BACKUP_TABLES.forEach((table,index) => { tables[table] = snapshot[index]?.results || []; });
+  const payload = new TextEncoder().encode(JSON.stringify({ format:"bani-arg-backup", version:1, created_at:new Date().toISOString(), tables }));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name:"AES-GCM", iv }, await encryptionKey(env, "backup"), payload));
+  const envelope = new TextEncoder().encode(JSON.stringify({ format:"bani-arg-encrypted-backup", version:1, algorithm:"AES-256-GCM", iv:bytesToBase64(iv), data:bytesToBase64(ciphertext) }));
+  if (envelope.byteLength > 15_000_000) throw new Error("backup_too_large");
+  return envelope;
+}
+
+async function sendBackupWithResend(settings, encryptedBackup, runId, env) {
+  const apiKey = await decryptValue(settings.resend_api_key_encrypted, env);
+  if (!apiKey || !settings.backup_email || !settings.resend_from_email) throw new Error("email_not_configured");
+  const date = new Date().toISOString().slice(0, 10);
+  const response = await fetch("https://api.resend.com/emails", {
+    method:"POST",
+    headers:{ "content-type":"application/json", authorization:`Bearer ${apiKey}`, "idempotency-key":`bani-arg-backup/${runId}` },
+    body:JSON.stringify({
+      from:`Bani Arg Backup <${settings.resend_from_email}>`,
+      to:[settings.backup_email],
+      subject:`نسخه پشتیبان رمزنگاری‌شده بانی ارگ - ${date}`,
+      html:"<div dir=\"rtl\"><h2>نسخه پشتیبان بانی ارگ</h2><p>فایل پیوست رمزنگاری‌شده و شامل اطلاعات سایت بانی ارگ و سامانه سامان است.</p></div>",
+      attachments:[{ filename:`bani-arg-${date}.backup.json`, content:bytesToBase64(encryptedBackup) }],
+    }),
+  });
+  if (!response.ok) throw new Error("resend_delivery_failed");
+}
+
+async function performBackup(env, triggerType, sendEmail = true) {
+  const lockOwner = await acquireBackupLock(env);
+  if (!lockOwner) throw new Error("backup_locked");
+  let runId = 0;
+  try {
+    const started = await env.DB.prepare("INSERT INTO backup_runs(trigger_type,status) VALUES(?,'running')").bind(triggerType).run();
+    runId = Number(started.meta?.last_row_id || 0);
+    const settings = await readExternalServiceRow(env);
+    const encrypted = await createEncryptedBackup(env);
+    if (sendEmail) await sendBackupWithResend(settings, encrypted, runId, env);
+    await env.DB.prepare("UPDATE backup_runs SET status='success',file_size=?,email_sent=?,finished_at=CURRENT_TIMESTAMP WHERE id=?").bind(encrypted.byteLength,sendEmail?1:0,runId).run();
+    return { encrypted, runId };
+  } catch (error) {
+    if (runId) await env.DB.prepare("UPDATE backup_runs SET status='failed',error_message=?,finished_at=CURRENT_TIMESTAMP WHERE id=?").bind(sanitizedError(error),runId).run();
+    throw error;
+  } finally {
+    await env.DB.prepare("DELETE FROM backup_locks WHERE lock_name='daily-backup' AND owner_token=?").bind(lockOwner).run();
+  }
 }
 
 const PASSWORD_HASH_ITERATIONS = 100_000;
@@ -148,7 +292,7 @@ async function getAuthConfig(env) {
     if (!values.admin_username || !values.admin_password_hash) return fallback;
     return { username: values.admin_username, passwordHash: values.admin_password_hash, password: "", version: values.admin_auth_version || "db-1" };
   } catch (error) {
-    console.error("auth_settings_read_failed", error);
+    console.error("auth_settings_read_failed", sanitizedError(error));
     return fallback;
   }
 }
@@ -243,6 +387,7 @@ async function handleAuth(request, env, url) {
 }
 
 function requiresAdminApi(request, url) {
+  if (url.pathname.startsWith("/api/admin/external-services") || url.pathname.startsWith("/api/admin/backups")) return true;
   if (url.pathname === "/api/dashboard/stats" || url.pathname === "/api/messages") return true;
   if (url.pathname === "/api/posts" || /^\/api\/posts\//.test(url.pathname)) return true;
   if (url.pathname === "/api/leads" && request.method === "GET") return true;
@@ -653,24 +798,21 @@ async function handleFukatisApi(request, env, url) {
     const registration = await registrationFromToken(form.get("token"), env);
     if (!registration) return json({ ok: false, error: "invalid_registration_token" }, 401);
     if (registration.status === "completed") return json({ ok: true, tracking_code: registration.tracking_code, username: registration.username, phone: registration.phone, property_label: registration.property_label });
-    if (registration.status !== "verified" || form.get("accept_contract") !== "1" || form.get("confirm_identity") !== "1") return json({ ok: false, error: "registration_not_verified" }, 409);
+    if (!["verified", "finalizing"].includes(registration.status) || form.get("accept_contract") !== "1" || form.get("confirm_identity") !== "1") return json({ ok: false, error: "registration_not_verified" }, 409);
     let signatureKey = "";
     try {
       signatureKey = await putPrivateDocument(env, crypto.randomUUID(), "signature", form.get("signature_file"), 2_000_000);
-      const claim = await env.DB.prepare("UPDATE fukatis_registrations SET status='finalizing',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='verified'").bind(registration.id).run();
-      if (!Number(claim.meta?.changes)) { await env.FUKATIS_DOCUMENTS.delete(signatureKey); return json({ ok:false, error:"registration_already_finalizing" },409); }
-      const reserve = await env.DB.prepare("UPDATE fukatis_property_inventory SET reserved=reserved+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND reserved < capacity").bind(registration.property_type).run();
-      if (!Number(reserve.meta?.changes)) {
-        await env.DB.prepare("UPDATE fukatis_registrations SET status='verified' WHERE id=? AND status='finalizing'").bind(registration.id).run();
-        await env.FUKATIS_DOCUMENTS.delete(signatureKey);
-        return json({ ok: false, error: "property_unavailable" }, 409);
+      if (registration.status === "verified") {
+        const claim = await env.DB.prepare("UPDATE fukatis_registrations SET status='finalizing',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='verified'").bind(registration.id).run();
+        if (!Number(claim.meta?.changes)) { await env.FUKATIS_DOCUMENTS.delete(signatureKey); return json({ ok:false, error:"registration_already_finalizing" },409); }
       }
       try {
-        await env.DB.prepare("UPDATE fukatis_registrations SET status='completed',signature_object_key=?,signed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='finalizing'").bind(signatureKey, registration.id).run();
+        await env.DB.prepare("INSERT OR IGNORE INTO fukatis_capacity_reservations(registration_id,property_code) VALUES(?,?)").bind(registration.id,registration.property_type).run();
+        const completed = await env.DB.prepare("UPDATE fukatis_registrations SET status='completed',signature_object_key=?,signed_at=COALESCE(signed_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='finalizing'").bind(signatureKey, registration.id).run();
+        if (!Number(completed.meta?.changes)) throw new Error("registration_already_finalizing");
       } catch (error) {
-        await env.DB.prepare("UPDATE fukatis_property_inventory SET reserved=MAX(0,reserved-1),updated_at=CURRENT_TIMESTAMP WHERE code=?").bind(registration.property_type).run();
-        await env.DB.prepare("UPDATE fukatis_registrations SET status='verified' WHERE id=? AND status='finalizing'").bind(registration.id).run();
         await env.FUKATIS_DOCUMENTS.delete(signatureKey);
+        if (String(error?.message || "").includes("property_unavailable")) return json({ ok:false, error:"property_unavailable" },409);
         throw error;
       }
       return json({ ok: true, tracking_code: registration.tracking_code, username: registration.username, phone: registration.phone, property_label: registration.property_label });
@@ -763,7 +905,52 @@ async function handleApi(request, env, url) {
   seedReady ||= ensureSeedData(env).catch((error) => { seedReady = undefined; throw error; });
   await seedReady;
 
-  if (url.pathname === "/api/integrations/status" && request.method === "GET") return json({ok:true,data:{sms:{ready:smsConfigured(env),provider:env.SMS_PROVIDER||"generic"},payment:{ready:Boolean(env.PAYMENT_REQUEST_URL&&env.PAYMENT_VERIFY_URL&&env.PAYMENT_MERCHANT_ID),provider:env.PAYMENT_PROVIDER||"generic"},enamad:{ready:Boolean(env.ENAMAD_LOGO_URL&&env.ENAMAD_VERIFY_URL),logo_url:env.ENAMAD_LOGO_URL||null,verify_url:env.ENAMAD_VERIFY_URL||null}}},200,{"cache-control":"public, max-age=300"});
+  if (url.pathname === "/api/integrations/status" && request.method === "GET") {
+    const configured = safeExternalServices(await readExternalServiceRow(env));
+    return json({ok:true,data:{sms:{ready:smsConfigured(env),configured:configured.sms.api_key_configured,provider:configured.sms.name||env.SMS_PROVIDER||null},payment:{ready:Boolean(env.PAYMENT_REQUEST_URL&&env.PAYMENT_VERIFY_URL&&env.PAYMENT_MERCHANT_ID),configured:configured.payment.api_key_configured,provider:configured.payment.name||env.PAYMENT_PROVIDER||null},enamad:{ready:Boolean(env.ENAMAD_LOGO_URL&&env.ENAMAD_VERIFY_URL),logo_url:env.ENAMAD_LOGO_URL||null,verify_url:env.ENAMAD_VERIFY_URL||null}}},200,{"cache-control":"public, max-age=300"});
+  }
+
+  if (url.pathname === "/api/admin/external-services" && request.method === "GET") {
+    const [settings,lastBackup]=await Promise.all([readExternalServiceRow(env),env.DB.prepare("SELECT id,trigger_type,status,file_size,email_sent,error_message,started_at,finished_at FROM backup_runs ORDER BY id DESC LIMIT 1").first()]);
+    return json({ok:true,data:{...safeExternalServices(settings),last_backup:lastBackup||null}},200,NO_STORE);
+  }
+
+  if (url.pathname === "/api/admin/external-services" && request.method === "PUT") {
+    const input=await bodyJson(request),current=await readExternalServiceRow(env);
+    const paymentName=Object.prototype.hasOwnProperty.call(input,"payment_name")?cleanText(input.payment_name,120):current.payment_name;
+    const paymentUrl=Object.prototype.hasOwnProperty.call(input,"payment_api_url")?validHttpsUrl(input.payment_api_url):current.payment_api_url;
+    const smsName=Object.prototype.hasOwnProperty.call(input,"sms_name")?cleanText(input.sms_name,120):current.sms_name;
+    const smsUrl=Object.prototype.hasOwnProperty.call(input,"sms_api_url")?validHttpsUrl(input.sms_api_url):current.sms_api_url;
+    const smsSender=Object.prototype.hasOwnProperty.call(input,"sms_sender")?cleanText(input.sms_sender,80):current.sms_sender;
+    const backupEmail=Object.prototype.hasOwnProperty.call(input,"backup_email")?validEmail(input.backup_email):current.backup_email;
+    const resendFrom=Object.prototype.hasOwnProperty.call(input,"resend_from_email")?validEmail(input.resend_from_email):current.resend_from_email;
+    if ((input.payment_api_url&&!paymentUrl)||(input.sms_api_url&&!smsUrl)||(input.backup_email&&!backupEmail)||(input.resend_from_email&&!resendFrom))return json({ok:false,error:"invalid_service_settings"},422,NO_STORE);
+    let paymentKey=input.clear_payment_api_key?"":current.payment_api_key_encrypted;
+    let smsKey=input.clear_sms_api_key?"":current.sms_api_key_encrypted;
+    let resendKey=input.clear_resend_api_key?"":current.resend_api_key_encrypted;
+    if(typeof input.payment_api_key==="string"&&input.payment_api_key.trim())paymentKey=await encryptValue(input.payment_api_key.trim(),env);
+    if(typeof input.sms_api_key==="string"&&input.sms_api_key.trim())smsKey=await encryptValue(input.sms_api_key.trim(),env);
+    if(typeof input.resend_api_key==="string"&&input.resend_api_key.trim())resendKey=await encryptValue(input.resend_api_key.trim(),env);
+    const dailyEnabled=Object.prototype.hasOwnProperty.call(input,"backup_daily_enabled")?(input.backup_daily_enabled?1:0):Number(current.backup_daily_enabled||0);
+    await env.DB.prepare("INSERT INTO external_service_settings(id,payment_name,payment_api_url,payment_api_key_encrypted,sms_name,sms_api_url,sms_sender,sms_api_key_encrypted,backup_email,backup_daily_enabled,resend_api_key_encrypted,resend_from_email,updated_at) VALUES(1,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET payment_name=excluded.payment_name,payment_api_url=excluded.payment_api_url,payment_api_key_encrypted=excluded.payment_api_key_encrypted,sms_name=excluded.sms_name,sms_api_url=excluded.sms_api_url,sms_sender=excluded.sms_sender,sms_api_key_encrypted=excluded.sms_api_key_encrypted,backup_email=excluded.backup_email,backup_daily_enabled=excluded.backup_daily_enabled,resend_api_key_encrypted=excluded.resend_api_key_encrypted,resend_from_email=excluded.resend_from_email,updated_at=CURRENT_TIMESTAMP")
+      .bind(paymentName,paymentUrl,paymentKey,smsName,smsUrl,smsSender,smsKey,backupEmail,dailyEnabled,resendKey,resendFrom).run();
+    return json({ok:true,data:safeExternalServices(await readExternalServiceRow(env))},200,NO_STORE);
+  }
+
+  if (url.pathname === "/api/admin/backups/status" && request.method === "GET") {
+    const latest=await env.DB.prepare("SELECT id,trigger_type,status,file_size,email_sent,error_message,started_at,finished_at FROM backup_runs ORDER BY id DESC LIMIT 1").first();
+    return json({ok:true,data:latest||null},200,NO_STORE);
+  }
+
+  if (url.pathname === "/api/admin/backups/test" && request.method === "POST") {
+    const result=await performBackup(env,"test",true);
+    return json({ok:true,run_id:result.runId},200,NO_STORE);
+  }
+
+  if (url.pathname === "/api/admin/backups/download" && request.method === "POST") {
+    const result=await performBackup(env,"manual-download",false),date=new Date().toISOString().slice(0,10);
+    return new Response(result.encrypted,{headers:{"content-type":"application/octet-stream","content-disposition":`attachment; filename=\"bani-arg-${date}.backup.json\"`,"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
+  }
 
   if (url.pathname.startsWith("/api/fukatis/")) return handleFukatisApi(request, env, url);
 
@@ -901,9 +1088,20 @@ export default {
       }
       return await staticResponse(request, env, url, authenticated, fukatisAdminAuthenticated);
     } catch (error) {
-      const code = error?.message === "payload_too_large" ? 413 : 500;
-      console.error("request_failed", url.pathname, error);
-      return json({ ok: false, error: code === 413 ? "payload_too_large" : "internal_error" }, code);
+      const { safe, status } = publicErrorResponse(error);
+      console.error("request_failed", url.pathname, safe);
+      return json({ ok: false, error: safe }, status);
     }
+  },
+  async scheduled(controller, env, context) {
+    context.waitUntil((async()=>{
+      try {
+        const settings=await readExternalServiceRow(env);
+        if(!Number(settings.backup_daily_enabled||0))return;
+        await performBackup(env,"cron",true);
+      } catch(error) {
+        console.error("scheduled_backup_failed",sanitizedError(error));
+      }
+    })());
   },
 };

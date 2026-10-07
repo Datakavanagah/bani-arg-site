@@ -5,6 +5,9 @@ import { readFile } from "node:fs/promises";
 const server = await readFile(new URL("../dist/server/index.js", import.meta.url), "utf8");
 const register = await readFile(new URL("../dist/client/shahrak/register/register.js", import.meta.url), "utf8");
 const robots = await readFile(new URL("../dist/client/robots.txt", import.meta.url), "utf8");
+const wrangler = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
+const externalServicesMigration = await readFile(new URL("../drizzle/0004_external_services_backups.sql", import.meta.url), "utf8");
+const capacityMigration = await readFile(new URL("../drizzle/0005_atomic_capacity_reservations.sql", import.meta.url), "utf8");
 
 test("password reset requires an OTP challenge", () => {
   assert.match(server, /consumeChallenge\(env, "password_reset"/);
@@ -44,4 +47,36 @@ test("site customization is allowlisted and revisioned", () => {
 test("new investor passwords require length, letters and digits", () => {
   assert.match(server, /password\.length < 10/);
   assert.match(register, /signup\.password\.length < 10/);
+});
+
+test("external API keys are encrypted and never returned by the settings serializer", () => {
+  assert.match(server, /AES-GCM/);
+  assert.match(server, /INTEGRATIONS_ENCRYPTION_KEY/);
+  assert.match(server, /api_key_configured:Boolean/);
+  assert.doesNotMatch(server, /safeExternalServices[\s\S]{0,1200}payment_api_key_encrypted\s*:/);
+  assert.match(externalServicesMigration, /payment_api_key_encrypted/);
+  assert.match(externalServicesMigration, /resend_api_key_encrypted/);
+});
+
+test("daily backup uses a Cron Trigger, encrypted envelope and a database lock", () => {
+  assert.match(wrangler, /crons\s*=\s*\["30 0 \* \* \*"\]/);
+  assert.match(server, /async scheduled\(/);
+  assert.match(server, /bani-arg-encrypted-backup/);
+  assert.match(server, /INSERT OR IGNORE INTO backup_locks/);
+});
+
+test("capacity reservation is idempotent and enforced by a database trigger", () => {
+  assert.match(server, /INSERT OR IGNORE INTO fukatis_capacity_reservations/);
+  assert.match(capacityMigration, /registration_id INTEGER PRIMARY KEY/);
+  assert.match(capacityMigration, /WHERE registration_id = NEW\.registration_id/);
+  assert.match(capacityMigration, /RAISE\(ABORT, 'property_unavailable'\)/);
+  assert.match(capacityMigration, /reserved = reserved \+ 1/);
+});
+
+test("OTP consumption and backup lock release are concurrency safe", () => {
+  assert.match(server, /consumed\.meta\?\.changes \|\| 0\) === 1/);
+  assert.match(server, /attempts=attempts\+1 WHERE id=\? AND consumed_at IS NULL AND attempts<5/);
+  assert.match(server, /owner_token,expires_at/);
+  assert.match(server, /lock_name='daily-backup' AND owner_token=\?/);
+  assert.match(externalServicesMigration, /owner_token TEXT NOT NULL/);
 });

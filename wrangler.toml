@@ -3,6 +3,9 @@ main = "dist/server/index.js"
 compatibility_date = "2026-10-01"
 workers_dev = true
 
+[triggers]
+crons = ["30 0 * * *"]
+
 [assets]
 directory = "./dist/client"
 binding = "ASSETS"
