@@ -1826,3 +1826,6 @@ select.aiinv-input{
 html,body{max-width:100%;overflow-x:clip}
 img,svg,video,canvas{max-width:100%}
 @media(max-width:720px){body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}.registration-page .aiinv-form{grid-template-columns:minmax(0,1fr)!important}.registration-page .col-span-2{grid-column:auto!important}.registration-page input,.registration-page select,.registration-page textarea{min-width:0;max-width:100%}}
+.aiinv-title,.aiinv-hero-title,.aiinv-guide-title{text-align:center;text-wrap:balance}
+.aiinv-sub,.aiinv-hero-sub{text-align:center;text-align-last:center}
+.aiinv-brand>div{min-width:0}

@@ -64,6 +64,21 @@ navLinks.forEach((link) => link.addEventListener('click', (event) => {
   history.replaceState(null, '', `#${link.dataset.section}`);
 }));
 
+const organizationDialog = document.querySelector('#organization-chart');
+const organizationTrigger = document.querySelector('[data-dialog="organization"]');
+const organizationClose = organizationDialog?.querySelector('.organization-close');
+
+organizationTrigger?.addEventListener('click', (event) => {
+  event.preventDefault();
+  closeMenu();
+  if (typeof organizationDialog?.showModal === 'function') organizationDialog.showModal();
+  else organizationDialog?.setAttribute('open', '');
+});
+organizationClose?.addEventListener('click', () => organizationDialog?.close());
+organizationDialog?.addEventListener('click', (event) => {
+  if (event.target === organizationDialog) organizationDialog.close();
+});
+
 const sectionObserver = new IntersectionObserver((entries) => {
   const visible = entries
     .filter((entry) => entry.isIntersecting)
@@ -74,7 +89,11 @@ navLinks.forEach((link) => {
   const section = document.getElementById(link.dataset.section);
   if (section) sectionObserver.observe(section);
 });
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenu(); });
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  closeMenu();
+  if (organizationDialog?.open) organizationDialog.close();
+});
 
 const observer = new IntersectionObserver((entries) => {
   entries.forEach((entry) => {
@@ -110,13 +129,13 @@ function projectTemplate(project, index) {
   const symbol = project.featured ? '<div class="project-symbol city" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' : '';
   const orbit = index === 6 ? '<div class="orbit-graphic" aria-hidden="true"><span></span><span></span><span></span><i></i></div>' : '';
   const title = isSaman ? 'پیشرفت پروژه سامان' : project.title;
-  const summary = isSaman ? 'مرکز ساماندهی صنعتگران اراک؛ انتقال واحدهای صنفی و صنعتی، استانداردسازی فضای کار و توسعه زیرساخت حرفه‌ای شهر.' : project.summary;
-  const renderedTags = isSaman ? ['توسعه پایدار شهری', 'زیرساخت استاندارد'] : tags;
+  const summary = isSaman ? 'مرکز ساماندهی صنعتگران اراک؛ انتقال واحدهای صنفی و صنعتی، بهینه‌سازی فضای کار و توسعه زیرساخت حرفه‌ای شهر.' : project.summary;
+  const renderedTags = isSaman ? ['توسعه پایدار شهری', 'زیرساخت حرفه‌ای'] : tags;
   const progress = isSaman
     ? '<div class="project-progress project-progress-steps"><div><span>مطالعات</span><span>۱۰۰٪</span></div><i><b style="width:100%"></b></i><div><span>اخذ مجوز</span><span>۱۰۰٪</span></div><i><b style="width:100%"></b></i><div><span>پیشرفت پروژه</span><span>۱۰٪</span></div><i><b style="width:10%"></b></i></div><span class="project-open-label">مشاهده صفحه شهرک <span aria-hidden="true">←</span></span>'
     : `<div class="project-progress"><div><span>پیشرفت پروژه</span><span>${faNumber(project.progress)}٪</span></div><i><b style="width:${Number(project.progress) || 0}%"></b></i></div>`;
   return `<article class="${classes.join(' ')}" data-category="${escapeHtml(project.category)}">
-    ${isSaman ? '<a class="project-card-link" href="/shahrak/" aria-label="مشاهده صفحه شهرک صنفی استاندارد سامان"></a>' : ''}
+    ${isSaman ? '<a class="project-card-link" href="/shahrak/" aria-label="مشاهده صفحه مجتمع صنفی سامان"></a>' : ''}
     <div class="project-top"><span class="project-index">${String(index + 1).padStart(2, '0')}</span><span class="status ${statusClass[project.status] || 'study'}">${escapeHtml(project.status_label)}</span></div>
     ${symbol}
     <div class="project-content"><p class="project-type">${escapeHtml(project.title_en)}</p><h3>${escapeHtml(title)}</h3><p>${escapeHtml(summary)}</p><div class="tags">${renderedTags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div>${progress}</div>
@@ -289,8 +308,6 @@ if (canvas && enableAmbientCanvas && !reduceMotion && matchMedia('(min-width: 12
   draw();
 }
 
-// Cinematic interaction layer. Everything here is progressively enhanced and
-// disabled for touch devices or visitors who prefer reduced motion.
 const progressBar = document.querySelector('.site-progress i');
 const syncProgress = () => {
   const scrollable = document.documentElement.scrollHeight - innerHeight;
@@ -360,7 +377,7 @@ if (!reduceMotion && matchMedia('(pointer:fine)').matches) {
     });
     card.addEventListener('pointerleave', () => { card.style.transform = ''; });
   };
-  const scanCards = (root = document) => root.querySelectorAll('.project-card,.domain-card,.insight-card,.org-grid article').forEach(enhanceTilt);
+  const scanCards = (root = document) => root.querySelectorAll('.project-card,.domain-card,.insight-card,.leader-card').forEach(enhanceTilt);
   scanCards();
   new MutationObserver(() => scanCards()).observe(document.querySelector('main'), { childList: true, subtree: true });
 

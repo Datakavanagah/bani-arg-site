@@ -1,4 +1,4 @@
-const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff", "referrer-policy":"no-referrer", "permissions-policy":"camera=(), microphone=(), geolocation=()", "strict-transport-security":"max-age=31536000; includeSubDomains" };
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff", "referrer-policy":"no-referrer", "permissions-policy":"camera=(), microphone=(), geolocation=()", "strict-transport-security":"max-age=31536000; includeSubDomains", "cross-origin-opener-policy":"same-origin", "cross-origin-resource-policy":"same-origin", "x-permitted-cross-domain-policies":"none" };
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const SESSION_COOKIE = "bani_arg_admin";
 const FUKATIS_SESSION_COOKIE = "fukatis_user";
@@ -15,10 +15,10 @@ const BACKUP_TABLES = [
 ];
 
 const PROJECT_SEEDS = [
-  ["SAMAN", "پیشرفت پروژه سامان", "Physical Infrastructure", "مرکز ساماندهی صنعتگران اراک؛ انتقال واحدهای صنفی و صنعتی، استانداردسازی فضای کار و توسعه زیرساخت حرفه‌ای شهر.", "infra", "active", "در دست اجرا", 10, '["توسعه پایدار شهری","زیرساخت استاندارد"]', 1, 1],
+  ["SAMAN", "پیشرفت پروژه سامان", "Physical Infrastructure", "مرکز ساماندهی صنعتگران اراک؛ انتقال واحدهای صنفی و صنعتی، بهینه‌سازی فضای کار و توسعه زیرساخت حرفه‌ای شهر.", "infra", "active", "در دست اجرا", 10, '["توسعه پایدار شهری","زیرساخت حرفه‌ای"]', 1, 1],
   ["CRAFT-HUBS", "شبکه ملی زنجیره‌سازی مجتمع‌ها", "National Craft Hubs", "مدل یکپارچه تامین، توزیع و ارزش برای اتصال شهرک‌های صنفی منطقه‌ای به شبکه کشوری.", "infra", "study", "مطالعه ملی", 28, '["اقتصاد مقیاس","زنجیره تامین"]', 0, 2],
   ["BUILDFORCE", "ساماندهی کارگران ساختمانی", "BuildForce ID", "هویت مهارتی یکپارچه، رتبه‌بندی کیفی، مدیریت تقاضای شهری و پشتیبانی بیمه‌ای و رفاهی.", "digital", "pilot", "توسعه پایلوت", 42, '["عدالت اجتماعی","نیروی کار"]', 0, 3],
-  ["AUTOPARK", "اکوسیستم جامع خدمات خودرویی", "Smart AutoPark", "خدمات تخصصی متمرکز، استانداردسازی مراکز خودرو و ایجاد شبکه یکپارچه تعمیرگاهی و امداد.", "digital", "pilot", "پایلوت عملیاتی", 51, '["اتوماسیون شهری","خدمات متمرکز"]', 0, 4],
+  ["AUTOPARK", "اکوسیستم جامع خدمات خودرویی", "Smart AutoPark", "خدمات تخصصی متمرکز، ساماندهی مراکز خودرو و ایجاد شبکه یکپارچه تعمیرگاهی و امداد.", "digital", "pilot", "پایلوت عملیاتی", 51, '["اتوماسیون شهری","خدمات متمرکز"]', 0, 4],
   ["INSURTECH", "فین‌تک و بیمه مشاغل", "InsurTech Platform", "پوشش هوشمند ریسک، بیمه شناور کارگاهی، تضمین اعتباری و قراردادهای دیجیتال صنفی.", "deep", "study", "مدل‌سازی مالی", 31, '["اینشورتک","مدیریت ریسک"]', 0, 5],
   ["IOT-GEO", "پایش هوشمند شهری و لجستیک", "IoT & Geolocation", "ردیابی ناوگان و تجهیزات صنعتی، پایش مکانی و بهینه‌سازی مسیرهای حمل‌ونقل شهری.", "deep", "active", "در دست اجرا", 58, '["اینترنت اشیاء","لجستیک هوشمند"]', 0, 6],
   ["CIRCULAR-AI", "زیست‌بوم هوشمند بازیافت", "AI Circular Economy Hub", "ترکیب تفکیک مکانیزه، رباتیک و هوش مصنوعی برای ساخت یک چرخه اقتصادی جدید از مواد بازیافتی و افزایش بهره‌وری منابع.", "deep", "concept", "فاز مفهومی", 18, '["اقتصاد چرخشی","رباتیک","هوش مصنوعی"]', 0, 7],
@@ -26,7 +26,7 @@ const PROJECT_SEEDS = [
 
 const DEFAULT_FUKATIS_SITE_CONFIG = {
   appearance:{primary:"#1479e8",primary_dark:"#075fbd",accent:"#35b9e9",navy:"#061b33",canvas:"#edf4fb",surface:"#ffffff",text:"#061b33",muted:"#587089",radius:18,container:1180,font_scale:100,logo_url:"/assets/bani-arg-logo.png"},
-  content:{brand_title:"شهرک صنفی استاندارد سامان",nav_login:"ورود کاربران",nav_project:"معرفی پروژه",nav_signup:"شروع ثبت‌نام",hero_kicker:"شهرک صنفی استاندارد سامان",hero_title:"مسیر شفاف سرمایه‌گذاری تا تخصیص بهترین موقعیت",hero_subtitle:"مدل امتیازدهی روزانه، پرداخت مرحله‌ای و قرارداد قابل رهگیری؛ مناسب سرمایه‌گذاران حقیقی و حقوقی.",hero_primary:"شروع سریع سرمایه‌گذاری",hero_secondary:"دیدن مسیر کاربر",guide_title:"از کجا شروع کنم؟",guide_1_title:"۱) مطالعه پروژه",guide_1_body:"اول صفحه معرفی پروژه را ببینید تا نوع ملک، ظرفیت‌ها و شرایط اولیه را کامل بدانید.",guide_2_title:"۲) ثبت‌نام و قرارداد",guide_2_body:"فرم را مرحله‌به‌مرحله کامل کنید، احراز هویت انجام دهید و قرارداد را تأیید کنید.",guide_3_title:"۳) پیگیری مدیریت",guide_3_body:"پس از ثبت‌نام، کد پیگیری دریافت می‌کنید و کارشناسان پروژه مدارک و تخصیص را بررسی می‌کنند.",trust_1_title:"شفافیت مالی",trust_1_body:"هر واریزی با شماره پیگیری ثبت می‌شود و وضعیت تأیید آن قابل مشاهده است.",trust_2_title:"قرارداد قابل رهگیری",trust_2_body:"بعد از امضای دیجیتال، کد پیگیری یکتا برای سرمایه‌گذار صادر می‌شود.",trust_3_title:"کنترل ظرفیت",trust_3_body:"نوع ملک و ظرفیت باقی‌مانده در زمان ثبت نهایی کنترل می‌شود.",trust_4_title:"پشتیبانی مرحله‌ای",trust_4_body:"کاربر از معرفی پروژه تا ثبت مدارک و بررسی قرارداد مسیر مشخص دارد.",project_title:"معرفی پروژه سرمایه‌گذاری",project_subtitle:"مرور مزایا، اسناد، پلن‌ها و ظرفیت باقی‌مانده واحدها",signup_title:"ثبت‌نام سرمایه‌گذار",signup_subtitle:"انتخاب ملک، تأیید هویت، قرارداد و امضای نهایی",login_title:"ورود به سامانه شهرک سامان",login_subtitle:"مدیر سامانه و سرمایه‌گذاران از همین صفحه وارد حساب خود می‌شوند.",documents_title:"مستندات پروژه",documents_subtitle:"دیتاروم سرمایه‌گذاری: فایل‌ها، تصاویر، ویدیوها و گزارش‌ها",experience_title:"فضای ۳۶۰ درجه و نقشه پروژه",experience_subtitle:"بازدید آنلاین موقعیت، محیط و جزئیات اجرایی پروژه"},
+  content:{brand_title:"مجتمع صنفی سامان",nav_login:"ورود کاربران",nav_project:"معرفی پروژه",nav_signup:"شروع ثبت‌نام",hero_kicker:"مجتمع صنفی سامان",hero_title:"مسیر شفاف سرمایه‌گذاری تا تخصیص بهترین موقعیت",hero_subtitle:"مدل امتیازدهی روزانه، پرداخت مرحله‌ای و قرارداد قابل رهگیری؛ مناسب سرمایه‌گذاران حقیقی و حقوقی.",hero_primary:"شروع سریع سرمایه‌گذاری",hero_secondary:"دیدن مسیر کاربر",guide_title:"از کجا شروع کنم؟",guide_1_title:"۱) مطالعه پروژه",guide_1_body:"اول صفحه معرفی پروژه را ببینید تا نوع ملک، ظرفیت‌ها و شرایط اولیه را کامل بدانید.",guide_2_title:"۲) ثبت‌نام و قرارداد",guide_2_body:"فرم را مرحله‌به‌مرحله کامل کنید، احراز هویت انجام دهید و قرارداد را تأیید کنید.",guide_3_title:"۳) پیگیری مدیریت",guide_3_body:"پس از ثبت‌نام، کد پیگیری دریافت می‌کنید و کارشناسان پروژه مدارک و تخصیص را بررسی می‌کنند.",trust_1_title:"شفافیت مالی",trust_1_body:"هر واریزی با شماره پیگیری ثبت می‌شود و وضعیت تأیید آن قابل مشاهده است.",trust_2_title:"قرارداد قابل رهگیری",trust_2_body:"بعد از امضای دیجیتال، کد پیگیری یکتا برای سرمایه‌گذار صادر می‌شود.",trust_3_title:"کنترل ظرفیت",trust_3_body:"نوع ملک و ظرفیت باقی‌مانده در زمان ثبت نهایی کنترل می‌شود.",trust_4_title:"پشتیبانی مرحله‌ای",trust_4_body:"کاربر از معرفی پروژه تا ثبت مدارک و بررسی قرارداد مسیر مشخص دارد.",project_title:"معرفی پروژه سرمایه‌گذاری",project_subtitle:"مرور مزایا، اسناد، پلن‌ها و ظرفیت باقی‌مانده واحدها",signup_title:"ثبت‌نام سرمایه‌گذار",signup_subtitle:"انتخاب ملک، تأیید هویت، قرارداد و امضای نهایی",login_title:"ورود به سامانه مجتمع سامان",login_subtitle:"مدیر سامانه و سرمایه‌گذاران از همین صفحه وارد حساب خود می‌شوند.",documents_title:"مستندات پروژه",documents_subtitle:"دیتاروم سرمایه‌گذاری: فایل‌ها، تصاویر، ویدیوها و گزارش‌ها",experience_title:"فضای ۳۶۰ درجه و نقشه پروژه",experience_subtitle:"بازدید آنلاین موقعیت، محیط و جزئیات اجرایی پروژه"},
   links:{footer_credit:"https://baniarg.com"},visibility:{guide:true,trust:true,workflow:true,support:true},home_order:["guide","trust","workflow"]
 };
 
@@ -38,7 +38,7 @@ function sanitizeFukatisSiteConfig(input){
   for(const key of ["primary","primary_dark","accent","navy","canvas","surface","text","muted"])safe.appearance[key]=validHex(appearance[key],safe.appearance[key]);
   safe.appearance.radius=cleanInteger(appearance.radius,6,30);safe.appearance.container=cleanInteger(appearance.container,960,1440);safe.appearance.font_scale=cleanInteger(appearance.font_scale,90,115);
   const logo=String(appearance.logo_url||"").trim();if(/^\/api\/fukatis\/site-logo(?:\?|$)/.test(logo)||/^\/assets\/bani-arg-logo\.png$/.test(logo)||/^https:\/\/[a-z0-9.-]+\/[\w./?%=&-]+$/i.test(logo))safe.appearance.logo_url=logo.slice(0,1000);
-  const content=source.content&&typeof source.content==="object"?source.content:{};for(const key of Object.keys(safe.content)){const value=cleanText(content[key],key.endsWith("_body")||key.endsWith("_subtitle")?600:180);if(value)safe.content[key]=value;}
+  const content=source.content&&typeof source.content==="object"?source.content:{};for(const key of Object.keys(safe.content)){const value=cleanText(content[key],key.endsWith("_body")||key.endsWith("_subtitle")?600:180);if(value)safe.content[key]=value.replace(/شهرک صنفی(?: استاندارد)? سامان/g,"مجتمع صنفی سامان").replace(/استاندارد/g,"حرفه‌ای");}
   const links=source.links&&typeof source.links==="object"?source.links:{};try{const credit=new URL(String(links.footer_credit||""));if(credit.protocol==="https:")safe.links.footer_credit=credit.href.slice(0,500);}catch{}
   const visibility=source.visibility&&typeof source.visibility==="object"?source.visibility:{};for(const key of Object.keys(safe.visibility))safe.visibility[key]=visibility[key]!==false;
   const allowed=["guide","trust","workflow"],order=Array.isArray(source.home_order)?source.home_order.filter((item,index,list)=>allowed.includes(item)&&list.indexOf(item)===index):[];safe.home_order=[...order,...allowed.filter((item)=>!order.includes(item))];
@@ -464,6 +464,7 @@ function fukatisUserCookie(token, maxAge = SESSION_TTL_SECONDS) {
 
 async function getFukatisAdminConfig(env) {
   const fallback = { username:env.FUKATIS_ADMIN_USERNAME||"",passwordHash:env.FUKATIS_ADMIN_PASSWORD_HASH||"",version:"env-1" };
+  if (fallback.username && /^pbkdf2\$100000\$[^$]+\$[^$]+$/.test(fallback.passwordHash)) return fallback;
   try {
     const result = await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('fukatis_admin_username','fukatis_admin_password_hash','fukatis_admin_auth_version')").all();
     const values = Object.fromEntries((result.results||[]).map((row)=>[row.key,row.value]));
@@ -678,6 +679,7 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/login" && request.method === "POST") {
+    if (!env.ADMIN_SESSION_SECRET) return json({ ok:false, error:"auth_not_configured" }, 503, NO_STORE);
     if (!await consumeRateLimit(env, request, "fukatis-login", 8, 600)) return json({ ok:false, error:"too_many_attempts" }, 429, NO_STORE);
     const input = await bodyJson(request);
     const username = cleanText(input.username, 60);
@@ -1067,10 +1069,13 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
   headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
   headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  headers.set("cross-origin-opener-policy", "same-origin");
+  headers.set("cross-origin-resource-policy", "same-origin");
+  headers.set("x-permitted-cross-domain-policies", "none");
   const isShahrak=url.pathname.startsWith("/shahrak/");
   headers.set("x-frame-options", isShahrak?"SAMEORIGIN":"DENY");
-  headers.set("content-security-policy", `default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors ${isShahrak?"'self'":"'none'"}`);
-  if (/\.(?:png|jpe?g|webp|svg|css|js|woff2?|ttf)$/.test(url.pathname)) headers.set("cache-control", "public, max-age=2592000, stale-while-revalidate=86400");
+  headers.set("content-security-policy", `default-src 'self'; img-src 'self' data: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors ${isShahrak?"'self'":"'none'"}`);
+  if (/\.(?:png|jpe?g|webp|svg|css|js|woff2?|ttf|mp4)$/.test(url.pathname)) headers.set("cache-control", "public, max-age=2592000, stale-while-revalidate=86400");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 

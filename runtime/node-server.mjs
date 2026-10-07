@@ -166,7 +166,7 @@ function normalizeSqlValue(value) {
 async function applyMigrations(database) {
   database.exec("CREATE TABLE IF NOT EXISTS _node_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
   const migrationDirectory = join(projectRoot, "drizzle");
-  const migrations = ["0000_lush_korath.sql", "0001_fukatis_registration.sql", "0002_security_integrations.sql", "0003_saman_customizer.sql", "0004_external_services_backups.sql", "0005_atomic_capacity_reservations.sql"];
+  const migrations = ["0000_lush_korath.sql", "0001_fukatis_registration.sql", "0002_security_integrations.sql", "0003_saman_customizer.sql", "0004_external_services_backups.sql", "0005_atomic_capacity_reservations.sql", "0006_update_saman_branding.sql"];
   for (const name of migrations) {
     if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;
     const sql = await readFile(join(migrationDirectory, name), "utf8");
@@ -233,7 +233,7 @@ function createStaticAssetsBinding(root) {
   const mimeTypes = new Map([
     [".html", "text/html; charset=utf-8"], [".css", "text/css; charset=utf-8"], [".js", "text/javascript; charset=utf-8"],
     [".json", "application/json; charset=utf-8"], [".svg", "image/svg+xml"], [".png", "image/png"], [".jpg", "image/jpeg"],
-    [".jpeg", "image/jpeg"], [".webp", "image/webp"], [".ico", "image/x-icon"], [".woff", "font/woff"],
+    [".jpeg", "image/jpeg"], [".webp", "image/webp"], [".mp4", "video/mp4"], [".ico", "image/x-icon"], [".woff", "font/woff"],
     [".woff2", "font/woff2"], [".ttf", "font/ttf"], [".xml", "application/xml; charset=utf-8"], [".txt", "text/plain; charset=utf-8"],
   ]);
   return {

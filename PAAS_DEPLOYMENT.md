@@ -35,7 +35,7 @@ DATA_DIR=/data
 
 مقادیر نمونه در `.env.paas.example` فهرست شده‌اند. مقدار واقعی فقط باید در بخش Config/Secret سرویس ثبت شود و نباید وارد Git شود.
 
-برای فعال‌شدن ورود مرکز مدیریت (`/admin/login`) این چهار مقدار نیز باید در همان بخش ثبت شوند:
+برای فعال‌شدن ورود مرکز مدیریت (`/admin/login`) این سه مقدار باید در همان بخش ثبت شوند:
 
 - `ADMIN_USERNAME`
 - `ADMIN_PASSWORD`
@@ -49,11 +49,18 @@ DATA_DIR=/data
 
 پیام «ورود مدیریت هنوز پیکربندی نشده است» یعنی `ADMIN_SESSION_SECRET` در محیط PaaS تعریف نشده است. این مقادیر نباید در GitHub یا فایل‌های عمومی قرار بگیرند؛ پس از افزودن آن‌ها، سرویس را Redeploy یا Restart کنید.
 
+برای تولید Hash سازگار با سامانه شهرک در PowerShell از دستورهای زیر استفاده کنید؛ مقدار خروجی را در `FUKATIS_ADMIN_PASSWORD_HASH` قرار دهید:
+
+```powershell
+$env:PASSWORD_TO_HASH = "رمز-دلخواه-حداقل-۱۰-کاراکتر"
+npm run hash:password
+Remove-Item Env:PASSWORD_TO_HASH
+```
+
 برای هرکدام یک مقدار تصادفی مستقل با حداقل ۳۲ بایت تعریف کنید:
 
 - `ADMIN_SESSION_SECRET`
 - `FUKATIS_SESSION_SECRET`
-- `FUKATIS_ADMIN_SESSION_SECRET`
 - `OTP_SECRET`
 - `RATE_LIMIT_SECRET`
 - `INTEGRATIONS_ENCRYPTION_KEY`

@@ -48,6 +48,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     cwd:new URL(".",projectRoot),stdio:["ignore","pipe","pipe"],
     env:{...process.env,PORT:String(appPort),HOST:"127.0.0.1",DATA_DIR:dataDirectory,
       ADMIN_USERNAME:"integration-admin",ADMIN_PASSWORD:"AdminPass1234",ADMIN_SESSION_SECRET:"a".repeat(48),
+      FUKATIS_ADMIN_USERNAME:"city-admin",FUKATIS_ADMIN_PASSWORD_HASH:"pbkdf2$100000$BwcHBwcHBwcHBwcHBwcHBw$wQIBzuA34IR8QG0efyK4zUjRl5EVVjr5ENGRVW3QiA0",
       OTP_SECRET:"b".repeat(48),RATE_LIMIT_SECRET:"c".repeat(48),INTEGRATIONS_ENCRYPTION_KEY:"d".repeat(48),
       SMS_PROVIDER:"test-stub",SMS_API_URL:`http://127.0.0.1:${smsPort}/send`,SMS_API_KEY:"test-only",SMS_SENDER:"test"},
   });
@@ -56,6 +57,10 @@ test("Node production runtime completes registration, OTP, finalization, login a
   const request=(path,options={})=>fetch(`${base}${path}`,{...options,headers:{origin:base,...options.headers}});
   try {
     await waitFor(`${base}/api/health`,child);
+
+    const cityAdminLogin=await request("/api/fukatis/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"city-admin",password:"CityPass1234"})});
+    await expectStatus(cityAdminLogin,200);
+    assert.equal((await cityAdminLogin.json()).role,"admin");
 
     const form=new FormData();
     Object.entries({full_name:"کاربر تست یکپارچه",phone:"09120000001",username:"integration_user",password:"UserPass1234",national_id:"0012345678",license_number:"TEST-1",property_type:"A",bank_loan:"0"}).forEach(([key,value])=>form.set(key,value));

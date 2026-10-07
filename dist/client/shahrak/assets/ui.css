@@ -1845,3 +1845,6 @@ img,svg,video,canvas{max-width:100%}
   .aiinv-form,.aiinv-user-edit{grid-template-columns:minmax(0,1fr)!important}
   .col-span-2{grid-column:auto!important}
 }
+.aiinv-title,.aiinv-hero-title,.aiinv-guide-title{text-align:center;text-wrap:balance}
+.aiinv-sub,.aiinv-hero-sub{text-align:center;text-align-last:center}
+.aiinv-brand>div{min-width:0}

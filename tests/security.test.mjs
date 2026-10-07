@@ -23,6 +23,8 @@ test("registration verification no longer uses national id digits", () => {
 test("public security and crawler controls exist", () => {
   assert.match(server, /strict-transport-security/);
   assert.match(server, /content-security-policy/);
+  assert.match(server, /cross-origin-opener-policy/);
+  assert.match(server, /cross-origin-resource-policy/);
   assert.match(robots, /Sitemap:/);
 });
 

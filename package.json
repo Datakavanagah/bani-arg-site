@@ -11,6 +11,7 @@
     "check:node": "node --check runtime/node-server.mjs",
     "test": "node --test tests/*.test.mjs",
     "backup:decrypt": "node runtime/decrypt-backup.mjs",
+    "hash:password": "node runtime/hash-password.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate:remote": "wrangler d1 migrations apply bani-arg-db --remote",
     "deploy": "wrangler deploy"
