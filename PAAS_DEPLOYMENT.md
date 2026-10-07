@@ -35,6 +35,20 @@ DATA_DIR=/data
 
 مقادیر نمونه در `.env.paas.example` فهرست شده‌اند. مقدار واقعی فقط باید در بخش Config/Secret سرویس ثبت شود و نباید وارد Git شود.
 
+برای فعال‌شدن ورود مرکز مدیریت (`/admin/login`) این چهار مقدار نیز باید در همان بخش ثبت شوند:
+
+- `ADMIN_USERNAME`
+- `ADMIN_PASSWORD`
+- `ADMIN_SESSION_SECRET`
+
+برای ورود مدیر سامانه شهرک (`/shahrak/login/?admin=1`) این مقادیر لازم‌اند:
+
+- `FUKATIS_ADMIN_USERNAME`
+- `FUKATIS_ADMIN_PASSWORD_HASH`
+- `ADMIN_SESSION_SECRET`
+
+پیام «ورود مدیریت هنوز پیکربندی نشده است» یعنی `ADMIN_SESSION_SECRET` در محیط PaaS تعریف نشده است. این مقادیر نباید در GitHub یا فایل‌های عمومی قرار بگیرند؛ پس از افزودن آن‌ها، سرویس را Redeploy یا Restart کنید.
+
 برای هرکدام یک مقدار تصادفی مستقل با حداقل ۳۲ بایت تعریف کنید:
 
 - `ADMIN_SESSION_SECRET`
