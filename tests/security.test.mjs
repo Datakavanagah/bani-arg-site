@@ -87,7 +87,9 @@ test("support assistant is server-side, scoped and rate limited", () => {
   assert.match(server, /CLOUDFLARE_AI_API_TOKEN/);
   assert.match(server, /env\.AI\?\.run/);
   assert.match(server, /api\.cloudflare\.com\/client\/v4\/accounts/);
-  assert.match(server, /@cf\/google\/gemma-4-26b-a4b-it/);
+  assert.match(server, /@cf\/meta\/llama-3.1-8b-instruct-fp8/);
+  assert.match(server, /max_tokens:360/);
+  assert.match(server, /mode:"grounded"/);
   assert.match(server, /choices\?\.\[0\]\?\.message\?\.content/);
   assert.match(server, /support-chat",12,600/);
   assert.match(server, /SUPPORT_CHAT_ORIGINS/);
