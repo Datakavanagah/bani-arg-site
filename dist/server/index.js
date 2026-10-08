@@ -56,28 +56,33 @@ function supportFallbackAnswer(message) {
 }
 
 async function supportChatReply(message, history, env, projectContext = "") {
-  if (!env.OPENROUTER_API_KEY) return { answer:supportFallbackAnswer(message), mode:"knowledge" };
+  const model=cleanText(env.CLOUDFLARE_AI_MODEL,160)||"@cf/google/gemma-4-26b-a4b-it";
   const messages = [
     { role:"system", content:`${SUPPORT_SYSTEM_PROMPT}\n\nفهرست به‌روز پروژه‌های عمومی:\n${projectContext}` },
     ...history.map((item)=>({ role:item.role, content:item.content })),
     { role:"user", content:message },
   ];
   try {
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method:"POST",
-      headers:{
-        "content-type":"application/json",
-        authorization:`Bearer ${env.OPENROUTER_API_KEY}`,
-        "http-referer":env.PUBLIC_SITE_URL || "https://bamarak.com/",
-        "x-title":"Bani Arg Support",
-      },
-      body:JSON.stringify({ model:env.OPENROUTER_MODEL || "openrouter/free", messages, temperature:0.2, max_tokens:600 }),
-    });
-    if (!response.ok) throw new Error("ai_provider_unavailable");
-    const payload = await response.json();
-    const answer = cleanText(payload?.choices?.[0]?.message?.content, 2400);
+    let payload;
+    if(env.AI?.run){
+      payload=await env.AI.run(model,{messages,temperature:0.2,max_tokens:600});
+    }else{
+      const accountId=cleanText(env.CLOUDFLARE_ACCOUNT_ID,80),apiToken=String(env.CLOUDFLARE_AI_API_TOKEN||"");
+      if(!accountId||!apiToken||!/^@cf\/[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(model))return {answer:supportFallbackAnswer(message),mode:"knowledge"};
+      const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${model}`,{
+        method:"POST",
+        headers:{"content-type":"application/json",authorization:`Bearer ${apiToken}`},
+        body:JSON.stringify({messages,temperature:0.2,max_tokens:600}),
+        signal:AbortSignal.timeout(15_000),
+      });
+      if(!response.ok)throw new Error("ai_provider_unavailable");
+      const envelope=await response.json();
+      if(envelope?.success===false)throw new Error("ai_provider_unavailable");
+      payload=envelope?.result;
+    }
+    const answer=cleanText(typeof payload==="string"?payload:payload?.response||payload?.result?.response,2400);
     if (!answer) throw new Error("ai_empty_response");
-    return { answer, mode:"ai" };
+    return { answer, mode:"cloudflare-ai" };
   } catch {
     return { answer:supportFallbackAnswer(message), mode:"knowledge" };
   }

@@ -84,9 +84,11 @@ test("OTP consumption and backup lock release are concurrency safe", () => {
 });
 
 test("support assistant is server-side, scoped and rate limited", () => {
-  assert.match(server, /OPENROUTER_API_KEY/);
-  assert.match(server, /openrouter\/free/);
+  assert.match(server, /CLOUDFLARE_AI_API_TOKEN/);
+  assert.match(server, /env\.AI\?\.run/);
+  assert.match(server, /api\.cloudflare\.com\/client\/v4\/accounts/);
+  assert.match(server, /@cf\/google\/gemma-4-26b-a4b-it/);
   assert.match(server, /support-chat",12,600/);
   assert.match(server, /فقط با تکیه بر دانش ارائه شده/);
-  assert.doesNotMatch(server, /OPENROUTER_API_KEY\s*:/);
+  assert.doesNotMatch(server, /CLOUDFLARE_AI_API_TOKEN\s*:/);
 });
