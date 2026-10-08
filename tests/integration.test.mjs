@@ -58,6 +58,12 @@ test("Node production runtime completes registration, OTP, finalization, login a
   try {
     await waitFor(`${base}/api/health`,child);
 
+    const supportChat=await request("/api/support-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"پیشرفت پروژه سامان چقدر است؟",history:[]})});
+    await expectStatus(supportChat,200);
+    const supportPayload=await supportChat.json();
+    assert.equal(supportPayload.data.mode,"knowledge");
+    assert.match(supportPayload.data.answer,/۱۰ درصد/);
+
     const cityAdminLogin=await request("/api/fukatis/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"city-admin",password:"CityPass1234"})});
     await expectStatus(cityAdminLogin,200);
     assert.equal((await cityAdminLogin.json()).role,"admin");

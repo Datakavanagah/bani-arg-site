@@ -82,3 +82,11 @@ test("OTP consumption and backup lock release are concurrency safe", () => {
   assert.match(server, /lock_name='daily-backup' AND owner_token=\?/);
   assert.match(externalServicesMigration, /owner_token TEXT NOT NULL/);
 });
+
+test("support assistant is server-side, scoped and rate limited", () => {
+  assert.match(server, /OPENROUTER_API_KEY/);
+  assert.match(server, /openrouter\/free/);
+  assert.match(server, /support-chat",12,600/);
+  assert.match(server, /فقط با تکیه بر دانش ارائه شده/);
+  assert.doesNotMatch(server, /OPENROUTER_API_KEY\s*:/);
+});

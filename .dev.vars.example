@@ -21,3 +21,9 @@ PAYMENT_MERCHANT_ID=
 # eNamad public badge configuration
 ENAMAD_LOGO_URL=https://trustseal.enamad.ir/logo.aspx?id=YOUR_ID&Code=YOUR_CODE
 ENAMAD_VERIFY_URL=https://trustseal.enamad.ir/?id=YOUR_ID&Code=YOUR_CODE
+
+# Optional AI support assistant. The site keeps working with its curated
+# project knowledge when this secret is absent.
+OPENROUTER_API_KEY=replace-with-openrouter-secret
+OPENROUTER_MODEL=openrouter/free
+PUBLIC_SITE_URL=https://bamarak.com/
