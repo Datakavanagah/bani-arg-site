@@ -6,6 +6,7 @@ const FUKATIS_ADMIN_SESSION_COOKIE = "saman_admin";
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
 let seedReady;
 const NO_STORE = { "cache-control": "no-store, max-age=0", pragma: "no-cache" };
+const SUPPORT_CHAT_ORIGINS = new Set(["https://bamarak.com", "https://www.bamarak.com"]);
 const BACKUP_TABLES = [
   "projects", "investment_leads", "posts", "contact_messages", "settings",
   "fukatis_property_inventory", "fukatis_registrations", "verification_challenges",
@@ -80,7 +81,7 @@ async function supportChatReply(message, history, env, projectContext = "") {
       if(envelope?.success===false)throw new Error("ai_provider_unavailable");
       payload=envelope?.result;
     }
-    const answer=cleanText(typeof payload==="string"?payload:payload?.response||payload?.result?.response,2400);
+    const answer=cleanText(typeof payload==="string"?payload:payload?.response||payload?.result?.response||payload?.choices?.[0]?.message?.content||payload?.result?.choices?.[0]?.message?.content,2400);
     if (!answer) throw new Error("ai_empty_response");
     return { answer, mode:"cloudflare-ai" };
   } catch {
@@ -473,6 +474,12 @@ function sameOrigin(request) {
   const origin = request.headers.get("origin");
   if (!origin) return false;
   return origin === new URL(request.url).origin;
+}
+
+function supportChatCors(request) {
+  const origin=request.headers.get("origin")||"";
+  if(!SUPPORT_CHAT_ORIGINS.has(origin))return null;
+  return {"access-control-allow-origin":origin,"access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"86400","vary":"Origin"};
 }
 
 function normalizeDigits(value) {
@@ -967,19 +974,21 @@ async function dashboardStats(env) {
 
 async function handleApi(request, env, url) {
   if (!env.DB) return json({ ok: false, error: "database_unavailable" }, 503);
-  if (!sameOrigin(request)) return json({ ok: false, error: "invalid_origin" }, 403);
+  const supportChatRequest=url.pathname==="/api/support-chat",supportCors=supportChatRequest?supportChatCors(request):null;
+  if(supportChatRequest&&request.method==="OPTIONS")return supportCors?new Response(null,{status:204,headers:supportCors}):json({ok:false,error:"invalid_origin"},403);
+  if (!sameOrigin(request) && !(supportChatRequest&&supportCors)) return json({ ok: false, error: "invalid_origin" }, 403);
   seedReady ||= ensureSeedData(env).catch((error) => { seedReady = undefined; throw error; });
   await seedReady;
 
   if (url.pathname === "/api/support-chat" && request.method === "POST") {
-    if (!await consumeRateLimit(env,request,"support-chat",12,600)) return json({ok:false,error:"rate_limited"},429,NO_STORE);
+    if (!await consumeRateLimit(env,request,"support-chat",12,600)) return json({ok:false,error:"rate_limited"},429,{...NO_STORE,...supportCors});
     const input=await bodyJson(request),message=cleanText(input.message,700);
-    if (message.length<2) return json({ok:false,error:"invalid_message"},422,NO_STORE);
+    if (message.length<2) return json({ok:false,error:"invalid_message"},422,{...NO_STORE,...supportCors});
     const history=Array.isArray(input.history)?input.history.slice(-6).map((item)=>({role:item?.role==="assistant"?"assistant":"user",content:cleanText(item?.content,700)})).filter((item)=>item.content):[];
     const projects=await listProjects(env);
     const projectContext=projects.map((project)=>`${project.title}: وضعیت ${project.status_label || project.status}، پیشرفت ${Number(project.progress || 0)} درصد. ${project.summary || ""}`).join("\n").slice(0,7000);
     const reply=await supportChatReply(message,history,env,projectContext);
-    return json({ok:true,data:reply},200,NO_STORE);
+    return json({ok:true,data:reply},200,{...NO_STORE,...supportCors});
   }
 
   if (url.pathname === "/api/integrations/status" && request.method === "GET") {
@@ -1149,7 +1158,7 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
   headers.set("x-permitted-cross-domain-policies", "none");
   const isShahrak=url.pathname.startsWith("/shahrak/");
   headers.set("x-frame-options", isShahrak?"SAMEORIGIN":"DENY");
-  headers.set("content-security-policy", `default-src 'self'; img-src 'self' data: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors ${isShahrak?"'self'":"'none'"}`);
+  headers.set("content-security-policy", `default-src 'self'; img-src 'self' data: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' https://bani-arg-site.bani-arg-site.workers.dev; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors ${isShahrak?"'self'":"'none'"}`);
   if (/\.(?:png|jpe?g|webp|svg|css|js|woff2?|ttf|mp4)$/.test(url.pathname)) headers.set("cache-control", "public, max-age=2592000, stale-while-revalidate=86400");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
