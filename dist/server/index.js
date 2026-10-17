@@ -1162,7 +1162,8 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
   headers.set("x-permitted-cross-domain-policies", "none");
   const isShahrak=url.pathname.startsWith("/shahrak/");
   headers.set("x-frame-options", isShahrak?"SAMEORIGIN":"DENY");
-  headers.set("content-security-policy", `default-src 'self'; img-src 'self' data: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' https://bani-arg-site.bani-arg-site.workers.dev; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors ${isShahrak?"'self'":"'none'"}`);
+  headers.set("content-security-policy", `default-src 'self'; img-src 'self' data: https:; media-src 'self' blob: https://bani-arg-site.bani-arg-site.workers.dev; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' https://bani-arg-site.bani-arg-site.workers.dev; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors ${isShahrak?"'self'":"'none'"}`);
+  if(/\.mp4$/i.test(url.pathname)){headers.set("cross-origin-resource-policy","cross-origin");headers.set("access-control-allow-origin","*");}
   if (/\.(?:png|jpe?g|webp|svg|css|js|woff2?|ttf|mp4)$/.test(url.pathname)) headers.set("cache-control", "public, max-age=2592000, stale-while-revalidate=86400");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
