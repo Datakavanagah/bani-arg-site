@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -32,6 +33,19 @@ function pngFile(name) {
 async function expectStatus(response, expected) {
   if (response.status !== expected) assert.fail(`expected HTTP ${expected}, received ${response.status}: ${await response.text()}`);
 }
+
+test('content migration retains existing posts and creates three editable news items', async () => {
+  const db=new DatabaseSync(':memory:');
+  try {
+    const initial=await readFile(new URL('../drizzle/0000_lush_korath.sql',import.meta.url),'utf8');
+    db.exec(initial);
+    db.exec("INSERT INTO posts(id,title,excerpt,category,status) VALUES(1,'Existing','Existing text','Existing','draft'),(7,'Another','Another text','Existing','published')");
+    db.exec(await readFile(new URL('../drizzle/0007_content_editor.sql',import.meta.url),'utf8'));
+    assert.equal(db.prepare('SELECT title FROM posts WHERE id=1').get().title,'Existing');
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM posts WHERE content_type=?').get('news').count,3);
+    assert.equal(db.prepare('SELECT title FROM posts WHERE id=7').get().title,'Another');
+  } finally { db.close(); }
+});
 
 test("Node production runtime completes registration, OTP, finalization, login and encrypted backup", { timeout:30_000 }, async () => {
   const [appPort, smsPort] = await Promise.all([availablePort(), availablePort()]);
@@ -108,6 +122,36 @@ test("Node production runtime completes registration, OTP, finalization, login a
     await expectStatus(adminLogin,200);
     const adminCookie=adminLogin.headers.get("set-cookie")?.split(";")[0];assert.ok(adminCookie);
     const serviceHeaders={"content-type":"application/json",cookie:adminCookie};
+    await expectStatus(await request('/api/messages'),401);
+    await expectStatus(await request('/api/messages',{headers:{cookie:adminCookie}}),200);
+    const leadCreated=await request('/api/leads',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'آزمون',phone:'09120000002',interest:'پروژه',investment_range:'آزمایشی'})});await expectStatus(leadCreated,201);
+    const leadId=(await leadCreated.json()).id;
+    await expectStatus(await request(`/api/leads/${leadId}`,{method:'PATCH',headers:serviceHeaders,body:JSON.stringify({status:'reviewing',notes:'یادداشت محفوظ'})}),200);
+    await expectStatus(await request(`/api/leads/${leadId}`,{method:'PATCH',headers:serviceHeaders,body:JSON.stringify({status:'contacted'})}),200);
+    const leadList=await (await request('/api/leads',{headers:{cookie:adminCookie}})).json();assert.equal(leadList.data.find(item=>item.id===leadId).notes,'یادداشت محفوظ');
+    const unauthenticatedPost=await request('/api/posts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({title:'No access',excerpt:'No access',body:'body',status:'published'})});
+    await expectStatus(unauthenticatedPost,401);
+    const createPost=await request('/api/posts',{method:'POST',headers:serviceHeaders,body:JSON.stringify({title:'خبر آزمون <script>',excerpt:'خلاصه آزمون',body:'پاراگراف نخست\n\nپاراگراف دوم',content_type:'news',category:'اخبار',status:'published'})});
+    await expectStatus(createPost,201);
+    const postId=(await createPost.json()).id;
+    const imagePayload=new FormData();imagePayload.set('image',pngFile('cover.png'));
+    await expectStatus(await request(`/api/admin/posts/${postId}/image`,{method:'POST',body:imagePayload}),401);
+    const invalidImage=new FormData();invalidImage.set('image',new File(['not-a-png'],'cover.png',{type:'image/png'}));
+    await expectStatus(await request(`/api/admin/posts/${postId}/image`,{method:'POST',headers:{cookie:adminCookie},body:invalidImage}),422);
+    const validImage=new FormData();validImage.set('image',pngFile('cover.png'));
+    await expectStatus(await request(`/api/admin/posts/${postId}/image`,{method:'POST',headers:{cookie:adminCookie},body:validImage}),201);
+    const uploaded=await request(`/media/content/${postId}`);await expectStatus(uploaded,200);assert.equal(uploaded.headers.get('content-type'),'image/png');
+    const publicPost=await request(`/content/${postId}/`);await expectStatus(publicPost,200);
+    const postHtml=await publicPost.text();assert.match(postHtml,/خبر آزمون &lt;script&gt;/);assert.doesNotMatch(postHtml,/<script>خبر آزمون/);assert.match(postHtml,/پاراگراف دوم/);assert.match(postHtml,new RegExp(`https://bamarak.com/content/${postId}/`));assert.match(postHtml,new RegExp(`/media/content/${postId}`));
+    const newsListing=await (await request('/news/')).text();assert.match(newsListing,new RegExp(`/content/${postId}/`));
+    assert.match(newsListing,/احداث راه دسترسی مجتمع صنفی سامان/);assert.match(newsListing,/سامان سرویس/);
+    const bankArticle=await request('/news/saman-karafarin-agreement/');await expectStatus(bankArticle,200);assert.match(await bankArticle.text(),/بانک کارآفرین/);
+    const adminPosts=await (await request('/api/posts',{headers:{cookie:adminCookie}})).json();const bankPost=adminPosts.data.find(item=>item.source_key==='saman-karafarin-agreement');assert.ok(bankPost,'bank article must be editable in dashboard');assert.ok(adminPosts.data.some(item=>item.id===1&&item.source_key===null),'existing seeded articles must remain available');
+    const sitemap=await (await request('/sitemap-content.xml')).text();assert.match(sitemap,new RegExp(`/content/${postId}/`));
+    const archivePost=await request(`/api/posts/${postId}`,{method:'PATCH',headers:serviceHeaders,body:JSON.stringify({status:'archived'})});await expectStatus(archivePost,200);
+    await expectStatus(await request(`/content/${postId}/`),404);
+    await expectStatus(await request(`/media/content/${postId}`),404);
+    assert.doesNotMatch(await (await request('/sitemap-content.xml')).text(),new RegExp(`/content/${postId}/`));
     const secretValue="must-never-be-returned";
     const saveServices=await request("/api/admin/external-services",{method:"PUT",headers:serviceHeaders,body:JSON.stringify({payment_name:"آزمایشی",payment_api_url:"https://payments.invalid/api",payment_api_key:secretValue,sms_name:"آزمایشی",sms_api_url:"https://sms.invalid/api",sms_sender:"3000",sms_api_key:secretValue,backup_email:"backup@example.com",resend_from_email:"backup@example.com",resend_api_key:secretValue,backup_daily_enabled:false})});
     await expectStatus(saveServices,200);

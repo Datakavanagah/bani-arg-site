@@ -1,4 +1,4 @@
-const state = { projects: [], leads: [], posts: [], fukatis: [], stats: null, services: null };
+const state = { projects: [], leads: [], messages: [], posts: [], fukatis: [], stats: null, services: null };
 const numberFa = new Intl.NumberFormat('fa-IR');
 const dateFa = new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' });
 const dateTimeFa = new Intl.DateTimeFormat('fa-IR', { dateStyle:'medium', timeStyle:'short' });
@@ -113,7 +113,23 @@ function renderFukatis() {
 }
 
 function renderPosts() {
-  $('#content-grid').innerHTML = state.posts.map((post) => `<article class="content-card"><div class="content-card-top"><span>${escapeHtml(post.category)}</span><b class="status-pill ${post.status === 'published' ? '' : 'study'}">${post.status === 'published' ? 'منتشرشده' : post.status === 'draft' ? 'پیش‌نویس' : 'آرشیو'}</b></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><footer><span>#${numberFa.format(post.id)}</span><time>${dateFa.format(new Date(`${post.created_at}Z`))}</time></footer></article>`).join('') || '<p class="empty-state">محتوایی ثبت نشده است.</p>';
+  const query=$('#content-search').value.trim().toLowerCase(), status=$('#content-status-filter').value;
+  const posts=state.posts.filter(post=>(status==='all'||post.status===status)&&(!query||`${post.title} ${post.category} ${post.excerpt}`.toLowerCase().includes(query)));
+  $('#content-grid').innerHTML = posts.map((post) => `<article class="content-card"><div class="content-card-top"><span>${post.content_type==='news'?'خبر':'مقاله'} · ${escapeHtml(post.category)}</span><b class="status-pill ${post.status === 'published' ? '' : 'study'}">${post.status === 'published' ? 'منتشرشده' : post.status === 'draft' ? 'پیش‌نویس' : 'آرشیو'}</b></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p>${!post.body ? '<p>برای نمایش عمومی، متن کامل را وارد کنید.</p>' : ''}<footer><span>#${numberFa.format(post.id)}</span><time>${dateFa.format(new Date(`${post.created_at}Z`))}</time></footer><div class="content-actions"><button class="ghost-action edit-post" type="button" data-id="${Number(post.id)}">ویرایش</button>${post.status==='published'&&post.body?`<a class="text-button" href="${post.source_key==='saman-karafarin-agreement'?'/news/saman-karafarin-agreement/':`/content/${Number(post.id)}/`}" target="_blank" rel="noopener">نمایش مطلب</a>`:''}</div></article>`).join('') || '<p class="empty-state">محتوایی مطابق فیلتر پیدا نشد.</p>';
+}
+
+function renderMessages() {
+  const query=$('#message-search').value.trim().toLowerCase();
+  const labels={new:'جدید',reviewing:'در حال بررسی',closed:'رسیدگی شده'};
+  const messages=state.messages.filter(item=>!query||`${item.name} ${item.subject} ${item.message}`.toLowerCase().includes(query));
+  $('#message-board').innerHTML=messages.map(item=>`<article class="lead-card"><div class="lead-card-head"><div class="lead-person"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.subject || 'پیام تماس')}</span></div><time>${dateFa.format(new Date(`${item.created_at}Z`))}</time></div><div class="lead-contact"><span>${escapeHtml(item.phone || '')}</span><span>${escapeHtml(item.email || '')}</span></div><p>${escapeHtml(item.message)}</p><select class="message-status" data-id="${Number(item.id)}" aria-label="وضعیت پیام ${escapeHtml(item.name)}">${Object.entries(labels).map(([key,label])=>`<option value="${key}" ${item.status===key?'selected':''}>${label}</option>`).join('')}</select></article>`).join('')||'<p class="empty-state">پیامی مطابق جست‌وجو وجود ندارد.</p>';
+}
+
+function openPostModal(post=null) {
+  const form=$('#post-form'); form.reset();
+  $('#post-modal-title').textContent=post?'ویرایش محتوا':'محتوای جدید';
+  if(post) for(const key of ['id','title','excerpt','body','category','content_type','status']) if(form.elements[key]) form.elements[key].value=post[key] ?? '';
+  $('#post-modal').showModal();
 }
 
 function renderExternalServices() {
@@ -154,9 +170,9 @@ function renderBackupStatus(backup) {
 async function loadAll(showToast = false) {
   $('#refresh-button').disabled = true;
   try {
-    const [stats, projects, leads, posts, fukatis, services] = await Promise.all([api('/api/dashboard/stats'), api('/api/projects'), api('/api/leads'), api('/api/posts'), api('/api/fukatis/registrations'), api('/api/admin/external-services')]);
-    state.stats = stats.data; state.projects = projects.data; state.leads = leads.data; state.posts = posts.data; state.fukatis = fukatis.data; state.services = services.data;
-    renderStats(); renderOverview(); renderProjects(); renderLeads(); renderPosts(); renderFukatis(); renderExternalServices(); setConnectionError(false);
+    const [stats, projects, leads, posts, fukatis, services, messages] = await Promise.all([api('/api/dashboard/stats'), api('/api/projects'), api('/api/leads'), api('/api/posts'), api('/api/fukatis/registrations'), api('/api/admin/external-services'),api('/api/messages')]);
+    state.stats = stats.data; state.projects = projects.data; state.leads = leads.data; state.posts = posts.data; state.fukatis = fukatis.data; state.services = services.data; state.messages=messages.data;
+    renderStats(); renderOverview(); renderProjects(); renderLeads(); renderPosts(); renderFukatis(); renderExternalServices(); renderMessages(); setConnectionError(false);
     if (showToast) toast('اطلاعات به‌روزرسانی شد.');
   } catch (error) {
     console.error(error); setConnectionError(true); if (showToast) toast('به‌روزرسانی اطلاعات ناموفق بود.', true);
@@ -191,7 +207,16 @@ $('#project-form').addEventListener('submit', async (event) => {
 
 $('#post-form').addEventListener('submit', async (event) => {
   event.preventDefault(); const form = event.currentTarget; if (!form.reportValidity()) return;
-  try { await api('/api/posts', { method:'POST', body:JSON.stringify(Object.fromEntries(new FormData(form))) }); $('#post-modal').close(); form.reset(); toast('محتوا ذخیره شد.'); await loadAll(); } catch { toast('ذخیره محتوا انجام نشد.', true); }
+  const data=new FormData(form),file=data.get('image');const values=Object.fromEntries(data);let id=values.id;delete values.id;delete values.image;values.remove_image=Boolean(data.get('remove_image'));
+  if(file?.size>2_000_000) return toast('حجم تصویر باید حداکثر ۲ مگابایت باشد.',true);
+  const button=form.querySelector('button[type="submit"]');button.disabled=true;
+  try {
+    const result=await api(id?`/api/posts/${id}`:'/api/posts', { method:id?'PATCH':'POST', body:JSON.stringify(values) });
+    id=id||result.id;form.elements.id.value=id;
+    if(file?.size){const image=new FormData();image.append('image',file);const response=await fetch(`/api/admin/posts/${id}/image`,{method:'POST',body:image});if(response.status===401){location.replace('/admin/login');return;}if(!response.ok) throw new Error('image_upload_failed');}
+    $('#post-modal').close();form.reset();toast('محتوا و تصویر ذخیره شد.');await loadAll();
+  } catch(error) { toast(error.message==='body_required_for_publication'?'برای انتشار، متن کامل را وارد کنید.':error.message==='image_upload_failed'?'متن ذخیره شد، اما تصویر ذخیره نشد؛ دوباره تلاش کنید.':'ذخیره محتوا انجام نشد.',true); }
+  finally{button.disabled=false;}
 });
 
 $('#credentials-form').addEventListener('submit', async (event) => {
@@ -260,21 +285,28 @@ document.addEventListener('click', (event) => {
   const nav = event.target.closest('[data-view]'); if (nav) switchView(nav.dataset.view);
   const go = event.target.closest('[data-go]'); if (go) switchView(go.dataset.go);
   const edit = event.target.closest('.edit-project'); if (edit) openProjectModal(state.projects.find((item) => item.id === Number(edit.dataset.id)));
+  const editPost=event.target.closest('.edit-post'); if(editPost) openPostModal(state.posts.find(post=>post.id===Number(editPost.dataset.id)));
+  if(event.target.closest('[data-close-post]')) $('#post-modal').close();
+  if(event.target.closest('[data-close-project]')) $('#project-modal').close();
 });
 
 document.addEventListener('change', async (event) => {
   if (event.target.matches('.lead-status')) {
-    try { await api(`/api/leads/${event.target.dataset.id}`, { method:'PATCH', body:JSON.stringify({ status:event.target.value, notes:'' }) }); toast('وضعیت درخواست به‌روزرسانی شد.'); await loadAll(); } catch { toast('تغییر وضعیت انجام نشد.', true); }
+    try { await api(`/api/leads/${event.target.dataset.id}`, { method:'PATCH', body:JSON.stringify({ status:event.target.value }) }); toast('وضعیت درخواست به‌روزرسانی شد.'); await loadAll(); } catch { toast('تغییر وضعیت انجام نشد.', true); }
   }
   if (event.target.matches('.fukatis-status')) {
-    try { await api(`/api/fukatis/registrations/${event.target.dataset.id}`, { method:'PATCH', body:JSON.stringify({ status:event.target.value, admin_notes:'' }) }); toast('وضعیت ثبت‌نام شهرک سامان به‌روزرسانی شد.'); await loadAll(); } catch { toast('تغییر وضعیت انجام نشد.', true); }
+    try { await api(`/api/fukatis/registrations/${event.target.dataset.id}`, { method:'PATCH', body:JSON.stringify({ status:event.target.value }) }); toast('وضعیت ثبت‌نام شهرک سامان به‌روزرسانی شد.'); await loadAll(); } catch { toast('تغییر وضعیت انجام نشد.', true); }
   }
+  if(event.target.matches('.message-status')){try{await api(`/api/messages/${event.target.dataset.id}`,{method:'PATCH',body:JSON.stringify({status:event.target.value})});toast('وضعیت پیام ذخیره شد.');await loadAll();}catch{toast('تغییر وضعیت پیام انجام نشد.',true);}}
 });
 
 $('.mobile-sidebar-toggle').addEventListener('click', (event) => { const open = !$('#sidebar').classList.contains('open'); $('#sidebar').classList.toggle('open', open); event.currentTarget.setAttribute('aria-expanded', String(open)); });
 $('#refresh-button').addEventListener('click', () => loadAll(true));
 $('#add-project-button').addEventListener('click', () => openProjectModal());
-$('#add-post-button').addEventListener('click', () => $('#post-modal').showModal());
+$('#add-post-button').addEventListener('click', () => openPostModal());
+$('#content-search').addEventListener('input',renderPosts);
+$('#content-status-filter').addEventListener('change',renderPosts);
+$('#message-search').addEventListener('input',renderMessages);
 $('#project-search').addEventListener('input', renderProjects);
 $('#project-category-filter').addEventListener('change', renderProjects);
 $('#lead-search').addEventListener('input', renderLeads);
@@ -288,6 +320,7 @@ $('#logout-button').addEventListener('click', async () => {
 });
 
 switchView(location.hash.replace('#','') || 'overview');
+$('#dashboard-date').textContent=new Intl.DateTimeFormat('fa-IR',{dateStyle:'full'}).format(new Date());
 loadAll();
 healthCheck();
 loadAdminProfile();

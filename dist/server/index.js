@@ -129,6 +129,14 @@ function cleanText(value, max = 500) {
   return value.trim().replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max);
 }
 
+function cleanPostBody(value) {
+  return typeof value === "string" ? value.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, 8000) : "";
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+}
+
 function cleanInteger(value, min = 0, max = 100) {
   const number = Number.parseInt(value, 10);
   if (!Number.isFinite(number)) return min;
@@ -456,8 +464,8 @@ async function handleAuth(request, env, url) {
 }
 
 function requiresAdminApi(request, url) {
-  if (url.pathname.startsWith("/api/admin/external-services") || url.pathname.startsWith("/api/admin/backups")) return true;
-  if (url.pathname === "/api/dashboard/stats" || url.pathname === "/api/messages") return true;
+  if (url.pathname.startsWith("/api/admin/external-services") || url.pathname.startsWith("/api/admin/backups") || /^\/api\/admin\/posts\/\d+\/image$/.test(url.pathname)) return true;
+  if (url.pathname === "/api/dashboard/stats" || url.pathname === "/api/messages" || /^\/api\/messages\/\d+$/.test(url.pathname)) return true;
   if (url.pathname === "/api/posts" || /^\/api\/posts\//.test(url.pathname)) return true;
   if (url.pathname === "/api/leads" && request.method === "GET") return true;
   if (/^\/api\/leads\/\d+$/.test(url.pathname)) return true;
@@ -908,7 +916,7 @@ async function handleFukatisApi(request, env, url) {
   if (registrationMatch && request.method === "PATCH") {
     const input = await bodyJson(request);
     const status = ["pending_verification", "verified", "completed", "reviewing", "approved", "rejected"].includes(input.status) ? input.status : "reviewing";
-    await env.DB.prepare("UPDATE fukatis_registrations SET status=?,admin_notes=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(status, cleanText(input.admin_notes, 1200), Number(registrationMatch[1])).run();
+    await env.DB.prepare("UPDATE fukatis_registrations SET status=?,admin_notes=COALESCE(?,admin_notes),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(status, input.admin_notes === undefined ? null : cleanText(input.admin_notes, 1200), Number(registrationMatch[1])).run();
     return json({ ok: true });
   }
 
@@ -1046,7 +1054,7 @@ async function handleApi(request, env, url) {
 
   if (url.pathname === "/api/health" && request.method === "GET") {
     const probe = await env.DB.prepare("SELECT 1 AS healthy").first();
-    return json({ ok: probe?.healthy === 1 });
+    return json({ ok: probe?.healthy === 1, database:probe?.healthy === 1 ? "connected" : "unavailable" });
   }
 
   if (url.pathname === "/api/dashboard/stats" && request.method === "GET") {
@@ -1109,8 +1117,8 @@ async function handleApi(request, env, url) {
   if (leadMatch && request.method === "PATCH") {
     const input = await bodyJson(request);
     const status = ["new", "reviewing", "contacted", "qualified", "closed"].includes(input.status) ? input.status : "reviewing";
-    await env.DB.prepare("UPDATE investment_leads SET status=?,notes=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
-      .bind(status, cleanText(input.notes, 1200), Number(leadMatch[1])).run();
+    await env.DB.prepare("UPDATE investment_leads SET status=?,notes=COALESCE(?,notes),updated_at=CURRENT_TIMESTAMP WHERE id=?")
+      .bind(status, input.notes === undefined ? null : cleanText(input.notes, 1200), Number(leadMatch[1])).run();
     return json({ ok: true });
   }
 
@@ -1119,20 +1127,69 @@ async function handleApi(request, env, url) {
     return json({ ok: true, data: result.results || [] });
   }
 
+  const postImageMatch=url.pathname.match(/^\/api\/admin\/posts\/(\d+)\/image$/);
+  if(postImageMatch && request.method === "POST") {
+    const existing=await env.DB.prepare("SELECT id FROM posts WHERE id=?").bind(Number(postImageMatch[1])).first();
+    if(!existing) return json({ok:false,error:"not_found"},404);
+    if(!env.FUKATIS_DOCUMENTS) return json({ok:false,error:"storage_unavailable"},503);
+    const declared=Number(request.headers.get("content-length")||0);
+    if(declared>2_200_000) return json({ok:false,error:"image_too_large"},413);
+    const form=await request.formData(),file=form.get("image");
+    if(!(file instanceof File)||!file.size||file.size>2_000_000) return json({ok:false,error:"invalid_image_size"},422);
+    const types={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"},extension=types[file.type];
+    if(!extension) return json({ok:false,error:"invalid_image_type"},422);
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const valid=extension==='jpg' ? bytes.length>=4&&bytes[0]===255&&bytes[1]===216&&bytes[bytes.length-2]===255&&bytes[bytes.length-1]===217 : extension==='png' ? bytes.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v) : bytes.length>=12&&new TextDecoder().decode(bytes.slice(0,4))==='RIFF'&&new TextDecoder().decode(bytes.slice(8,12))==='WEBP';
+    if(!valid) return json({ok:false,error:"invalid_image_content"},422);
+    const key=`content-images/${crypto.randomUUID()}.${extension}`;
+    await env.FUKATIS_DOCUMENTS.put(key,bytes,{metadata:{contentType:file.type,kind:"content-image"}});
+    try { await env.DB.prepare("UPDATE posts SET image_key=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(key,existing.id).run(); }
+    catch(error) { await env.FUKATIS_DOCUMENTS.delete(key); throw error; }
+    return json({ok:true},201,NO_STORE);
+  }
+
   if (url.pathname === "/api/posts" && request.method === "POST") {
     const input = await bodyJson(request);
     const title = cleanText(input.title, 180);
     const excerpt = cleanText(input.excerpt, 700);
     if (!title || !excerpt) return json({ ok: false, error: "required_fields" }, 422);
     const status = input.status === "published" ? "published" : "draft";
-    const result = await env.DB.prepare("INSERT INTO posts (title,excerpt,category,status,published_at) VALUES (?,?,?,?,CASE WHEN ?='published' THEN CURRENT_TIMESTAMP ELSE NULL END)")
-      .bind(title, excerpt, cleanText(input.category, 80) || "دیدگاه", status, status).run();
+    const body = cleanPostBody(input.body);
+    const contentType = input.content_type === "news" ? "news" : "article";
+    if (status === "published" && !body) return json({ok:false,error:"body_required_for_publication"},422);
+    const result = await env.DB.prepare("INSERT INTO posts (title,excerpt,category,status,published_at,body,content_type) VALUES (?,?,?,?,CASE WHEN ?='published' THEN CURRENT_TIMESTAMP ELSE NULL END,?,?)")
+      .bind(title, excerpt, cleanText(input.category, 80) || "دیدگاه", status, status, body, contentType).run();
     return json({ ok: true, id: result.meta?.last_row_id }, 201);
+  }
+
+  const postMatch = url.pathname.match(/^\/api\/posts\/(\d+)$/);
+  if (postMatch && request.method === "PATCH") {
+    const existing = await env.DB.prepare("SELECT * FROM posts WHERE id=?").bind(Number(postMatch[1])).first();
+    if (!existing) return json({ok:false,error:"not_found"},404);
+    const input = await bodyJson(request);
+    const title = cleanText(input.title ?? existing.title,180), excerpt = cleanText(input.excerpt ?? existing.excerpt,700);
+    const body = cleanPostBody(input.body ?? existing.body), category = cleanText(input.category ?? existing.category,80) || "دیدگاه";
+    const contentType = input.content_type === undefined ? existing.content_type : input.content_type === "news" ? "news" : "article";
+    const status = ["draft","published","archived"].includes(input.status) ? input.status : existing.status;
+    if (!title || !excerpt) return json({ok:false,error:"required_fields"},422);
+    if (status === "published" && !body) return json({ok:false,error:"body_required_for_publication"},422);
+    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,category=?,content_type=?,status=?,image_key=?,published_at=CASE WHEN ?='published' AND status!='published' THEN CURRENT_TIMESTAMP ELSE published_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+      .bind(title,excerpt,body,category,contentType,status,input.remove_image===true?'':existing.image_key,status,Number(postMatch[1])).run();
+    return json({ok:true});
   }
 
   if (url.pathname === "/api/messages" && request.method === "GET") {
     const result = await env.DB.prepare("SELECT * FROM contact_messages ORDER BY created_at DESC, id DESC LIMIT 200").all();
     return json({ ok: true, data: result.results || [] });
+  }
+
+  const messageMatch=url.pathname.match(/^\/api\/messages\/(\d+)$/);
+  if(messageMatch && request.method === "PATCH") {
+    const input=await bodyJson(request);
+    if(!["new","reviewing","closed"].includes(input.status)) return json({ok:false,error:"invalid_status"},422);
+    const result=await env.DB.prepare("UPDATE contact_messages SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(input.status,Number(messageMatch[1])).run();
+    if(!result.meta?.changes) return json({ok:false,error:"not_found"},404);
+    return json({ok:true});
   }
 
   return json({ ok: false, error: "not_found" }, 404);
@@ -1152,6 +1209,19 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
   // Keep the original extensionless URL. Cloudflare Assets resolves
   // /admin/ to index.html and /admin/login to login.html without a redirect.
   let response = await env.ASSETS.fetch(request);
+  const listingType = /^\/articles\/?$/.test(url.pathname) ? "article" : /^\/news\/?$/.test(url.pathname) ? "news" : null;
+  if (listingType && response.ok && request.method === "GET") {
+    const entries = await env.DB.prepare("SELECT id,title,excerpt,category,image_key,source_key FROM posts WHERE status='published' AND content_type=? AND body<>'' ORDER BY published_at DESC,id DESC LIMIT 100").bind(listingType).all();
+    const cards = (entries.results || []).map(post => `<article class="hub-card article-card">${post.image_key?`<img class="news-card-image" src="/media/content/${Number(post.id)}" alt="${escapeHtml(post.title)}" loading="lazy">`:''}<span class="hub-card-tag">${escapeHtml(post.category)}</span><h2>${escapeHtml(post.title)}</h2><p>${escapeHtml(post.excerpt)}</p><a class="hub-card-link" href="${postPath(post)}">مطالعه مطلب ←</a></article>`).join("");
+    if (cards) {
+      const html = await response.text();
+      const marker = listingType === "news" ? '<div class="news-list">' : '<div class="hub-grid article-grid">';
+      const updatedHeaders = new Headers(response.headers);
+      updatedHeaders.delete("content-length");
+      updatedHeaders.delete("etag");
+      response = new Response(html.replace(marker, marker + cards), {status:response.status,headers:updatedHeaders});
+    }
+  }
   const isVideo = /\.mp4$/i.test(url.pathname);
   if (isVideo && request.method === "GET" && response.status === 200 && request.headers.has("range")) {
     response = await createRangedAssetResponse(request, response);
@@ -1170,6 +1240,26 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
   if(isVideo){headers.set("accept-ranges","bytes");headers.set("cross-origin-resource-policy","same-origin");}
   if (/\.(?:png|jpe?g|webp|svg|css|js|woff2?|ttf|mp4)$/.test(url.pathname)) headers.set("cache-control", "public, max-age=2592000, stale-while-revalidate=86400");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+function postPath(post) { return post.source_key === 'saman-karafarin-agreement' ? '/news/saman-karafarin-agreement/' : `/content/${Number(post.id)}/`; }
+
+async function publicContentResponse(env, id, bySource=false) {
+  const post = await env.DB.prepare(`SELECT id,title,excerpt,category,body,content_type,image_key,source_key,published_at,updated_at FROM posts WHERE ${bySource?'source_key':'id'}=? AND status='published' AND body<>''`).bind(id).first();
+  if (!post) return new Response("مطلب پیدا نشد", {status:404,headers:{"content-type":"text/plain; charset=utf-8","x-robots-tag":"noindex"}});
+  const title=escapeHtml(post.title), description=escapeHtml(post.excerpt), category=escapeHtml(post.category);
+  const canonical=`https://bamarak.com${postPath(post)}`, listing=post.content_type === "news" ? "/news/" : "/articles/";
+  const imageUrl=post.image_key?`https://bamarak.com/media/content/${Number(post.id)}`:'';
+  const paragraphs=String(post.body).split(/\n\s*\n/).map(p=>`<p>${escapeHtml(p).replace(/\n/g,"<br>")}</p>`).join("");
+  const schema=JSON.stringify({"@context":"https://schema.org","@type":post.content_type === "news" ? "NewsArticle" : "Article",headline:post.title,description:post.excerpt,...(imageUrl?{image:imageUrl}:{}),inLanguage:"fa-IR",mainEntityOfPage:canonical,datePublished:post.published_at?.replace(" ","T")+"Z",dateModified:post.updated_at?.replace(" ","T")+"Z",author:{"@type":"Organization",name:"بانی ارگ مشاغل"},publisher:{"@type":"Organization",name:"بانی ارگ مشاغل"}}).replace(/</g,"\\u003c");
+  const html=`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | بانی ارگ مشاغل</title><meta name="description" content="${description}"><meta name="robots" content="index,follow"><link rel="canonical" href="${canonical}"><meta property="og:type" content="article"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:url" content="${canonical}"><meta property="og:site_name" content="بانی ارگ مشاغل">${imageUrl?`<meta property="og:image" content="${imageUrl}">`:''}<link rel="icon" href="/assets/favicon.png"><link rel="stylesheet" href="/styles.css?v=20261007-final-2"><link rel="stylesheet" href="/assets/content-pages.css?v=20261129-2"><script src="/assets/google-analytics.js?v=20261129-1" defer></script><script type="application/ld+json">${schema}</script></head><body class="content-page"><header class="hub-header"><div class="hub-shell hub-header-inner"><a class="hub-brand" href="/"><img src="/assets/bani-arg-logo-light.png" alt="بانی ارگ"></a><nav class="hub-nav" aria-label="بخش‌های سایت"><a href="/news/">اخبار</a><a href="/articles/">مقالات</a><a href="/shahrak/">مجتمع سامان</a></nav><a class="hub-back" href="${listing}">بازگشت ←</a></div></header><main><article><section class="hub-hero"><div class="hub-shell hub-hero-inner"><p class="hub-kicker">${category}</p><h1>${title}</h1><p>${description}</p></div></section><div class="hub-main"><div class="hub-shell"><div class="news-article">${imageUrl?`<img class="news-article-image" src="/media/content/${Number(post.id)}" alt="${title}">`:''}<div class="news-article-body">${paragraphs}<a class="hub-card-link" href="${listing}">بازگشت به فهرست ←</a></div></div></div></div></article></main><footer class="hub-footer"><div class="hub-shell hub-footer-inner"><span>بانی ارگ مشاغل</span><a href="/">صفحه اصلی</a></div></footer></body></html>`;
+  return new Response(html,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","content-security-policy":"default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"}});
+}
+
+async function contentSitemapResponse(env) {
+  const entries=await env.DB.prepare("SELECT id,updated_at,source_key FROM posts WHERE status='published' AND body<>'' ORDER BY id").all();
+  const rows=(entries.results||[]).map(post=>`<url><loc>https://bamarak.com${postPath(post)}</loc><lastmod>${escapeHtml(String(post.updated_at).slice(0,10))}</lastmod></url>`).join("");
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${rows}</urlset>`,{headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff"}});
 }
 
 function parseSingleByteRange(value, size) {
@@ -1212,6 +1302,20 @@ export default {
     const url = new URL(request.url);
     try {
       if (url.pathname.startsWith("/api/auth/")) return await handleAuth(request, env, url);
+      const imageMatch=url.pathname.match(/^\/media\/content\/(\d+)$/);
+      if(imageMatch && request.method === 'GET') {
+        const post=await env.DB.prepare("SELECT image_key FROM posts WHERE id=? AND status='published' AND body<>''").bind(Number(imageMatch[1])).first();
+        if(!post?.image_key) return new Response('Not found',{status:404});
+        if(post.image_key==='/assets/saman-karafarin-agreement.png') return Response.redirect(`${url.origin}${post.image_key}`,302);
+        if(!/^content-images\/[a-f0-9-]{36}\.(?:jpg|png|webp)$/.test(post.image_key)) return new Response('Not found',{status:404});
+        const object=await env.FUKATIS_DOCUMENTS?.getWithMetadata(post.image_key,'arrayBuffer');
+        if(!object?.value) return new Response('Not found',{status:404});
+        return new Response(object.value,{headers:{'content-type':object.metadata?.contentType||'application/octet-stream','cache-control':'no-store','x-content-type-options':'nosniff','cross-origin-resource-policy':'same-origin'}});
+      }
+      if(/^\/news\/saman-karafarin-agreement\/?$/.test(url.pathname) && request.method==='GET') return await publicContentResponse(env,'saman-karafarin-agreement',true);
+      const publicPost = url.pathname.match(/^\/content\/(\d+)\/?$/);
+      if (publicPost && request.method === "GET") return await publicContentResponse(env,Number(publicPost[1]));
+      if (url.pathname === "/sitemap-content.xml" && request.method === "GET") return await contentSitemapResponse(env);
       const authenticated = await isAuthenticated(request, env);
       const fukatisAdminAuthenticated = await isFukatisAdminAuthenticated(request, env);
       if (url.pathname.startsWith("/api/")) {

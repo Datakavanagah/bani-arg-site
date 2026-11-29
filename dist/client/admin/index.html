@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/admin/admin.css?v=20261007-3">
+  <link rel="stylesheet" href="/admin/admin.css?v=20261129-3">
   <link rel="stylesheet" href="/admin/branding.css?v=20261001-2">
 </head>
 <body>
@@ -26,6 +26,7 @@
         <button class="nav-item active" type="button" data-view="overview"><span class="nav-icon">◫</span><span>نمای کلی</span></button>
         <button class="nav-item" type="button" data-view="projects"><span class="nav-icon">◇</span><span>مدیریت پروژه‌ها</span></button>
         <button class="nav-item" type="button" data-view="leads"><span class="nav-icon">◎</span><span>سرمایه‌گذاران</span><b id="lead-badge" hidden>۰</b></button>
+        <button class="nav-item" type="button" data-view="messages"><span class="nav-icon">✉</span><span>پیام‌های تماس</span></button>
         <a class="nav-item" href="/shahrak/admin/"><span class="nav-icon">F</span><span>مدیریت تخصصی شهرک</span><b id="fukatis-badge" hidden>۰</b></a>
         <button class="nav-item" type="button" data-view="content"><span class="nav-icon">≡</span><span>محتوا و مقالات</span></button>
         <button class="nav-item" type="button" data-view="settings"><span class="nav-icon">⚙</span><span>تنظیمات مدیریت</span></button>
@@ -54,7 +55,7 @@
 
       <section class="dashboard-view active" id="view-overview" data-title="نمای کلی سازمان" data-eyebrow="داشبورد مدیریت">
         <div class="welcome-panel">
-          <div class="welcome-copy"><p>سه‌شنبه، ۷ مهر ۱۴۰۵</p><h2>صبح بخیر؛ وضعیت پروژه‌ها پایدار است.</h2><span>تمام داده‌های این صفحه از پایگاه داده مرکزی خوانده می‌شوند.</span></div>
+          <div class="welcome-copy"><p id="dashboard-date">داشبورد مدیریت</p><h2>به مرکز مدیریت بانی ارگ خوش آمدید.</h2><span>آخرین وضعیت پروژه‌ها و درخواست‌ها را در این صفحه ببینید.</span></div>
           <div class="orbital-scene" aria-hidden="true">
             <div class="orbital-core"><i></i></div><span></span><span></span><span></span>
           </div>
@@ -64,7 +65,7 @@
           <article class="kpi-card"><div class="kpi-head"><span>کل پروژه‌ها</span><i>◇</i></div><strong id="kpi-projects">—</strong><small><b id="kpi-active">—</b> پروژه فعال یا پایلوت</small></article>
           <article class="kpi-card cyan"><div class="kpi-head"><span>درخواست سرمایه‌گذاری</span><i>◎</i></div><strong id="kpi-leads">—</strong><small><b id="kpi-new-leads">—</b> درخواست بررسی‌نشده</small></article>
           <article class="kpi-card"><div class="kpi-head"><span>میانگین پیشرفت</span><i>◔</i></div><strong><span id="kpi-progress">—</span><em>٪</em></strong><small>براساس آخرین وضعیت پروژه‌ها</small></article>
-          <article class="kpi-card"><div class="kpi-head"><span>مقالات منتشرشده</span><i>≡</i></div><strong id="kpi-posts">—</strong><small>از <b id="kpi-all-posts">—</b> محتوای ثبت‌شده</small></article>
+          <article class="kpi-card"><div class="kpi-head"><span>مطالب منتشرشده</span><i>≡</i></div><strong id="kpi-posts">—</strong><small>از <b id="kpi-all-posts">—</b> محتوای ثبت‌شده</small></article>
         </div>
 
         <div class="overview-grid">
@@ -115,8 +116,14 @@
       </section>
 
       <section class="dashboard-view" id="view-content" data-title="محتوا و مقالات" data-eyebrow="مدیریت انتشار">
-        <div class="view-toolbar"><div><h2 class="toolbar-title">کتابخانه محتوا</h2><p class="toolbar-subtitle">مقاله‌ها و یادداشت‌های وب‌سایت را مدیریت کنید.</p></div><button class="primary-action" id="add-post-button" type="button">محتوای جدید <span>+</span></button></div>
+        <div class="view-toolbar"><div><h2 class="toolbar-title">کتابخانه محتوا</h2><p class="toolbar-subtitle">خبرها و مقاله‌های قابل انتشار در وب‌سایت را مدیریت کنید.</p></div><button class="primary-action" id="add-post-button" type="button">محتوای جدید <span>+</span></button></div>
+        <div class="view-toolbar"><label class="search-box"><span>⌕</span><input id="content-search" type="search" placeholder="جست‌وجوی عنوان و دسته‌بندی" aria-label="جست‌وجوی محتوا"></label><select id="content-status-filter" aria-label="فیلتر وضعیت محتوا"><option value="all">همه وضعیت‌ها</option><option value="published">منتشرشده</option><option value="draft">پیش‌نویس</option><option value="archived">آرشیو</option></select></div>
         <div class="content-grid" id="content-grid"></div>
+      </section>
+
+      <section class="dashboard-view" id="view-messages" data-title="پیام‌های تماس" data-eyebrow="ارتباط با مخاطبان">
+        <div class="view-toolbar"><div><h2 class="toolbar-title">پیام‌های دریافتی</h2><p class="toolbar-subtitle">پیام‌ها را بررسی و وضعیت رسیدگی را ثبت کنید.</p></div><label class="search-box"><span>⌕</span><input id="message-search" type="search" placeholder="جست‌وجوی نام، موضوع یا پیام" aria-label="جست‌وجوی پیام‌ها"></label></div>
+        <div class="lead-board" id="message-board"></div>
       </section>
 
       <section class="dashboard-view" id="view-settings" data-title="تنظیمات مدیریت" data-eyebrow="امنیت و حساب کاربری">
@@ -130,7 +137,7 @@
                 <label>رمز عبور جدید<input name="new_password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required dir="ltr"></label>
                 <label>تکرار رمز عبور جدید<input name="confirm_password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required dir="ltr"></label>
               </div>
-              <p class="form-note">رمز عبور باید حداقل ۸ نویسه داشته باشد. پس از ذخیره، تمام نشست‌های قبلی مدیریت از اعتبار خارج می‌شوند.</p>
+              <p class="form-note">رمز عبور باید حداقل ۱۰ نویسه داشته باشد. پس از ذخیره، تمام نشست‌های قبلی مدیریت از اعتبار خارج می‌شوند.</p>
               <button class="primary-action credentials-submit" type="submit">ذخیره اطلاعات ورود</button>
             </form>
           </article>
@@ -199,7 +206,7 @@
 
   <dialog class="modal" id="project-modal">
     <form method="dialog" id="project-form">
-      <div class="modal-head"><div><p>مدیریت پروژه</p><h2 id="project-modal-title">پروژه جدید</h2></div><button class="modal-close" value="cancel" aria-label="بستن">×</button></div>
+      <div class="modal-head"><div><p>مدیریت پروژه</p><h2 id="project-modal-title">پروژه جدید</h2></div><button class="modal-close" type="button" data-close-project aria-label="بستن">×</button></div>
       <input type="hidden" name="id">
       <div class="form-grid"><label>عنوان پروژه<input name="title" required maxlength="120"></label><label>کد پروژه<input name="code" required maxlength="40" dir="ltr"></label></div>
       <label>عنوان انگلیسی<input name="title_en" maxlength="100" dir="ltr"></label>
@@ -207,21 +214,26 @@
       <div class="form-grid"><label>حوزه<select name="category"><option value="infra">زیرساختی</option><option value="digital">زیست‌بوم هوشمند</option><option value="deep">فناوری عمیق</option></select></label><label>وضعیت<select name="status"><option value="active">در دست اجرا</option><option value="pilot">پایلوت</option><option value="study">مطالعه</option><option value="concept">مفهومی</option><option value="completed">تکمیل‌شده</option><option value="paused">متوقف</option></select></label></div>
       <div class="form-grid"><label>برچسب وضعیت<input name="status_label" maxlength="60" placeholder="مثلاً در دست اجرا"></label><label>درصد پیشرفت<input name="progress" type="number" min="0" max="100" value="0"></label></div>
       <label>برچسب‌ها<input name="tags" maxlength="250" placeholder="با ویرگول جدا کنید"></label>
-      <div class="modal-actions"><button class="ghost-action" value="cancel">انصراف</button><button class="primary-action" type="submit" value="default">ذخیره پروژه</button></div>
+      <div class="modal-actions"><button class="ghost-action" type="button" data-close-project>انصراف</button><button class="primary-action" type="submit" value="default">ذخیره پروژه</button></div>
     </form>
   </dialog>
 
   <dialog class="modal" id="post-modal">
     <form method="dialog" id="post-form">
-      <div class="modal-head"><div><p>کتابخانه محتوا</p><h2>محتوای جدید</h2></div><button class="modal-close" value="cancel" aria-label="بستن">×</button></div>
+      <div class="modal-head"><div><p>کتابخانه محتوا</p><h2 id="post-modal-title">محتوای جدید</h2></div><button class="modal-close" type="button" data-close-post aria-label="بستن">×</button></div>
+      <input type="hidden" name="id">
       <label>عنوان<input name="title" required maxlength="180"></label>
       <label>خلاصه<textarea name="excerpt" required maxlength="700" rows="5"></textarea></label>
-      <div class="form-grid"><label>دسته‌بندی<input name="category" maxlength="80" value="دیدگاه"></label><label>وضعیت<select name="status"><option value="draft">پیش‌نویس</option><option value="published">انتشار</option></select></label></div>
-      <div class="modal-actions"><button class="ghost-action" value="cancel">انصراف</button><button class="primary-action" type="submit" value="default">ذخیره محتوا</button></div>
+      <label>متن کامل<textarea name="body" maxlength="8000" rows="10" placeholder="برای انتشار، متن کامل را وارد کنید. پاراگراف‌ها را با یک خط خالی جدا کنید."></textarea></label>
+      <label>تصویر شاخص (JPG، PNG یا WebP؛ حداکثر ۲ مگابایت)<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <label class="post-remove-image"><input name="remove_image" type="checkbox"> حذف تصویر فعلی</label>
+      <div class="form-grid"><label>نوع محتوا<select name="content_type"><option value="article">مقاله</option><option value="news">خبر</option></select></label><label>دسته‌بندی<input name="category" maxlength="80" value="دیدگاه"></label></div>
+      <label>وضعیت<select name="status"><option value="draft">پیش‌نویس</option><option value="published">انتشار</option><option value="archived">آرشیو</option></select></label>
+      <div class="modal-actions"><button class="ghost-action" type="button" data-close-post>انصراف</button><button class="primary-action" type="submit" value="default">ذخیره محتوا</button></div>
     </form>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/admin/admin.js?v=20261007-2"></script>
+  <script src="/admin/admin.js?v=20261129-3"></script>
 </body>
 </html>
