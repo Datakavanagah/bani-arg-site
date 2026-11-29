@@ -1151,7 +1151,11 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
   }
   // Keep the original extensionless URL. Cloudflare Assets resolves
   // /admin/ to index.html and /admin/login to login.html without a redirect.
-  const response = await env.ASSETS.fetch(request);
+  let response = await env.ASSETS.fetch(request);
+  const isVideo = /\.mp4$/i.test(url.pathname);
+  if (isVideo && request.method === "GET" && response.status === 200 && request.headers.has("range")) {
+    response = await createRangedAssetResponse(request, response);
+  }
   const headers = new Headers(response.headers);
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
@@ -1162,10 +1166,45 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
   headers.set("x-permitted-cross-domain-policies", "none");
   const isShahrak=url.pathname.startsWith("/shahrak/");
   headers.set("x-frame-options", isShahrak?"SAMEORIGIN":"DENY");
-  headers.set("content-security-policy", `default-src 'self'; img-src 'self' data: https:; media-src 'self' blob: https://bani-arg-site.bani-arg-site.workers.dev; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' https://bani-arg-site.bani-arg-site.workers.dev; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors ${isShahrak?"'self'":"'none'"}`);
-  if(/\.mp4$/i.test(url.pathname)){headers.set("cross-origin-resource-policy","cross-origin");headers.set("access-control-allow-origin","*");}
+  headers.set("content-security-policy", `default-src 'self'; img-src 'self' data: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://bani-arg-site.bani-arg-site.workers.dev https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors ${isShahrak?"'self'":"'none'"}`);
+  if(isVideo){headers.set("accept-ranges","bytes");headers.set("cross-origin-resource-policy","same-origin");}
   if (/\.(?:png|jpe?g|webp|svg|css|js|woff2?|ttf|mp4)$/.test(url.pathname)) headers.set("cache-control", "public, max-age=2592000, stale-while-revalidate=86400");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+function parseSingleByteRange(value, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(value || "").trim());
+  if (!match || (!match[1] && !match[2]) || !Number.isSafeInteger(size) || size < 1) return null;
+  let start;
+  let end;
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix) || suffix < 1) return null;
+    start = Math.max(size - suffix, 0);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] ? Number(match[2]) : size - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || start > end) return null;
+    end = Math.min(end, size - 1);
+  }
+  return { start, end };
+}
+
+async function createRangedAssetResponse(request, response) {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const range = parseSingleByteRange(request.headers.get("range"), bytes.byteLength);
+  const headers = new Headers(response.headers);
+  headers.set("accept-ranges", "bytes");
+  if (!range) {
+    headers.set("content-range", `bytes */${bytes.byteLength}`);
+    headers.set("content-length", "0");
+    return new Response(null, { status: 416, headers });
+  }
+  const body = bytes.slice(range.start, range.end + 1);
+  headers.set("content-range", `bytes ${range.start}-${range.end}/${bytes.byteLength}`);
+  headers.set("content-length", String(body.byteLength));
+  return new Response(body, { status: 206, headers });
 }
 
 export default {

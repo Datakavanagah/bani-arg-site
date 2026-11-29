@@ -251,8 +251,29 @@ function createStaticAssetsBinding(root) {
           if (!info.isFile()) continue;
           const file = await open(filePath, "r");
           try {
-            const bytes = await file.readFile();
-            return new Response(request.method === "HEAD" ? null : bytes, { headers: { "content-type": mimeTypes.get(extname(filePath).toLowerCase()) || "application/octet-stream", "content-length": String(info.size) } });
+            const headers = {
+              "content-type": mimeTypes.get(extname(filePath).toLowerCase()) || "application/octet-stream",
+              "content-length": String(info.size),
+            };
+            const rangeValue = request.headers.get("range");
+            if (rangeValue) {
+              const range = parseSingleByteRange(rangeValue, info.size);
+              headers["accept-ranges"] = "bytes";
+              if (!range) {
+                headers["content-range"] = `bytes */${info.size}`;
+                headers["content-length"] = "0";
+                return new Response(null, { status: 416, headers });
+              }
+              const length = range.end - range.start + 1;
+              const bytes = Buffer.allocUnsafe(length);
+              const result = await file.read(bytes, 0, length, range.start);
+              headers["content-range"] = `bytes ${range.start}-${range.end}/${info.size}`;
+              headers["content-length"] = String(result.bytesRead);
+              return new Response(request.method === "HEAD" ? null : bytes.subarray(0, result.bytesRead), { status: 206, headers });
+            }
+            if (extname(filePath).toLowerCase() === ".mp4") headers["accept-ranges"] = "bytes";
+            const bytes = request.method === "HEAD" ? null : await file.readFile();
+            return new Response(bytes, { headers });
           } finally {
             await file.close();
           }
@@ -263,6 +284,25 @@ function createStaticAssetsBinding(root) {
       return new Response("Not found", { status: 404 });
     },
   };
+}
+
+function parseSingleByteRange(value, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(value || "").trim());
+  if (!match || (!match[1] && !match[2]) || !Number.isSafeInteger(size) || size < 1) return null;
+  let start;
+  let end;
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix) || suffix < 1) return null;
+    start = Math.max(size - suffix, 0);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] ? Number(match[2]) : size - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || start > end) return null;
+    end = Math.min(end, size - 1);
+  }
+  return { start, end };
 }
 
 function safeRequestPath(value) {

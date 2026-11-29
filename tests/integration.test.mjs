@@ -58,6 +58,12 @@ test("Node production runtime completes registration, OTP, finalization, login a
   try {
     await waitFor(`${base}/api/health`,child);
 
+    const videoRange = await request("/assets/project-news-01.mp4", { headers: { range:"bytes=0-1023" } });
+    await expectStatus(videoRange, 206);
+    assert.equal(videoRange.headers.get("accept-ranges"), "bytes");
+    assert.equal(videoRange.headers.get("content-range"), "bytes 0-1023/25775779");
+    assert.equal((await videoRange.arrayBuffer()).byteLength, 1024);
+
     const supportChat=await request("/api/support-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"پیشرفت پروژه سامان چقدر است؟",history:[]})});
     await expectStatus(supportChat,200);
     const supportPayload=await supportChat.json();

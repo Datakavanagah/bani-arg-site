@@ -8,6 +8,9 @@ const robots = await readFile(new URL("../dist/client/robots.txt", import.meta.u
 const wrangler = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
 const externalServicesMigration = await readFile(new URL("../drizzle/0004_external_services_backups.sql", import.meta.url), "utf8");
 const capacityMigration = await readFile(new URL("../drizzle/0005_atomic_capacity_reservations.sql", import.meta.url), "utf8");
+const analytics = await readFile(new URL("../dist/client/assets/google-analytics.js", import.meta.url), "utf8");
+const publicHome = await readFile(new URL("../dist/client/index.html", import.meta.url), "utf8");
+const adminHome = await readFile(new URL("../dist/client/admin/index.html", import.meta.url), "utf8");
 
 test("password reset requires an OTP challenge", () => {
   assert.match(server, /consumeChallenge\(env, "password_reset"/);
@@ -26,6 +29,23 @@ test("public security and crawler controls exist", () => {
   assert.match(server, /cross-origin-opener-policy/);
   assert.match(server, /cross-origin-resource-policy/);
   assert.match(robots, /Sitemap:/);
+});
+
+test("Google Tag Manager is limited to public pages and allowed by CSP", () => {
+  assert.match(analytics, /GTM-MWQS345M/);
+  assert.match(analytics, /www\.googletagmanager\.com\/gtm\.js/);
+  assert.match(publicHome, /\/assets\/google-analytics\.js/);
+  assert.doesNotMatch(adminHome, /google-analytics\.js/);
+  assert.match(server, /script-src 'self' https:\/\/www\.googletagmanager\.com/);
+  assert.match(server, /https:\/\/\*\.google-analytics\.com/);
+});
+
+test("project videos use same-origin URLs and byte-range responses", () => {
+  assert.match(publicHome, /src="\/assets\/project-news-02\.mp4"/);
+  assert.doesNotMatch(publicHome, /workers\.dev\/assets\/project-news/);
+  assert.match(server, /createRangedAssetResponse/);
+  assert.match(server, /content-range/);
+  assert.match(server, /accept-ranges/);
 });
 
 test("payment and SMS adapters fail closed without configuration", () => {
