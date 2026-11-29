@@ -195,9 +195,13 @@ const insightGrid = document.querySelector('.insight-grid');
 function insightTemplate(post, index) {
   const number = String(index + 1).padStart(2, '0');
   const visual = ['visual-a', 'visual-b', 'visual-c'][index % 3];
+  const destination = /^\/(?:content\/\d+\/|articles\/[^/]+\/)$/.test(post.url || '') ? post.url : '/articles/';
+  const rawDate=String(post.published_at||'');
+  const parsedDate=new Date(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(rawDate)?rawDate.replace(' ','T')+'Z':rawDate);
+  const date=Number.isFinite(parsedDate.getTime())?new Intl.DateTimeFormat('fa-IR',{dateStyle:'long',timeZone:'Asia/Tehran'}).format(parsedDate):'';
   return `<article class="insight-card reveal">
     <div class="insight-visual ${visual}" aria-hidden="true"><span>${number}</span></div>
-    <div><p>${escapeHtml(post.category || 'دیدگاه')}</p><h3>${escapeHtml(post.title)}</h3><span class="insight-excerpt">${escapeHtml(post.excerpt || '')}</span><a href="#contact">درخواست دریافت یادداشت <span aria-hidden="true">←</span></a></div>
+    <div><p>${escapeHtml(post.category || 'دیدگاه')}${date ? ` · ${escapeHtml(date)}` : ''}</p><h3>${escapeHtml(post.title)}</h3><span class="insight-excerpt">${escapeHtml(post.excerpt || '')}</span><a href="${escapeHtml(destination)}">مطالعه مقاله <span aria-hidden="true">←</span></a></div>
   </article>`;
 }
 

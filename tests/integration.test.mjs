@@ -143,11 +143,16 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const uploaded=await request(`/media/content/${postId}`);await expectStatus(uploaded,200);assert.equal(uploaded.headers.get('content-type'),'image/png');
     const publicPost=await request(`/content/${postId}/`);await expectStatus(publicPost,200);
     const postHtml=await publicPost.text();assert.match(postHtml,/خبر آزمون &lt;script&gt;/);assert.doesNotMatch(postHtml,/<script>خبر آزمون/);assert.match(postHtml,/پاراگراف دوم/);assert.match(postHtml,new RegExp(`https://bamarak.com/content/${postId}/`));assert.match(postHtml,new RegExp(`/media/content/${postId}`));
-    const newsListing=await (await request('/news/')).text();assert.match(newsListing,new RegExp(`/content/${postId}/`));
+    const newsListing=await (await request('/news/')).text();assert.match(newsListing,new RegExp(`/content/${postId}/`));assert.ok(newsListing.indexOf('خبر آزمون')<newsListing.indexOf('احداث راه دسترسی مجتمع صنفی سامان'),'newer news must appear first');assert.match(newsListing,/class="content-date"/);
     assert.match(newsListing,/احداث راه دسترسی مجتمع صنفی سامان/);assert.match(newsListing,/سامان سرویس/);
     const bankArticle=await request('/news/saman-karafarin-agreement/');await expectStatus(bankArticle,200);assert.match(await bankArticle.text(),/بانک کارآفرین/);
     const adminPosts=await (await request('/api/posts',{headers:{cookie:adminCookie}})).json();const bankPost=adminPosts.data.find(item=>item.source_key==='saman-karafarin-agreement');assert.ok(bankPost,'bank article must be editable in dashboard');assert.ok(adminPosts.data.some(item=>item.id===1&&item.source_key===null),'existing seeded articles must remain available');
     const sitemap=await (await request('/sitemap-content.xml')).text();assert.match(sitemap,new RegExp(`/content/${postId}/`));
+    const articleResponse=await request('/api/posts',{method:'POST',headers:serviceHeaders,body:JSON.stringify({title:'مقاله آزمون',excerpt:'خلاصه مقاله',body:'متن مقاله',content_type:'article',category:'دیدگاه',status:'published'})});
+    await expectStatus(articleResponse,201);const articleId=(await articleResponse.json()).id;
+    const articlesPage=await (await request('/articles/')).text();assert.match(articlesPage,new RegExp(`/content/${articleId}/`));assert.match(articlesPage,/saman-dehi-sonof-mozahem/);
+    const articlePage=await (await request(`/content/${articleId}/`)).text();assert.match(articlePage,/dynamic-reading-page/);assert.match(articlePage,/متن مقاله/);
+    const homeInsights=await (await request('/api/insights')).json();assert.ok(homeInsights.data.some(item=>item.id===articleId&&item.url===`/content/${articleId}/`));assert.ok(homeInsights.data.every(item=>item.id!==postId),'news must not appear in article previews');
     const archivePost=await request(`/api/posts/${postId}`,{method:'PATCH',headers:serviceHeaders,body:JSON.stringify({status:'archived'})});await expectStatus(archivePost,200);
     await expectStatus(await request(`/content/${postId}/`),404);
     await expectStatus(await request(`/media/content/${postId}`),404);

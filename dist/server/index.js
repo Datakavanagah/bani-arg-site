@@ -137,6 +137,13 @@ function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 }
 
+function publishedDate(value) {
+  const text=String(value||'');
+  const date=new Date(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(text)?text.replace(' ','T')+'Z':text);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Intl.DateTimeFormat('fa-IR',{dateStyle:'long',timeZone:'Asia/Tehran'}).format(date);
+}
+
 function cleanInteger(value, min = 0, max = 100) {
   const number = Number.parseInt(value, 10);
   if (!Number.isFinite(number)) return min;
@@ -1066,8 +1073,8 @@ async function handleApi(request, env, url) {
   }
 
   if (url.pathname === "/api/insights" && request.method === "GET") {
-    const result = await env.DB.prepare("SELECT id,title,excerpt,category,published_at FROM posts WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT 6").all();
-    return json({ ok: true, data: result.results || [] });
+    const result = await env.DB.prepare("SELECT id,title,excerpt,category,published_at,source_key FROM posts WHERE status='published' AND content_type='article' AND body<>'' ORDER BY published_at DESC,id DESC LIMIT 3").all();
+    return json({ ok: true, data: (result.results || []).map(post=>({...post,url:postPath(post)})) });
   }
 
   if (url.pathname === "/api/projects" && request.method === "POST") {
@@ -1211,15 +1218,25 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
   let response = await env.ASSETS.fetch(request);
   const listingType = /^\/articles\/?$/.test(url.pathname) ? "article" : /^\/news\/?$/.test(url.pathname) ? "news" : null;
   if (listingType && response.ok && request.method === "GET") {
-    const entries = await env.DB.prepare("SELECT id,title,excerpt,category,image_key,source_key FROM posts WHERE status='published' AND content_type=? AND body<>'' ORDER BY published_at DESC,id DESC LIMIT 100").bind(listingType).all();
-    const cards = (entries.results || []).map(post => `<article class="hub-card article-card">${post.image_key?`<img class="news-card-image" src="/media/content/${Number(post.id)}" alt="${escapeHtml(post.title)}" loading="lazy">`:''}<span class="hub-card-tag">${escapeHtml(post.category)}</span><h2>${escapeHtml(post.title)}</h2><p>${escapeHtml(post.excerpt)}</p><a class="hub-card-link" href="${postPath(post)}">مطالعه مطلب ←</a></article>`).join("");
+    const entries = await env.DB.prepare("SELECT id,title,excerpt,category,image_key,source_key,published_at FROM posts WHERE status='published' AND content_type=? AND body<>'' ORDER BY published_at DESC,id DESC LIMIT 100").bind(listingType).all();
+    const renderCard=post=>{
+      const date=publishedDate(post.published_at), dateMarkup=date?`<span class="content-date">انتشار: <time datetime="${escapeHtml(String(post.published_at).replace(' ','T')+'Z')}">${escapeHtml(date)}</time></span>`:'';
+      return listingType === 'news' ? `<article class="hub-card news-story">${post.image_key?`<a class="news-story-image" href="${postPath(post)}" tabindex="-1" aria-hidden="true"><img src="/media/content/${Number(post.id)}" alt="" loading="lazy"></a>`:'<div class="news-story-placeholder" aria-hidden="true"><span>BA</span></div>'}<div class="news-story-copy"><div class="content-card-meta"><span class="hub-card-tag">${escapeHtml(post.category)}</span>${dateMarkup}</div><h3><a href="${postPath(post)}">${escapeHtml(post.title)}</a></h3><p>${escapeHtml(post.excerpt)}</p><a class="news-story-link" href="${postPath(post)}">خواندن خبر <span aria-hidden="true">←</span></a></div></article>` : `<article class="hub-card article-card">${post.image_key?`<img class="news-card-image" src="/media/content/${Number(post.id)}" alt="${escapeHtml(post.title)}" loading="lazy">`:''}<div class="content-card-meta"><span class="hub-card-tag">${escapeHtml(post.category)}</span>${dateMarkup}</div><h2>${escapeHtml(post.title)}</h2><p>${escapeHtml(post.excerpt)}</p><a class="hub-card-link" href="${postPath(post)}">مطالعه مقاله ←</a></article>`;
+    };
+    const rows=entries.results||[], cards=rows.map(renderCard).join("");
     if (cards) {
       const html = await response.text();
       const marker = listingType === "news" ? '<div class="news-list">' : '<div class="hub-grid article-grid">';
       const updatedHeaders = new Headers(response.headers);
       updatedHeaders.delete("content-length");
       updatedHeaders.delete("etag");
-      response = new Response(html.replace(marker, marker + cards), {status:response.status,headers:updatedHeaders});
+      let output;
+      if(listingType==='article') {
+        const newer=rows.filter(post=>String(post.published_at||'')>='2026-11-29 00:00:00').map(renderCard).join('');
+        const older=rows.filter(post=>String(post.published_at||'')<'2026-11-29 00:00:00').map(renderCard).join('');
+        output=html.replace(marker,marker+newer).replace('<!-- older-articles -->',older);
+      } else output=html.replace(marker,marker+cards);
+      response = new Response(output, {status:response.status,headers:updatedHeaders});
     }
   }
   const isVideo = /\.mp4$/i.test(url.pathname);
@@ -1253,7 +1270,11 @@ async function publicContentResponse(env, id, bySource=false) {
   const paragraphs=String(post.body).split(/\n\s*\n/).map(p=>`<p>${escapeHtml(p).replace(/\n/g,"<br>")}</p>`).join("");
   const schema=JSON.stringify({"@context":"https://schema.org","@type":post.content_type === "news" ? "NewsArticle" : "Article",headline:post.title,description:post.excerpt,...(imageUrl?{image:imageUrl}:{}),inLanguage:"fa-IR",mainEntityOfPage:canonical,datePublished:post.published_at?.replace(" ","T")+"Z",dateModified:post.updated_at?.replace(" ","T")+"Z",author:{"@type":"Organization",name:"بانی ارگ مشاغل"},publisher:{"@type":"Organization",name:"بانی ارگ مشاغل"}}).replace(/</g,"\\u003c");
   const html=`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | بانی ارگ مشاغل</title><meta name="description" content="${description}"><meta name="robots" content="index,follow"><link rel="canonical" href="${canonical}"><meta property="og:type" content="article"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:url" content="${canonical}"><meta property="og:site_name" content="بانی ارگ مشاغل">${imageUrl?`<meta property="og:image" content="${imageUrl}">`:''}<link rel="icon" href="/assets/favicon.png"><link rel="stylesheet" href="/styles.css?v=20261007-final-2"><link rel="stylesheet" href="/assets/content-pages.css?v=20261129-2"><script src="/assets/google-analytics.js?v=20261129-1" defer></script><script type="application/ld+json">${schema}</script></head><body class="content-page"><header class="hub-header"><div class="hub-shell hub-header-inner"><a class="hub-brand" href="/"><img src="/assets/bani-arg-logo-light.png" alt="بانی ارگ"></a><nav class="hub-nav" aria-label="بخش‌های سایت"><a href="/news/">اخبار</a><a href="/articles/">مقالات</a><a href="/shahrak/">مجتمع سامان</a></nav><a class="hub-back" href="${listing}">بازگشت ←</a></div></header><main><article><section class="hub-hero"><div class="hub-shell hub-hero-inner"><p class="hub-kicker">${category}</p><h1>${title}</h1><p>${description}</p></div></section><div class="hub-main"><div class="hub-shell"><div class="news-article">${imageUrl?`<img class="news-article-image" src="/media/content/${Number(post.id)}" alt="${title}">`:''}<div class="news-article-body">${paragraphs}<a class="hub-card-link" href="${listing}">بازگشت به فهرست ←</a></div></div></div></div></article></main><footer class="hub-footer"><div class="hub-shell hub-footer-inner"><span>بانی ارگ مشاغل</span><a href="/">صفحه اصلی</a></div></footer></body></html>`;
-  return new Response(html,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","content-security-policy":"default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"}});
+  const pageClass=post.content_type==='article'?'content-page reading-page dynamic-reading-page':'content-page news-reading-page';
+  const breadcrumb=`<nav class="news-breadcrumb" aria-label="مسیر صفحه"><a href="/">خانه</a><span>/</span><a href="${listing}">${post.content_type==='news'?'اخبار':'مقالات'}</a><span>/</span><span aria-current="page">${category}</span></nav>`;
+  const date=publishedDate(post.published_at), dateMarkup=date?`<p class="story-published">انتشار: <time datetime="${escapeHtml(String(post.published_at).replace(' ','T')+'Z')}">${escapeHtml(date)}</time></p>`:'';
+  const renderedHtml=html.replace('class="content-page"',`class="${pageClass}"`).replace('/assets/content-pages.css?v=20261129-2','/assets/content-pages.css?v=20261129-layout-4').replace('<p class="hub-kicker">',`${breadcrumb}<p class="hub-kicker">`).replace('<div class="hub-main">',`${dateMarkup}<div class="hub-main">`);
+  return new Response(renderedHtml,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","content-security-policy":"default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"}});
 }
 
 async function contentSitemapResponse(env) {
