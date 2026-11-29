@@ -41,7 +41,7 @@ test("Google Tag Manager is limited to public pages and allowed by CSP", () => {
 });
 
 test("project videos use same-origin URLs and byte-range responses", () => {
-  assert.match(publicHome, /src="\/assets\/project-news-02\.mp4"/);
+  assert.match(publicHome, /src="\/assets\/saman-groundbreaking-1405\.mp4"/);
   assert.doesNotMatch(publicHome, /workers\.dev\/assets\/project-news/);
   assert.match(server, /createRangedAssetResponse/);
   assert.match(server, /content-range/);

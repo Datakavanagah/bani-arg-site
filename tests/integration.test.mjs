@@ -34,15 +34,17 @@ async function expectStatus(response, expected) {
   if (response.status !== expected) assert.fail(`expected HTTP ${expected}, received ${response.status}: ${await response.text()}`);
 }
 
-test('content migration retains existing posts and creates three editable news items', async () => {
+test('content migrations retain existing posts and create editable news items', async () => {
   const db=new DatabaseSync(':memory:');
   try {
     const initial=await readFile(new URL('../drizzle/0000_lush_korath.sql',import.meta.url),'utf8');
     db.exec(initial);
     db.exec("INSERT INTO posts(id,title,excerpt,category,status) VALUES(1,'Existing','Existing text','Existing','draft'),(7,'Another','Another text','Existing','published')");
     db.exec(await readFile(new URL('../drizzle/0007_content_editor.sql',import.meta.url),'utf8'));
+    db.exec(await readFile(new URL('../drizzle/0008_saman_groundbreaking_news.sql',import.meta.url),'utf8'));
     assert.equal(db.prepare('SELECT title FROM posts WHERE id=1').get().title,'Existing');
-    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM posts WHERE content_type=?').get('news').count,3);
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM posts WHERE content_type=?').get('news').count,4);
+    assert.equal(db.prepare('SELECT published_at FROM posts WHERE source_key=?').get('saman-groundbreaking-1405').published_at,'2026-11-28 08:00:00');
     assert.equal(db.prepare('SELECT title FROM posts WHERE id=7').get().title,'Another');
   } finally { db.close(); }
 });
@@ -144,10 +146,12 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const publicPost=await request(`/content/${postId}/`);await expectStatus(publicPost,200);
     const postHtml=await publicPost.text();assert.match(postHtml,/خبر آزمون &lt;script&gt;/);assert.doesNotMatch(postHtml,/<script>خبر آزمون/);assert.match(postHtml,/پاراگراف دوم/);assert.match(postHtml,new RegExp(`https://bamarak.com/content/${postId}/`));assert.match(postHtml,new RegExp(`/media/content/${postId}`));
     const newsListing=await (await request('/news/')).text();assert.match(newsListing,new RegExp(`/content/${postId}/`));assert.ok(newsListing.indexOf('خبر آزمون')<newsListing.indexOf('احداث راه دسترسی مجتمع صنفی سامان'),'newer news must appear first');assert.match(newsListing,/class="content-date"/);
-    assert.match(newsListing,/احداث راه دسترسی مجتمع صنفی سامان/);assert.match(newsListing,/سامان سرویس/);
+    assert.match(newsListing,/احداث راه دسترسی مجتمع صنفی سامان/);assert.match(newsListing,/سامان سرویس/);assert.match(newsListing,/saman-groundbreaking-1405\.mp4/);assert.match(newsListing,/۷ آذر ۱۴۰۵/);
     const bankArticle=await request('/news/saman-karafarin-agreement/');await expectStatus(bankArticle,200);assert.match(await bankArticle.text(),/بانک کارآفرین/);
+    const groundbreaking=await request('/news/saman-groundbreaking-1405/');await expectStatus(groundbreaking,200);const groundbreakingHtml=await groundbreaking.text();assert.match(groundbreakingHtml,/مراسم کلنگ‌زنی/);assert.match(groundbreakingHtml,/saman-groundbreaking-1405\.mp4/);assert.match(groundbreakingHtml,/VideoObject/);
+    const groundbreakingVideo=await request('/assets/saman-groundbreaking-1405.mp4',{headers:{range:'bytes=0-127'}});await expectStatus(groundbreakingVideo,206);assert.equal((await groundbreakingVideo.arrayBuffer()).byteLength,128);
     const adminPosts=await (await request('/api/posts',{headers:{cookie:adminCookie}})).json();const bankPost=adminPosts.data.find(item=>item.source_key==='saman-karafarin-agreement');assert.ok(bankPost,'bank article must be editable in dashboard');assert.ok(adminPosts.data.some(item=>item.id===1&&item.source_key===null),'existing seeded articles must remain available');
-    const sitemap=await (await request('/sitemap-content.xml')).text();assert.match(sitemap,new RegExp(`/content/${postId}/`));
+    const sitemap=await (await request('/sitemap-content.xml')).text();assert.match(sitemap,new RegExp(`/content/${postId}/`));assert.match(sitemap,/\/news\/saman-groundbreaking-1405\//);
     const articleResponse=await request('/api/posts',{method:'POST',headers:serviceHeaders,body:JSON.stringify({title:'مقاله آزمون',excerpt:'خلاصه مقاله',body:'متن مقاله',content_type:'article',category:'دیدگاه',status:'published'})});
     await expectStatus(articleResponse,201);const articleId=(await articleResponse.json()).id;
     const articlesPage=await (await request('/articles/')).text();assert.match(articlesPage,new RegExp(`/content/${articleId}/`));assert.match(articlesPage,/saman-dehi-sonof-mozahem/);
