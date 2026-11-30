@@ -42,9 +42,12 @@ test('content migrations retain existing posts and create editable news items', 
     db.exec("INSERT INTO posts(id,title,excerpt,category,status) VALUES(1,'Existing','Existing text','Existing','draft'),(7,'Another','Another text','Existing','published')");
     db.exec(await readFile(new URL('../drizzle/0007_content_editor.sql',import.meta.url),'utf8'));
     db.exec(await readFile(new URL('../drizzle/0008_saman_groundbreaking_news.sql',import.meta.url),'utf8'));
+    db.exec((await readFile(new URL('../drizzle/0009_news_images.sql',import.meta.url),'utf8')).replaceAll('--> statement-breakpoint',''));
     assert.equal(db.prepare('SELECT title FROM posts WHERE id=1').get().title,'Existing');
     assert.equal(db.prepare('SELECT COUNT(*) AS count FROM posts WHERE content_type=?').get('news').count,4);
     assert.equal(db.prepare('SELECT published_at FROM posts WHERE source_key=?').get('saman-groundbreaking-1405').published_at,'2026-11-28 08:00:00');
+    assert.equal(db.prepare('SELECT image_key FROM posts WHERE source_key=?').get('saman-access-road').image_key,'/assets/saman-access-road-thumbnail.jpg');
+    assert.equal(db.prepare('SELECT image_key FROM posts WHERE source_key=?').get('saman-service-technology-park').image_key,'/assets/saman-service-technology-park.jpg');
     assert.equal(db.prepare('SELECT title FROM posts WHERE id=7').get().title,'Another');
   } finally { db.close(); }
 });
@@ -149,10 +152,12 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const newsListing=await (await request('/news/')).text();assert.match(newsListing,new RegExp(`/content/${postId}/`));assert.ok(newsListing.indexOf('خبر آزمون')<newsListing.indexOf('احداث راه دسترسی مجتمع صنفی سامان'),'newer news must appear first');assert.match(newsListing,/class="content-date"/);
     assert.match(newsListing,/احداث راه دسترسی مجتمع صنفی سامان/);assert.match(newsListing,/سامان سرویس/);assert.match(newsListing,/saman-groundbreaking-1405\.mp4/);assert.match(newsListing,/۷ آذر ۱۴۰۵/);
     const bankArticle=await request('/news/saman-karafarin-agreement/');await expectStatus(bankArticle,200);assert.match(await bankArticle.text(),/بانک کارآفرین/);
-    const accessRoad=await request('/news/saman-access-road/');await expectStatus(accessRoad,200);assert.match(await accessRoad.text(),/احداث راه دسترسی/);
+    const accessRoad=await request('/news/saman-access-road/');await expectStatus(accessRoad,200);const accessRoadHtml=await accessRoad.text();assert.match(accessRoadHtml,/احداث راه دسترسی/);assert.match(accessRoadHtml,/saman-access-road-plan/);assert.match(accessRoadHtml,/نقشه فنی مسیر راه دسترسی/);
+    const serviceTechnology=await request('/news/saman-service-technology-park/');await expectStatus(serviceTechnology,200);assert.match(await serviceTechnology.text(),/class="news-article-image"/);
     const groundbreaking=await request('/news/saman-groundbreaking-1405/');await expectStatus(groundbreaking,200);const groundbreakingHtml=await groundbreaking.text();assert.match(groundbreakingHtml,/مراسم کلنگ‌زنی/);assert.match(groundbreakingHtml,/saman-groundbreaking-1405\.mp4/);assert.match(groundbreakingHtml,/VideoObject/);assert.match(groundbreakingHtml,/BreadcrumbList/);assert.match(groundbreakingHtml,/ImageObject/);
     const groundbreakingVideo=await request('/assets/saman-groundbreaking-1405.mp4',{headers:{range:'bytes=0-127'}});await expectStatus(groundbreakingVideo,206);assert.equal((await groundbreakingVideo.arrayBuffer()).byteLength,128);
     const adminPosts=await (await request('/api/posts',{headers:{cookie:adminCookie}})).json();const bankPost=adminPosts.data.find(item=>item.source_key==='saman-karafarin-agreement');assert.ok(bankPost,'bank article must be editable in dashboard');assert.ok(adminPosts.data.some(item=>item.id===1&&item.source_key===null),'existing seeded articles must remain available');
+    for(const sourceKey of ['saman-access-road','saman-service-technology-park']) {const seeded=adminPosts.data.find(item=>item.source_key===sourceKey);assert.ok(seeded);const seededImage=await request(`/media/content/${seeded.id}`);await expectStatus(seededImage,200);assert.equal(seededImage.headers.get('content-type'),'image/jpeg');}
     const legacyBank=await request(`/content/${bankPost.id}/`,{redirect:'manual'});await expectStatus(legacyBank,301);assert.match(legacyBank.headers.get('location')||'',/\/news\/saman-karafarin-agreement\/$/);
     const sitemap=await (await request('/sitemap-content.xml')).text();assert.match(sitemap,new RegExp(`/content/${postId}/`));assert.match(sitemap,/\/news\/saman-groundbreaking-1405\//);assert.match(sitemap,/\/news\/saman-access-road\//);assert.match(sitemap,/\/news\/saman-service-technology-park\//);
     const videoSitemap=await (await request('/sitemap-videos.xml')).text();assert.match(videoSitemap,/xmlns:video=/);assert.match(videoSitemap,/saman-groundbreaking-1405\.mp4/);assert.match(videoSitemap,/<video:title>مراسم کلنگ‌زنی/);
