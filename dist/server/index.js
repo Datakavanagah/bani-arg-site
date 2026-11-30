@@ -1218,7 +1218,7 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
   let response = await env.ASSETS.fetch(request);
   const listingType = /^\/articles\/?$/.test(url.pathname) ? "article" : /^\/news\/?$/.test(url.pathname) ? "news" : null;
   if (listingType && response.ok && request.method === "GET") {
-    const entries = await env.DB.prepare("SELECT id,title,excerpt,category,image_key,source_key,published_at FROM posts WHERE status='published' AND content_type=? AND body<>'' ORDER BY published_at DESC,id DESC LIMIT 100").bind(listingType).all();
+    const entries = await env.DB.prepare("SELECT id,title,excerpt,category,image_key,source_key,content_type,published_at FROM posts WHERE status='published' AND content_type=? AND body<>'' ORDER BY published_at DESC,id DESC LIMIT 100").bind(listingType).all();
     const renderCard=post=>{
       const date=publishedDate(post.published_at), dateMarkup=date?`<span class="content-date">انتشار: <time datetime="${escapeHtml(String(post.published_at).replace(' ','T')+'Z')}">${escapeHtml(date)}</time></span>`:'';
       const videoPath=postVideoPath(post);
@@ -1262,8 +1262,7 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
 }
 
 function postPath(post) {
-  if (post.source_key === 'saman-karafarin-agreement') return '/news/saman-karafarin-agreement/';
-  if (post.source_key === 'saman-groundbreaking-1405') return '/news/saman-groundbreaking-1405/';
+  if (post.content_type === 'news' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(post.source_key || ''))) return `/news/${post.source_key}/`;
   return `/content/${Number(post.id)}/`;
 }
 
@@ -1280,7 +1279,10 @@ async function publicContentResponse(env, id, bySource=false) {
   const videoPath=postVideoPath(post), videoUrl=videoPath?`https://bamarak.com${videoPath}`:'';
   const paragraphs=String(post.body).split(/\n\s*\n/).map(p=>`<p>${escapeHtml(p).replace(/\n/g,"<br>")}</p>`).join("");
   const socialImageUrl=imageUrl||(videoUrl?'https://bamarak.com/assets/hero-panorama-v2.png':'');
-  const schema=JSON.stringify({"@context":"https://schema.org","@type":post.content_type === "news" ? "NewsArticle" : "Article",headline:post.title,description:post.excerpt,...(socialImageUrl?{image:socialImageUrl}:{}),...(videoUrl?{video:{"@type":"VideoObject",name:post.title,description:post.excerpt,thumbnailUrl:'https://bamarak.com/assets/hero-panorama-v2.png',uploadDate:post.published_at?.replace(" ","T")+"Z",contentUrl:videoUrl}}:{}),inLanguage:"fa-IR",mainEntityOfPage:canonical,datePublished:post.published_at?.replace(" ","T")+"Z",dateModified:post.updated_at?.replace(" ","T")+"Z",author:{"@type":"Organization",name:"بانی ارگ مشاغل"},publisher:{"@type":"Organization",name:"بانی ارگ مشاغل"}}).replace(/</g,"\\u003c");
+  const publisher={"@type":"Organization","@id":"https://bamarak.com/#organization",name:"بانی ارگ مشاغل",url:"https://bamarak.com/",logo:{"@type":"ImageObject",url:"https://bamarak.com/assets/bani-arg-logo.png"}};
+  const articleSchema={"@type":post.content_type === "news" ? "NewsArticle" : "Article","@id":`${canonical}#article`,headline:post.title,description:post.excerpt,...(socialImageUrl?{image:[socialImageUrl]}:{}),...(videoUrl?{video:{"@type":"VideoObject","@id":`${canonical}#video`,name:post.title,description:post.excerpt,thumbnailUrl:'https://bamarak.com/assets/hero-panorama-v2.png',uploadDate:post.published_at?.replace(" ","T")+"Z",contentUrl:videoUrl}}:{}),inLanguage:"fa-IR",mainEntityOfPage:{"@type":"WebPage","@id":canonical},datePublished:post.published_at?.replace(" ","T")+"Z",dateModified:post.updated_at?.replace(" ","T")+"Z",author:{"@type":"Organization",name:"بانی ارگ مشاغل",url:"https://bamarak.com/"},publisher};
+  const breadcrumbSchema={"@type":"BreadcrumbList","@id":`${canonical}#breadcrumb`,itemListElement:[{"@type":"ListItem",position:1,name:"خانه",item:"https://bamarak.com/"},{"@type":"ListItem",position:2,name:post.content_type === "news" ? "اخبار" : "مقالات",item:`https://bamarak.com${listing}`},{"@type":"ListItem",position:3,name:post.title,item:canonical}]};
+  const schema=JSON.stringify({"@context":"https://schema.org","@graph":[articleSchema,breadcrumbSchema,publisher]}).replace(/</g,"\\u003c");
   const html=`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | بانی ارگ مشاغل</title><meta name="description" content="${description}"><meta name="robots" content="index,follow"><link rel="canonical" href="${canonical}"><meta property="og:type" content="article"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:url" content="${canonical}"><meta property="og:site_name" content="بانی ارگ مشاغل">${imageUrl?`<meta property="og:image" content="${imageUrl}">`:''}<link rel="icon" href="/assets/favicon.png"><link rel="stylesheet" href="/styles.css?v=20261007-final-2"><link rel="stylesheet" href="/assets/content-pages.css?v=20261129-2"><script src="/assets/google-analytics.js?v=20261129-1" defer></script><script type="application/ld+json">${schema}</script></head><body class="content-page"><header class="hub-header"><div class="hub-shell hub-header-inner"><a class="hub-brand" href="/"><img src="/assets/bani-arg-logo-light.png" alt="بانی ارگ"></a><nav class="hub-nav" aria-label="بخش‌های سایت"><a href="/news/">اخبار</a><a href="/articles/">مقالات</a><a href="/shahrak/">مجتمع سامان</a></nav><a class="hub-back" href="${listing}">بازگشت ←</a></div></header><main><article><section class="hub-hero"><div class="hub-shell hub-hero-inner"><p class="hub-kicker">${category}</p><h1>${title}</h1><p>${description}</p></div></section><div class="hub-main"><div class="hub-shell"><div class="news-article">${imageUrl?`<img class="news-article-image" src="/media/content/${Number(post.id)}" alt="${title}">`:''}<div class="news-article-body">${paragraphs}<a class="hub-card-link" href="${listing}">بازگشت به فهرست ←</a></div></div></div></div></article></main><footer class="hub-footer"><div class="hub-shell hub-footer-inner"><span>بانی ارگ مشاغل</span><a href="/">صفحه اصلی</a></div></footer></body></html>`;
   const pageClass=post.content_type==='article'?'content-page reading-page dynamic-reading-page':'content-page news-reading-page';
   const breadcrumb=`<nav class="news-breadcrumb" aria-label="مسیر صفحه"><a href="/">خانه</a><span>/</span><a href="${listing}">${post.content_type==='news'?'اخبار':'مقالات'}</a><span>/</span><span aria-current="page">${category}</span></nav>`;
@@ -1291,9 +1293,15 @@ async function publicContentResponse(env, id, bySource=false) {
 }
 
 async function contentSitemapResponse(env) {
-  const entries=await env.DB.prepare("SELECT id,updated_at,source_key FROM posts WHERE status='published' AND body<>'' ORDER BY id").all();
+  const entries=await env.DB.prepare("SELECT id,updated_at,source_key,content_type FROM posts WHERE status='published' AND body<>'' ORDER BY id").all();
   const rows=(entries.results||[]).map(post=>`<url><loc>https://bamarak.com${postPath(post)}</loc><lastmod>${escapeHtml(String(post.updated_at).slice(0,10))}</lastmod></url>`).join("");
   return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${rows}</urlset>`,{headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff"}});
+}
+
+async function videoSitemapResponse(env) {
+  const entries=await env.DB.prepare("SELECT id,title,excerpt,source_key,content_type,published_at FROM posts WHERE status='published' AND body<>'' AND source_key='saman-groundbreaking-1405' ORDER BY id").all();
+  const rows=(entries.results||[]).map(post=>`<url><loc>https://bamarak.com${postPath(post)}</loc><video:video><video:thumbnail_loc>https://bamarak.com/assets/hero-panorama-v2.png</video:thumbnail_loc><video:title>${escapeHtml(post.title)}</video:title><video:description>${escapeHtml(post.excerpt)}</video:description><video:content_loc>https://bamarak.com${postVideoPath(post)}</video:content_loc><video:publication_date>${escapeHtml(String(post.published_at).replace(" ","T"))}Z</video:publication_date><video:family_friendly>yes</video:family_friendly></video:video></url>`).join("");
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">${rows}</urlset>`,{headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff"}});
 }
 
 function parseSingleByteRange(value, size) {
@@ -1335,6 +1343,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try {
+      if (url.hostname.toLowerCase() === "www.bamarak.com") {
+        const canonicalUrl=new URL(request.url);canonicalUrl.hostname="bamarak.com";canonicalUrl.protocol="https:";canonicalUrl.port="";
+        return Response.redirect(canonicalUrl.toString(),301);
+      }
+      const slashRoutes=new Set(["/news","/articles","/partners","/faq","/shahrak"]);
+      if ((request.method === "GET" || request.method === "HEAD") && slashRoutes.has(url.pathname)) return Response.redirect(`${url.origin}${url.pathname}/${url.search}`,301);
+      const unslashedNews=url.pathname.match(/^\/news\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
+      if ((request.method === "GET" || request.method === "HEAD") && unslashedNews) return Response.redirect(`${url.origin}${url.pathname}/${url.search}`,301);
       if (url.pathname.startsWith("/api/auth/")) return await handleAuth(request, env, url);
       const imageMatch=url.pathname.match(/^\/media\/content\/(\d+)$/);
       if(imageMatch && request.method === 'GET') {
@@ -1346,11 +1362,16 @@ export default {
         if(!object?.value) return new Response('Not found',{status:404});
         return new Response(object.value,{headers:{'content-type':object.metadata?.contentType||'application/octet-stream','cache-control':'no-store','x-content-type-options':'nosniff','cross-origin-resource-policy':'same-origin'}});
       }
-      if(/^\/news\/saman-karafarin-agreement\/?$/.test(url.pathname) && request.method==='GET') return await publicContentResponse(env,'saman-karafarin-agreement',true);
-      if(/^\/news\/saman-groundbreaking-1405\/?$/.test(url.pathname) && request.method==='GET') return await publicContentResponse(env,'saman-groundbreaking-1405',true);
+      const sourcePost=url.pathname.match(/^\/news\/([a-z0-9]+(?:-[a-z0-9]+)*)\/$/);
+      if(sourcePost && request.method==='GET') return await publicContentResponse(env,sourcePost[1],true);
       const publicPost = url.pathname.match(/^\/content\/(\d+)\/?$/);
-      if (publicPost && request.method === "GET") return await publicContentResponse(env,Number(publicPost[1]));
+      if (publicPost && request.method === "GET") {
+        const post=await env.DB.prepare("SELECT id,source_key,content_type FROM posts WHERE id=? AND status='published' AND body<>''").bind(Number(publicPost[1])).first();
+        if(post && postPath(post)!==`/content/${Number(publicPost[1])}/`) return Response.redirect(`${url.origin}${postPath(post)}`,301);
+        return await publicContentResponse(env,Number(publicPost[1]));
+      }
       if (url.pathname === "/sitemap-content.xml" && request.method === "GET") return await contentSitemapResponse(env);
+      if (url.pathname === "/sitemap-videos.xml" && request.method === "GET") return await videoSitemapResponse(env);
       const authenticated = await isAuthenticated(request, env);
       const fukatisAdminAuthenticated = await isFukatisAdminAuthenticated(request, env);
       if (url.pathname.startsWith("/api/")) {

@@ -5,3 +5,4 @@ Disallow: /shahrak/login/
 Disallow: /shahrak/profile/
 Sitemap: https://bamarak.com/sitemap.xml
 Sitemap: https://bamarak.com/sitemap-content.xml
+Sitemap: https://bamarak.com/sitemap-videos.xml

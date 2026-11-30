@@ -11,6 +11,7 @@ const capacityMigration = await readFile(new URL("../drizzle/0005_atomic_capacit
 const analytics = await readFile(new URL("../dist/client/assets/google-analytics.js", import.meta.url), "utf8");
 const publicHome = await readFile(new URL("../dist/client/index.html", import.meta.url), "utf8");
 const adminHome = await readFile(new URL("../dist/client/admin/index.html", import.meta.url), "utf8");
+const nodeRuntime = await readFile(new URL("../runtime/node-server.mjs", import.meta.url), "utf8");
 
 test("password reset requires an OTP challenge", () => {
   assert.match(server, /consumeChallenge\(env, "password_reset"/);
@@ -29,6 +30,16 @@ test("public security and crawler controls exist", () => {
   assert.match(server, /cross-origin-opener-policy/);
   assert.match(server, /cross-origin-resource-policy/);
   assert.match(robots, /Sitemap:/);
+  assert.match(robots, /sitemap-videos\.xml/);
+  assert.match(server, /BreadcrumbList/);
+  assert.match(server, /sitemap-videos\.xml/);
+});
+
+test("Node hosting compresses eligible responses without compressing ranges", () => {
+  assert.match(nodeRuntime, /brotliCompressSync/);
+  assert.match(nodeRuntime, /gzipSync/);
+  assert.match(nodeRuntime, /!webResponse\.headers\.has\("content-range"\)/);
+  assert.match(nodeRuntime, /Accept-Encoding/);
 });
 
 test("Google Tag Manager is limited to public pages and allowed by CSP", () => {

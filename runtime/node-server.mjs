@@ -4,6 +4,7 @@ import { mkdir, open, readFile, rename, stat, unlink, writeFile } from "node:fs/
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 
 import worker from "../dist/server/index.js";
 
@@ -34,7 +35,7 @@ const server = createServer(async (request, response) => {
   try {
     const webRequest = await toWebRequest(request);
     const webResponse = await worker.fetch(webRequest, env);
-    await sendWebResponse(response, webResponse, request.method === "HEAD");
+    await sendWebResponse(response, webResponse, request.method === "HEAD", request.headers["accept-encoding"] || "");
   } catch (error) {
     console.error("node_request_failed", safeRequestPath(request.url), safeError(error));
     if (!response.headersSent) {
@@ -99,17 +100,35 @@ async function readRequestBody(request, maximumBytes) {
   return Buffer.concat(chunks);
 }
 
-async function sendWebResponse(response, webResponse, omitBody) {
+async function sendWebResponse(response, webResponse, omitBody, acceptedEncodings) {
   response.statusCode = webResponse.status;
   response.statusMessage = webResponse.statusText || response.statusMessage;
+  let body = omitBody || !webResponse.body ? null : Buffer.from(await webResponse.arrayBuffer());
+  const contentType=webResponse.headers.get("content-type") || "";
+  const compressible=/^(?:text\/|application\/(?:javascript|json|ld\+json|xml)|image\/svg\+xml)/i.test(contentType);
+  let contentEncoding="";
+  if(body && body.length>=1024 && compressible && !webResponse.headers.has("content-encoding") && !webResponse.headers.has("content-range") && ![204,206,304].includes(webResponse.status)) {
+    const accepted=String(acceptedEncodings).toLowerCase();
+    if(/(?:^|,)\s*br\b/.test(accepted)) {body=brotliCompressSync(body,{params:{[zlibConstants.BROTLI_PARAM_QUALITY]:5}});contentEncoding="br";}
+    else if(/(?:^|,)\s*gzip\b/.test(accepted)) {body=gzipSync(body,{level:6});contentEncoding="gzip";}
+  }
   const setCookies = typeof webResponse.headers.getSetCookie === "function" ? webResponse.headers.getSetCookie() : [];
   for (const [name, value] of webResponse.headers) {
-    if (name.toLowerCase() !== "set-cookie") response.setHeader(name, value);
+    const lower=name.toLowerCase();
+    if (lower !== "set-cookie" && (lower !== "content-length" || omitBody)) response.setHeader(name, value);
   }
+  if(contentEncoding){response.setHeader("content-encoding",contentEncoding);response.setHeader("vary",mergeVaryHeader(webResponse.headers.get("vary"),"Accept-Encoding"));}
+  if(body) response.setHeader("content-length",String(body.length));
   if (setCookies.length) response.setHeader("set-cookie", setCookies);
   else if (webResponse.headers.has("set-cookie")) response.setHeader("set-cookie", webResponse.headers.get("set-cookie"));
-  if (omitBody || !webResponse.body) return response.end();
-  response.end(Buffer.from(await webResponse.arrayBuffer()));
+  if (!body) return response.end();
+  response.end(body);
+}
+
+function mergeVaryHeader(current, value) {
+  const values=new Set(String(current || "").split(",").map(item=>item.trim()).filter(Boolean));
+  values.add(value);
+  return [...values].join(", ");
 }
 
 function createD1Compatibility(database) {
