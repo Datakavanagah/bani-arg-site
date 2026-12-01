@@ -984,6 +984,8 @@ main p:not(.section-kicker):not(.eyebrow):not(.project-type){text-align:justify;
 .organization-close{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border:1px solid rgba(255,255,255,.2);border-radius:50%;color:#fff;background:rgba(255,255,255,.07);font:300 2rem/1 sans-serif;cursor:pointer}
 .organization-close:hover,.organization-close:focus-visible{color:#102653;background:var(--gold-metal)}
 .organization-intro{margin:10px 0 0;color:#aebcd0}
+.organization-updating{display:grid;min-height:clamp(240px,45vh,430px);margin-top:28px;place-items:center;border:1px dashed rgba(242,207,107,.32);border-radius:22px;background:rgba(255,255,255,.025);text-align:center}
+.organization-updating p{margin:0;color:#fff;font-size:clamp(1.35rem,3vw,2rem);font-weight:800}
 .organization-dialog .leadership-grid{margin-top:28px}
 .organization-dialog .leader-copy{min-height:120px;text-align:center}
 .organization-dialog .leader-copy span{min-height:0}
