@@ -58,6 +58,8 @@ test("project videos use same-origin URLs and byte-range responses", () => {
   assert.match(server, /createRangedAssetResponse/);
   assert.match(server, /content-range/);
   assert.match(server, /accept-ranges/);
+  assert.match(server, /class="news-article-videos"/);
+  assert.match(server, /class="news-article-video-card"/);
 });
 
 test("payment and SMS adapters fail closed without configuration", () => {
