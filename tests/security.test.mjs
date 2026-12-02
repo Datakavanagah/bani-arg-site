@@ -12,6 +12,7 @@ const analytics = await readFile(new URL("../dist/client/assets/google-analytics
 const publicHome = await readFile(new URL("../dist/client/index.html", import.meta.url), "utf8");
 const adminHome = await readFile(new URL("../dist/client/admin/index.html", import.meta.url), "utf8");
 const nodeRuntime = await readFile(new URL("../runtime/node-server.mjs", import.meta.url), "utf8");
+const supportClient = await readFile(new URL("../dist/client/assets/support-chat.js", import.meta.url), "utf8");
 
 test("password reset requires an OTP challenge", () => {
   assert.match(server, /consumeChallenge\(env, "password_reset"/);
@@ -121,13 +122,19 @@ test("support assistant is server-side, scoped and rate limited", () => {
   assert.match(server, /CLOUDFLARE_AI_API_TOKEN/);
   assert.match(server, /env\.AI\?\.run/);
   assert.match(server, /api\.cloudflare\.com\/client\/v4\/accounts/);
-  assert.match(server, /@cf\/meta\/llama-3.1-8b-instruct-fp8/);
-  assert.match(server, /max_tokens:360/);
+  assert.match(server, /@cf\/meta\/llama-4-scout-17b-16e-instruct/);
+  assert.match(server, /RETIRED_SUPPORT_MODELS/);
+  assert.match(server, /max_tokens:520/);
   assert.match(server, /mode:"grounded"/);
   assert.match(server, /choices\?\.\[0\]\?\.message\?\.content/);
   assert.match(server, /support-chat",12,600/);
   assert.match(server, /SUPPORT_CHAT_ORIGINS/);
   assert.match(server, /access-control-allow-origin/);
-  assert.match(server, /فقط با تکیه بر دانش ارائه شده/);
+  assert.match(server, /تنها منبع حقیقت شما/);
+  assert.match(server, /buildSupportSiteContext/);
+  assert.match(server, /WHERE status='published' AND body<>''/);
+  assert.match(server, /در حال به روزرسانی است/);
+  assert.match(supportClient, /const endpoint="\/api\/support-chat"/);
+  assert.doesNotMatch(supportClient, /workers\.dev\/api\/support-chat/);
   assert.doesNotMatch(server, /CLOUDFLARE_AI_API_TOKEN\s*:/);
 });

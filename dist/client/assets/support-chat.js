@@ -30,8 +30,7 @@
   document.body.append(launcher,panel);
   const close=panel.querySelector(".support-chat-close"),body=panel.querySelector(".support-chat-body"),form=panel.querySelector("form"),input=form.elements.message,send=form.querySelector(".support-chat-send");
   const history=[];
-  const cloudflareEndpoint="https://bani-arg-site.bani-arg-site.workers.dev/api/support-chat";
-  const endpoint=/^(?:www\.)?bamarak\.com$/i.test(location.hostname)?cloudflareEndpoint:"/api/support-chat";
+  const endpoint="/api/support-chat";
   const toggle=(force)=>{const open=typeof force==="boolean"?force:panel.hidden;panel.hidden=!open;launcher.setAttribute("aria-expanded",String(open));if(open)setTimeout(()=>input.focus(),40)};
   const add=(text,role)=>{const item=document.createElement("div");item.className=`support-chat-message ${role}`;item.textContent=text;body.append(item);body.scrollTop=body.scrollHeight;return item};
   const ask=async(raw)=>{
@@ -39,7 +38,7 @@
     add(message,"user");history.push({role:"user",content:message});input.value="";send.disabled=true;
     const typing=add("در حال آماده‌سازی پاسخ…","assistant typing");
     try{
-      const response=await fetch(endpoint,{method:"POST",credentials:endpoint===cloudflareEndpoint?"omit":"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({message,history:history.slice(-6,-1)})});
+      const response=await fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({message,history:history.slice(-6,-1)})});
       const payload=await response.json().catch(()=>({}));
       typing.remove();
       if(!response.ok)throw new Error(payload.error||"request_failed");

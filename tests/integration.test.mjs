@@ -92,6 +92,20 @@ test("Node production runtime completes registration, OTP, finalization, login a
     assert.equal(supportPayload.data.mode,"knowledge");
     assert.match(supportPayload.data.answer,/۱۰ درصد/);
 
+    const addressChat=await request("/api/support-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"آدرس دفتر بانی ارگ کجاست؟",history:[]})});
+    await expectStatus(addressChat,200);
+    assert.match((await addressChat.json()).data.answer,/حافظ ۳/);
+
+    const chartChat=await request("/api/support-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"چارت سازمانی و اعضای تیم چه کسانی هستند؟",history:[]})});
+    await expectStatus(chartChat,200);
+    assert.match((await chartChat.json()).data.answer,/در حال به‌روزرسانی/);
+
+    const newsChat=await request("/api/support-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"آخرین اخبار پروژه چیست؟",history:[]})});
+    await expectStatus(newsChat,200);
+    const newsAnswer=(await newsChat.json()).data.answer;
+    assert.match(newsAnswer,/آخرین خبرهای منتشرشده/);
+    assert.match(newsAnswer,/مجتمع صنفی سامان/);
+
     const cityAdminLogin=await request("/api/fukatis/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"city-admin",password:"CityPass1234"})});
     await expectStatus(cityAdminLogin,200);
     assert.equal((await cityAdminLogin.json()).role,"admin");
