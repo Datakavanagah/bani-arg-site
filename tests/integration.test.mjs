@@ -59,10 +59,12 @@ test("Node production runtime completes registration, OTP, finalization, login a
   const [appPort, smsPort] = await Promise.all([availablePort(), availablePort()]);
   const dataDirectory = await mkdtemp(join(tmpdir(), "bani-arg-integration-"));
   let lastSms = null;
+  let lastSmsApiKey = null;
   const smsServer = createServer(async (request, response) => {
     const chunks=[]; for await (const chunk of request) chunks.push(chunk);
+    lastSmsApiKey=request.headers["x-api-key"]||null;
     lastSms=JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    response.writeHead(200,{"content-type":"application/json"});response.end('{"id":"local-test"}');
+    response.writeHead(200,{"content-type":"application/json"});response.end('{"status":1,"message":"ok","data":{"messageId":89545112,"cost":1}}');
   });
   await new Promise((resolve) => smsServer.listen(smsPort,"127.0.0.1",resolve));
 
@@ -72,7 +74,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
       ADMIN_USERNAME:"integration-admin",ADMIN_PASSWORD:"AdminPass1234",ADMIN_SESSION_SECRET:"a".repeat(48),
       FUKATIS_ADMIN_USERNAME:"city-admin",FUKATIS_ADMIN_PASSWORD_HASH:"pbkdf2$100000$BwcHBwcHBwcHBwcHBwcHBw$wQIBzuA34IR8QG0efyK4zUjRl5EVVjr5ENGRVW3QiA0",
       OTP_SECRET:"b".repeat(48),RATE_LIMIT_SECRET:"c".repeat(48),INTEGRATIONS_ENCRYPTION_KEY:"d".repeat(48),
-      SMS_PROVIDER:"test-stub",SMS_API_URL:`http://127.0.0.1:${smsPort}/send`,SMS_API_KEY:"test-only",SMS_SENDER:"test"},
+      SMS_PROVIDER:"sms.ir",SMS_API_URL:`http://127.0.0.1:${smsPort}/send`,SMS_API_KEY:"test-only",SMS_IR_TEMPLATE_ID:"100000",SMS_IR_PARAMETER_NAME:"Code"},
   });
   let childOutput="";child.stdout.on("data",(chunk)=>childOutput+=chunk);child.stderr.on("data",(chunk)=>childOutput+=chunk);
   const base=`http://127.0.0.1:${appPort}`;
@@ -116,7 +118,10 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const registerResponse=await request("/api/fukatis/register",{method:"POST",body:form});
     await expectStatus(registerResponse,201);
     const registration=await registerResponse.json();
-    const otp=String(lastSms?.message||"").match(/\d{6}/)?.[0];assert.match(otp||"",/^\d{6}$/);
+    const otp=String(lastSms?.parameters?.find((item)=>item.name==="Code")?.value||"");assert.match(otp,/^\d{6}$/);
+    assert.equal(lastSms.mobile,"09120000001");
+    assert.equal(lastSms.templateId,100000);
+    assert.equal(lastSmsApiKey,"test-only");
 
     const verifyResponse=await request("/api/fukatis/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:registration.token,code:otp})});
     await expectStatus(verifyResponse,200);
@@ -136,7 +141,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     lastSms=null;
     const resetRequest=await request("/api/fukatis/reset-password/request",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",phone:"09120000001",national_id:"0012345678"})});
     await expectStatus(resetRequest,200);
-    const resetOtp=String(lastSms?.message||"").match(/\d{6}/)?.[0];assert.match(resetOtp||"",/^\d{6}$/);
+    const resetOtp=String(lastSms?.parameters?.find((item)=>item.name==="Code")?.value||"");assert.match(resetOtp,/^\d{6}$/);
     const reset=await request("/api/fukatis/reset-password",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",password:"NewPass1234",code:resetOtp})});
     await expectStatus(reset,200);
 

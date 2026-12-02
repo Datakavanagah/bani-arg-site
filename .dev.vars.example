@@ -3,13 +3,12 @@ OTP_SECRET=replace-with-random-32-byte-secret
 RATE_LIMIT_SECRET=replace-with-another-random-secret
 INTEGRATIONS_ENCRYPTION_KEY=replace-with-a-separate-random-secret-of-at-least-32-characters
 
-# Legacy environment adapter. Leave blank until the exact provider and its
-# official request/response documentation have been reviewed.
-SMS_PROVIDER=
-SMS_API_URL=
-SMS_API_KEY=
-SMS_SENDER=
-SMS_TEMPLATE=
+# sms.ir Verify adapter. Never commit a real API key.
+SMS_PROVIDER=sms.ir
+SMS_API_URL=https://api.sms.ir/v1/send/verify
+SMS_API_KEY=replace-with-local-secret
+SMS_IR_TEMPLATE_ID=replace-with-approved-template-id
+SMS_IR_PARAMETER_NAME=Code
 
 # Legacy payment environment adapter. Do not enable without official docs.
 PAYMENT_PROVIDER=

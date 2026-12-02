@@ -192,13 +192,38 @@ async function consumeRateLimit(env, request, scope, limit, windowSeconds) {
   return Number(row?.hits || 0) <= limit;
 }
 
-function smsConfigured(env) { return Boolean(env.SMS_API_URL && env.SMS_API_KEY && env.SMS_SENDER); }
-async function sendSms(env, destination, message, purpose) {
-  if (!smsConfigured(env)) throw new Error("sms_not_configured");
-  const response = await fetch(env.SMS_API_URL, { method:"POST", headers:{ "content-type":"application/json", authorization:`Bearer ${env.SMS_API_KEY}` }, body:JSON.stringify({ receptor:destination, sender:env.SMS_SENDER, message, template:env.SMS_TEMPLATE || "" }) });
-  const payload = await response.json().catch(() => ({}));
-  await env.DB.prepare("INSERT INTO sms_delivery_log(purpose,destination_masked,provider,status,provider_reference) VALUES(?,?,?,?,?)").bind(purpose, `${destination.slice(0,4)}***${destination.slice(-4)}`, env.SMS_PROVIDER || "generic", response.ok ? "sent" : "failed", cleanText(payload.id || payload.messageid || "", 120)).run();
-  if (!response.ok) throw new Error("sms_delivery_failed");
+async function smsConfiguration(env, storedSettings) {
+  const settings=storedSettings||await readExternalServiceRow(env);
+  let storedApiKey="";
+  if(settings.sms_api_key_encrypted){
+    try { storedApiKey=await decryptValue(settings.sms_api_key_encrypted,env); }
+    catch { storedApiKey=""; }
+  }
+  const provider=cleanText(settings.sms_name||env.SMS_PROVIDER,120);
+  let apiUrl=cleanText(settings.sms_api_url||env.SMS_API_URL,1000);
+  const apiKey=String(storedApiKey||env.SMS_API_KEY||"").trim();
+  const sender=cleanText(settings.sms_sender||env.SMS_IR_TEMPLATE_ID||env.SMS_SENDER||env.SMS_TEMPLATE,80);
+  const smsIr=/^sms\.?ir$/i.test(provider.replace(/\s+/g,""))||/^https:\/\/api\.sms\.ir\//i.test(apiUrl);
+  if(smsIr&&!apiUrl)apiUrl="https://api.sms.ir/v1/send/verify";
+  return {provider:provider||"generic",apiUrl,apiKey,sender,smsIr,parameterName:cleanText(env.SMS_IR_PARAMETER_NAME||"Code",32)||"Code"};
+}
+
+async function smsConfigured(env, storedSettings) {
+  const config=await smsConfiguration(env,storedSettings);
+  return Boolean(config.apiUrl&&config.apiKey&&config.sender&&(!config.smsIr||/^\d+$/.test(config.sender)));
+}
+
+async function sendSms(env, destination, message, purpose, verificationCode) {
+  const config=await smsConfiguration(env);
+  if (!config.apiUrl||!config.apiKey||!config.sender||(config.smsIr&&(!/^\d+$/.test(config.sender)||!/^\d{4,25}$/.test(String(verificationCode||""))))) throw new Error("sms_not_configured");
+  const response=config.smsIr
+    ? await fetch(config.apiUrl,{method:"POST",headers:{"content-type":"application/json","x-api-key":config.apiKey},body:JSON.stringify({mobile:destination,templateId:Number(config.sender),parameters:[{name:config.parameterName,value:String(verificationCode)}]})})
+    : await fetch(config.apiUrl,{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${config.apiKey}`},body:JSON.stringify({receptor:destination,sender:config.sender,message,template:env.SMS_TEMPLATE||""})});
+  const payload=await response.json().catch(()=>({}));
+  const accepted=response.ok&&(!config.smsIr||Number(payload.status)===1);
+  const reference=config.smsIr?payload?.data?.messageId:payload.id||payload.messageid;
+  await env.DB.prepare("INSERT INTO sms_delivery_log(purpose,destination_masked,provider,status,provider_reference) VALUES(?,?,?,?,?)").bind(purpose,`${destination.slice(0,4)}***${destination.slice(-4)}`,config.provider,accepted?"sent":"failed",cleanText(reference||"",120)).run();
+  if(!accepted)throw new Error("sms_delivery_failed");
 }
 
 async function issueChallenge(env, purpose, subjectId, destination) {
@@ -207,7 +232,7 @@ async function issueChallenge(env, purpose, subjectId, destination) {
   const expires = Math.floor(Date.now()/1000) + 300;
   await env.DB.prepare("UPDATE verification_challenges SET consumed_at=CURRENT_TIMESTAMP WHERE purpose=? AND subject_id=? AND consumed_at IS NULL").bind(purpose, String(subjectId)).run();
   await env.DB.prepare("INSERT INTO verification_challenges(purpose,subject_id,destination,code_hash,expires_at) VALUES(?,?,?,?,?)").bind(purpose, String(subjectId), destination, hash, expires).run();
-  await sendSms(env, destination, `کد تایید بانی ارگ: ${code}\nاعتبار: ۵ دقیقه`, purpose);
+  await sendSms(env, destination, `کد تایید بانی ارگ: ${code}\nاعتبار: ۵ دقیقه`, purpose, code);
 }
 
 async function consumeChallenge(env, purpose, subjectId, code) {
@@ -299,6 +324,12 @@ function safeExternalServices(row) {
     sms:{ name:row.sms_name || "", api_url:row.sms_api_url || "", sender:row.sms_sender || "", api_key_configured:Boolean(row.sms_api_key_encrypted), operational:false },
     backup:{ email:row.backup_email || "", daily_enabled:Boolean(row.backup_daily_enabled), resend_api_key_configured:Boolean(row.resend_api_key_encrypted), resend_from_email:row.resend_from_email || "" },
   };
+}
+
+async function externalServicesView(env,row) {
+  const view=safeExternalServices(row);
+  view.sms.operational=await smsConfigured(env,row).catch(()=>false);
+  return view;
 }
 
 function sanitizedError(error) {
@@ -822,7 +853,7 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/reset-password/request" && request.method === "POST") {
-    if (!smsConfigured(env)) return json({ok:false,error:"sms_not_configured"},503,NO_STORE);
+    if (!await smsConfigured(env)) return json({ok:false,error:"sms_not_configured"},503,NO_STORE);
     if (!await consumeRateLimit(env, request, "password-reset-request", 3, 900)) return json({ ok:false, error:"too_many_attempts" }, 429, NO_STORE);
     const input = await bodyJson(request);
     const username = cleanText(input.username, 60);
@@ -847,7 +878,7 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/register" && request.method === "POST") {
-    if (!smsConfigured(env)) return json({ ok:false, error:"sms_not_configured" }, 503, NO_STORE);
+    if (!await smsConfigured(env)) return json({ ok:false, error:"sms_not_configured" }, 503, NO_STORE);
     if (!await consumeRateLimit(env, request, "fukatis-register", 3, 3600)) return json({ ok:false, error:"too_many_attempts" }, 429, NO_STORE);
     const size = Number(request.headers.get("content-length") || 0);
     if (size > 11_000_000) return json({ ok: false, error: "payload_too_large" }, 413);
@@ -1054,13 +1085,13 @@ async function handleApi(request, env, url) {
   }
 
   if (url.pathname === "/api/integrations/status" && request.method === "GET") {
-    const configured = safeExternalServices(await readExternalServiceRow(env));
-    return json({ok:true,data:{sms:{ready:smsConfigured(env),configured:configured.sms.api_key_configured,provider:configured.sms.name||env.SMS_PROVIDER||null},payment:{ready:Boolean(env.PAYMENT_REQUEST_URL&&env.PAYMENT_VERIFY_URL&&env.PAYMENT_MERCHANT_ID),configured:configured.payment.api_key_configured,provider:configured.payment.name||env.PAYMENT_PROVIDER||null},enamad:{ready:Boolean(env.ENAMAD_LOGO_URL&&env.ENAMAD_VERIFY_URL),logo_url:env.ENAMAD_LOGO_URL||null,verify_url:env.ENAMAD_VERIFY_URL||null}}},200,{"cache-control":"public, max-age=300"});
+    const settings=await readExternalServiceRow(env),configured=await externalServicesView(env,settings);
+    return json({ok:true,data:{sms:{ready:configured.sms.operational,configured:configured.sms.api_key_configured,provider:configured.sms.name||env.SMS_PROVIDER||null},payment:{ready:Boolean(env.PAYMENT_REQUEST_URL&&env.PAYMENT_VERIFY_URL&&env.PAYMENT_MERCHANT_ID),configured:configured.payment.api_key_configured,provider:configured.payment.name||env.PAYMENT_PROVIDER||null},enamad:{ready:Boolean(env.ENAMAD_LOGO_URL&&env.ENAMAD_VERIFY_URL),logo_url:env.ENAMAD_LOGO_URL||null,verify_url:env.ENAMAD_VERIFY_URL||null}}},200,{"cache-control":"public, max-age=300"});
   }
 
   if (url.pathname === "/api/admin/external-services" && request.method === "GET") {
     const [settings,lastBackup]=await Promise.all([readExternalServiceRow(env),env.DB.prepare("SELECT id,trigger_type,status,file_size,email_sent,error_message,started_at,finished_at FROM backup_runs ORDER BY id DESC LIMIT 1").first()]);
-    return json({ok:true,data:{...safeExternalServices(settings),last_backup:lastBackup||null}},200,NO_STORE);
+    return json({ok:true,data:{...await externalServicesView(env,settings),last_backup:lastBackup||null}},200,NO_STORE);
   }
 
   if (url.pathname === "/api/admin/external-services" && request.method === "PUT") {
@@ -1082,7 +1113,8 @@ async function handleApi(request, env, url) {
     const dailyEnabled=Object.prototype.hasOwnProperty.call(input,"backup_daily_enabled")?(input.backup_daily_enabled?1:0):Number(current.backup_daily_enabled||0);
     await env.DB.prepare("INSERT INTO external_service_settings(id,payment_name,payment_api_url,payment_api_key_encrypted,sms_name,sms_api_url,sms_sender,sms_api_key_encrypted,backup_email,backup_daily_enabled,resend_api_key_encrypted,resend_from_email,updated_at) VALUES(1,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET payment_name=excluded.payment_name,payment_api_url=excluded.payment_api_url,payment_api_key_encrypted=excluded.payment_api_key_encrypted,sms_name=excluded.sms_name,sms_api_url=excluded.sms_api_url,sms_sender=excluded.sms_sender,sms_api_key_encrypted=excluded.sms_api_key_encrypted,backup_email=excluded.backup_email,backup_daily_enabled=excluded.backup_daily_enabled,resend_api_key_encrypted=excluded.resend_api_key_encrypted,resend_from_email=excluded.resend_from_email,updated_at=CURRENT_TIMESTAMP")
       .bind(paymentName,paymentUrl,paymentKey,smsName,smsUrl,smsSender,smsKey,backupEmail,dailyEnabled,resendKey,resendFrom).run();
-    return json({ok:true,data:safeExternalServices(await readExternalServiceRow(env))},200,NO_STORE);
+    const updatedSettings=await readExternalServiceRow(env);
+    return json({ok:true,data:await externalServicesView(env,updatedSettings)},200,NO_STORE);
   }
 
   if (url.pathname === "/api/admin/backups/status" && request.method === "GET") {
