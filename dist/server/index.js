@@ -205,7 +205,7 @@ async function smsConfiguration(env, storedSettings) {
   const sender=cleanText(settings.sms_sender||env.SMS_IR_TEMPLATE_ID||env.SMS_SENDER||env.SMS_TEMPLATE,80);
   const smsIr=/^sms\.?ir$/i.test(provider.replace(/\s+/g,""))||/^https:\/\/api\.sms\.ir\//i.test(apiUrl);
   if(smsIr&&!apiUrl)apiUrl="https://api.sms.ir/v1/send/verify";
-  return {provider:provider||"generic",apiUrl,apiKey,sender,smsIr,parameterName:cleanText(env.SMS_IR_PARAMETER_NAME||"Code",32)||"Code"};
+  return {provider:provider||"generic",apiUrl,apiKey,sender,smsIr,parameterName:cleanText(env.SMS_IR_PARAMETER_NAME||"CODE",32)||"CODE"};
 }
 
 async function smsConfigured(env, storedSettings) {

@@ -8,7 +8,7 @@ SMS_PROVIDER=sms.ir
 SMS_API_URL=https://api.sms.ir/v1/send/verify
 SMS_API_KEY=replace-with-local-secret
 SMS_IR_TEMPLATE_ID=replace-with-approved-template-id
-SMS_IR_PARAMETER_NAME=Code
+SMS_IR_PARAMETER_NAME=CODE
 
 # Legacy payment environment adapter. Do not enable without official docs.
 PAYMENT_PROVIDER=
