@@ -69,6 +69,8 @@ test('new partner organizations and supplied logos are published in the partners
   const partners=await readFile(new URL('../dist/client/partners/index.html',import.meta.url),'utf8');
   for(const name of ['بانک کارآفرین','پیمانکاری فلاح','شرکت تربت پاک','انجمن انبوه‌سازان تهران','شرکت پتروسویل']) assert.match(partners,new RegExp(name));
   for(const asset of ['partner-bank-karafarin.png','partner-torbat-pak.png','partner-tehran-builders-association.png','partner-petrosvil.jpg']) assert.match(partners,new RegExp(asset.replace('.','\\.')));
+  assert.match(partners,/partner-fallah-logo/);
+  assert.match(partners,/partner-association-logo/);
 });
 
 test("Node production runtime completes registration, OTP, finalization, login and encrypted backup", { timeout:30_000 }, async () => {
