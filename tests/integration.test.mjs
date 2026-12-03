@@ -55,6 +55,22 @@ test('content migrations retain existing posts and create editable news items', 
   } finally { db.close(); }
 });
 
+test('document review and user management are separate dashboard workflows', async () => {
+  const adminScript=await readFile(new URL('../dist/client/shahrak/admin/admin.js',import.meta.url),'utf8');
+  assert.match(adminScript,/function documentReviewCard/);
+  assert.match(adminScript,/function userManagementCard/);
+  assert.match(adminScript,/\['pending_verification','reviewing'\]/);
+  assert.doesNotMatch(adminScript,/\['pending_verification','verified','reviewing'\]/);
+  assert.match(adminScript,/data-document-decision="verified"/);
+  assert.match(adminScript,/data-document-decision="rejected"/);
+});
+
+test('new partner organizations and supplied logos are published in the partners directory', async () => {
+  const partners=await readFile(new URL('../dist/client/partners/index.html',import.meta.url),'utf8');
+  for(const name of ['بانک کارآفرین','پیمانکاری فلاح','شرکت تربت پاک','انجمن انبوه‌سازان تهران','شرکت پتروسویل']) assert.match(partners,new RegExp(name));
+  for(const asset of ['partner-bank-karafarin.png','partner-torbat-pak.png','partner-tehran-builders-association.png','partner-petrosvil.jpg']) assert.match(partners,new RegExp(asset.replace('.','\\.')));
+});
+
 test("Node production runtime completes registration, OTP, finalization, login and encrypted backup", { timeout:30_000 }, async () => {
   const [appPort, smsPort] = await Promise.all([availablePort(), availablePort()]);
   const dataDirectory = await mkdtemp(join(tmpdir(), "bani-arg-integration-"));
