@@ -6,3 +6,5 @@ npm-debug.log*
 .env.*
 !.env.paas.example
 data/
+tmp/
+output/

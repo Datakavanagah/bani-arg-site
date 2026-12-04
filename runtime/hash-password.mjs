@@ -7,5 +7,6 @@ if (!password || password.length < 10) {
 }
 
 const salt = randomBytes(16);
-const derived = pbkdf2Sync(password, salt, 100_000, 32, "sha256");
-console.log(`pbkdf2$100000$${salt.toString("base64url")}$${derived.toString("base64url")}`);
+const iterations = 310_000;
+const derived = pbkdf2Sync(password, salt, iterations, 32, "sha256");
+console.log(`pbkdf2$${iterations}$${salt.toString("base64url")}$${derived.toString("base64url")}`);

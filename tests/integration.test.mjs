@@ -27,7 +27,8 @@ async function waitFor(url, child) {
 }
 
 function pngFile(name) {
-  return new File([Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,0])], name, { type:"image/png" });
+  const bytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64");
+  return new File([bytes], name, { type:"image/png" });
 }
 
 async function expectStatus(response, expected) {
@@ -59,10 +60,10 @@ test('document review and user management are separate dashboard workflows', asy
   const adminScript=await readFile(new URL('../dist/client/shahrak/admin/admin.js',import.meta.url),'utf8');
   assert.match(adminScript,/function documentReviewCard/);
   assert.match(adminScript,/function userManagementCard/);
-  assert.match(adminScript,/\['pending_verification','reviewing'\]/);
-  assert.doesNotMatch(adminScript,/\['pending_verification','verified','reviewing'\]/);
-  assert.match(adminScript,/data-document-decision="verified"/);
+  assert.match(adminScript,/document_review_status/);
+  assert.match(adminScript,/data-document-decision="approved"/);
   assert.match(adminScript,/data-document-decision="rejected"/);
+  assert.match(adminScript,/document_review_status:decision\.dataset\.documentDecision/);
 });
 
 test('new partner organizations and supplied logos are published in the partners directory', async () => {
@@ -71,6 +72,22 @@ test('new partner organizations and supplied logos are published in the partners
   for(const asset of ['partner-bank-karafarin.png','partner-torbat-pak.png','partner-tehran-builders-association.png','partner-petrosvil.jpg']) assert.match(partners,new RegExp(asset.replace('.','\\.')));
   assert.match(partners,/partner-fallah-logo/);
   assert.match(partners,/partner-association-logo/);
+});
+
+test('registration flow validates signing before SMS and survives a page refresh', async () => {
+  const [server,client]=await Promise.all([
+    readFile(new URL('../dist/server/index.js',import.meta.url),'utf8'),
+    readFile(new URL('../dist/client/shahrak/register/register.js',import.meta.url),'utf8'),
+  ]);
+  const start=server.indexOf('url.pathname === "/api/fukatis/register"');
+  const secretCheck=server.indexOf('!fukatisSessionSecret(env)',start);
+  const formRead=server.indexOf('request.formData()',start);
+  const tokenCreation=server.indexOf('const continuationToken = await createFukatisToken',start);
+  const smsSend=server.indexOf('await issueChallenge(env, "registration"',start);
+  assert.ok(secretCheck>start&&secretCheck<formRead);
+  assert.ok(tokenCreation>formRead&&tokenCreation<smsSend);
+  assert.match(client,/sessionStorage\.setItem\(storageKey/);
+  assert.match(client,/\/api\/fukatis\/verify\/resend/);
 });
 
 test("Node production runtime completes registration, OTP, finalization, login and encrypted backup", { timeout:30_000 }, async () => {
@@ -90,6 +107,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     cwd:new URL(".",projectRoot),stdio:["ignore","pipe","pipe"],
     env:{...process.env,PORT:String(appPort),HOST:"127.0.0.1",DATA_DIR:dataDirectory,
       ADMIN_USERNAME:"integration-admin",ADMIN_PASSWORD:"AdminPass1234",ADMIN_SESSION_SECRET:"a".repeat(48),
+      FUKATIS_SESSION_SECRET:"e".repeat(48),
       FUKATIS_ADMIN_USERNAME:"city-admin",FUKATIS_ADMIN_PASSWORD_HASH:"pbkdf2$100000$BwcHBwcHBwcHBwcHBwcHBw$wQIBzuA34IR8QG0efyK4zUjRl5EVVjr5ENGRVW3QiA0",
       OTP_SECRET:"b".repeat(48),RATE_LIMIT_SECRET:"c".repeat(48),INTEGRATIONS_ENCRYPTION_KEY:"d".repeat(48),
       SMS_PROVIDER:"sms.ir",SMS_API_URL:`http://127.0.0.1:${smsPort}/send`,SMS_API_KEY:"test-only",SMS_IR_TEMPLATE_ID:"100000",SMS_IR_PARAMETER_NAME:"CODE"},
@@ -99,6 +117,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
   const request=(path,options={})=>fetch(`${base}${path}`,{...options,headers:{origin:base,...options.headers}});
   try {
     await waitFor(`${base}/api/health`,child);
+    await expectStatus(await request("/api/internal/daily-backup",{method:"POST"}),401);
 
     const videoRange = await request("/assets/project-news-01.mp4", { headers: { range:"bytes=0-1023" } });
     await expectStatus(videoRange, 206);
@@ -129,6 +148,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const cityAdminLogin=await request("/api/fukatis/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"city-admin",password:"CityPass1234"})});
     await expectStatus(cityAdminLogin,200);
     assert.equal((await cityAdminLogin.json()).role,"admin");
+    const cityAdminCookie=cityAdminLogin.headers.get("set-cookie")?.split(";")[0];assert.ok(cityAdminCookie);
 
     const form=new FormData();
     Object.entries({full_name:"کاربر تست یکپارچه",phone:"09120000001",username:"integration_user",password:"UserPass1234",national_id:"0012345678",license_number:"TEST-1",property_type:"A",bank_loan:"0"}).forEach(([key,value])=>form.set(key,value));
@@ -141,8 +161,16 @@ test("Node production runtime completes registration, OTP, finalization, login a
     assert.equal(lastSms.templateId,100000);
     assert.equal(lastSmsApiKey,"test-only");
 
+    const unverifiedLogin=await request("/api/fukatis/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",password:"UserPass1234"})});
+    await expectStatus(unverifiedLogin,403);
+    assert.equal((await unverifiedLogin.json()).error,"verification_required");
+
     const verifyResponse=await request("/api/fukatis/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:registration.token,code:otp})});
     await expectStatus(verifyResponse,200);
+    const afterOtp=await (await request("/api/fukatis/admin-summary",{headers:{cookie:cityAdminCookie}})).json();
+    const pendingReview=afterOtp.data.registrations.find((item)=>item.username==="integration_user");
+    assert.equal(pendingReview.status,"verified");
+    assert.equal(pendingReview.document_review_status,"pending");
 
     const finalForm=new FormData();finalForm.set("token",registration.token);finalForm.set("accept_contract","1");finalForm.set("confirm_identity","1");finalForm.set("signature_file",pngFile("signature.png"));
     const finalizeResponse=await request("/api/fukatis/finalize",{method:"POST",body:finalForm});

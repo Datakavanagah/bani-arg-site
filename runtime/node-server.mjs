@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
+import { isIP } from "node:net";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
@@ -26,6 +27,8 @@ await applyMigrations(sqlite);
 
 const env = {
   ...process.env,
+  RUNTIME_STORAGE_MODE: process.env.DATA_DIR ? "configured-data-dir" : "ephemeral-default",
+  RUNTIME_SINGLE_REPLICA: process.env.PAAS_SINGLE_REPLICA === "true" ? "confirmed" : "unconfirmed",
   DB: createD1Compatibility(sqlite),
   FUKATIS_DOCUMENTS: createLocalObjectStore(objectRoot),
   ASSETS: createStaticAssetsBinding(clientRoot),
@@ -75,16 +78,29 @@ async function toWebRequest(request) {
     if (Array.isArray(value)) for (const item of value) headers.append(name, item);
     else if (value !== undefined) headers.set(name, value);
   }
-  if (!headers.has("cf-connecting-ip")) {
-    const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-    headers.set("cf-connecting-ip", forwarded || request.socket.remoteAddress || "unknown");
-  }
+  headers.set("cf-connecting-ip", trustedClientIp(request));
   const proto = headers.get("x-forwarded-proto") || "http";
   const authority = headers.get("x-forwarded-host") || headers.get("host") || `localhost:${port}`;
   const url = `${proto}://${authority}${request.url || "/"}`;
   const method = request.method || "GET";
   const body = method === "GET" || method === "HEAD" ? undefined : await readRequestBody(request, 12 * 1024 * 1024);
   return new Request(url, { method, headers, body, redirect: "manual" });
+}
+
+function trustedClientIp(request) {
+  const headerName=String(process.env.TRUST_PROXY_IP_HEADER||"").trim().toLowerCase();
+  if(headerName){
+    const raw=request.headers[headerName];
+    const value=Array.isArray(raw)?raw[0]:raw;
+    if(value){
+      const entries=String(value).split(",").map((item)=>item.trim()).filter(Boolean);
+      const hops=Math.max(1,Math.min(10,Number.parseInt(process.env.TRUST_PROXY_HOPS||"1",10)||1));
+      const candidate=entries[Math.max(0,entries.length-hops)]?.replace(/^\[|\]$/g,"");
+      if(candidate&&isIP(candidate))return candidate;
+    }
+  }
+  const socketIp=String(request.socket.remoteAddress||"").replace(/^::ffff:/,"").replace(/^\[|\]$/g,"");
+  return isIP(socketIp)?socketIp:"unknown";
 }
 
 async function readRequestBody(request, maximumBytes) {
@@ -188,6 +204,7 @@ async function applyMigrations(database) {
   const migrations = ["0000_lush_korath.sql", "0001_fukatis_registration.sql", "0002_security_integrations.sql", "0003_saman_customizer.sql", "0004_external_services_backups.sql", "0005_atomic_capacity_reservations.sql", "0006_update_saman_branding.sql", "0007_content_editor.sql", "0008_saman_groundbreaking_news.sql"];
   migrations.push("0009_news_images.sql");
   migrations.push("0010_saman_construction_videos.sql");
+  migrations.push("0011_document_review_status.sql");
   for (const name of migrations) {
     if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;
     const sql = await readFile(join(migrationDirectory, name), "utf8");

@@ -85,6 +85,7 @@ export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
   propertyLabel: text("property_label").notNull(),
   bankLoan: integer("bank_loan").notNull().default(0),
   status: text("status").notNull().default("pending_verification"),
+  documentReviewStatus: text("document_review_status").notNull().default("pending"),
   identityObjectKey: text("identity_object_key").notNull().default(""),
   licenseObjectKey: text("license_object_key").notNull().default(""),
   signatureObjectKey: text("signature_object_key").notNull().default(""),
@@ -92,7 +93,10 @@ export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
   signedAt: text("signed_at"),
   adminNotes: text("admin_notes").notNull().default(""),
   ...timestamps,
-}, (table) => [index("idx_fukatis_registrations_status").on(table.status, table.createdAt)]);
+}, (table) => [
+  index("idx_fukatis_registrations_status").on(table.status, table.createdAt),
+  index("idx_fukatis_registrations_document_review").on(table.documentReviewStatus, table.createdAt),
+]);
 
 export const fukatisCapacityReservations = sqliteTable("fukatis_capacity_reservations", {
   registrationId: integer("registration_id").primaryKey().references(() => fukatisRegistrations.id, { onDelete: "cascade" }),

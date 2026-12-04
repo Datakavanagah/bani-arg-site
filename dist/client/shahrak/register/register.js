@@ -1,7 +1,10 @@
 (function () {
   'use strict';
   var flow = document.querySelector('.aiinv-flow');
-  var token = '';
+  var storageKey = 'bani-arg-registration-flow';
+  var savedFlow = {};
+  try { savedFlow = JSON.parse(sessionStorage.getItem(storageKey) || '{}'); } catch (_) { savedFlow = {}; }
+  var token = typeof savedFlow.token === 'string' ? savedFlow.token : '';
   var signup = {};
   var canvas = document.querySelector('#aiinv_signature');
   var ctx = canvas && canvas.getContext('2d');
@@ -31,9 +34,13 @@
     if (step === 3) setTimeout(resizeCanvas, 30);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  function rememberFlow(step) {
+    try { sessionStorage.setItem(storageKey, JSON.stringify({ token:token, step:step, expires_at:Date.now()+2*60*60*1000 })); } catch (_) {}
+  }
+  function clearFlow() { try { sessionStorage.removeItem(storageKey); } catch (_) {} }
   function errorText(code) {
     var map = {
-      invalid_registration_fields:'اطلاعات واردشده کامل یا معتبر نیست.', registration_exists:'این نام کاربری، شماره تماس یا کد ملی قبلاً ثبت شده است.', property_unavailable:'ظرفیت این نوع ملک تکمیل شده است.', invalid_document:'حجم فایل خالی یا بیش از حد مجاز است.', invalid_document_type:'فرمت فایل مجاز نیست.', storage_unavailable:'فضای امن مدارک در دسترس نیست.', verification_failed:'کد پیامکی نامعتبر یا منقضی شده است.', sms_not_configured:'سامانه پیامکی هنوز فعال نشده است؛ با پشتیبانی تماس بگیرید.', sms_delivery_failed:'ارسال پیامک ناموفق بود؛ کمی بعد دوباره تلاش کنید.', too_many_attempts:'تعداد تلاش‌ها بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.', invalid_registration_token:'مهلت ثبت‌نام تمام شده؛ لطفاً دوباره شروع کنید.', registration_not_verified:'تأیید اطلاعات و قوانین کامل نشده است.', payload_too_large:'حجم فایل‌ها بیش از حد مجاز است.'
+      invalid_registration_fields:'اطلاعات واردشده کامل یا معتبر نیست.', registration_exists:'این نام کاربری، شماره تماس یا کد ملی قبلاً ثبت شده است.', property_unavailable:'ظرفیت این نوع ملک تکمیل شده است.', invalid_document:'حجم فایل خالی یا بیش از حد مجاز است.', invalid_document_type:'فرمت فایل مجاز نیست.', storage_unavailable:'فضای امن مدارک در دسترس نیست.', verification_failed:'کد پیامکی نامعتبر یا منقضی شده است.', sms_not_configured:'سامانه پیامکی هنوز فعال نشده است؛ با پشتیبانی تماس بگیرید.', sms_delivery_failed:'ارسال پیامک ناموفق بود؛ کمی بعد دوباره تلاش کنید.', auth_not_configured:'کلید امنیتی سامانه تنظیم نشده است؛ با پشتیبانی تماس بگیرید.', too_many_attempts:'تعداد تلاش‌ها بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.', invalid_registration_token:'مهلت ثبت‌نام تمام شده؛ لطفاً دوباره شروع کنید.', registration_not_verified:'تأیید اطلاعات و قوانین کامل نشده است.', payload_too_large:'حجم فایل‌ها بیش از حد مجاز است.'
     };
     return map[code] || 'ارتباط با سامانه ناموفق بود؛ دوباره تلاش کنید.';
   }
@@ -74,7 +81,7 @@
     var data = new FormData(); Object.keys(signup).forEach(function (key) { data.set(key, signup[key]); });
     data.set('bank_loan', $('#aiinv_bank_loan').checked ? '1' : '0'); data.set('identity_file', $('#aiinv_file_nid').files[0]); data.set('license_file', $('#aiinv_file_license').files[0]);
     setLoading(button,true,'در حال بارگذاری مدارک...');
-    try { var body = await jsonResponse(await fetch('/api/fukatis/register',{method:'POST',body:data})); token=body.token; toast('اطلاعات ثبت شد؛ کد تایید را وارد کنید'); setStep(2); }
+    try { var body = await jsonResponse(await fetch('/api/fukatis/register',{method:'POST',body:data})); token=body.token; rememberFlow(2); toast('اطلاعات ثبت شد؛ کد تایید را وارد کنید'); setStep(2); }
     catch(error){ toast(errorText(error.message),'error'); }
     finally{ setLoading(button,false); }
   });
@@ -83,8 +90,14 @@
     var button=this, code=digits($('#aiinv_otp').value).replace(/\D/g,'');
     if(code.length!==6)return toast('کد ۶ رقمی پیامک‌شده را وارد کنید','error');
     setLoading(button,true);
-    try { await jsonResponse(await fetch('/api/fukatis/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token,code:code})})); toast('احراز هویت اولیه موفق بود'); setStep(3); }
+    try { await jsonResponse(await fetch('/api/fukatis/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token,code:code})})); rememberFlow(3); toast('احراز هویت اولیه موفق بود'); setStep(3); }
     catch(error){toast(errorText(error.message),'error');} finally{setLoading(button,false);}
+  });
+
+  $('#aiinv_otp_resend').addEventListener('click',async function(){
+    var button=this;if(!token)return toast('ابتدا ثبت‌نام را شروع کنید','error');setLoading(button,true,'در حال ارسال...');
+    try{await jsonResponse(await fetch('/api/fukatis/verify/resend',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token})}));toast('کد تأیید جدید ارسال شد');}
+    catch(error){toast(errorText(error.message),'error');}finally{setLoading(button,false);}
   });
 
   function resizeCanvas(){ if(!canvas)return; var rect=canvas.getBoundingClientRect(); var ratio=Math.max(1,window.devicePixelRatio||1); canvas.width=Math.max(300,Math.round(rect.width*ratio)); canvas.height=Math.max(150,Math.round(rect.height*ratio)); ctx=canvas.getContext('2d'); ctx.scale(ratio,ratio); ctx.strokeStyle='#153b67';ctx.lineWidth=2.4;ctx.lineCap='round';ctx.lineJoin='round'; signed=false; }
@@ -102,9 +115,11 @@
     try{
       var data=new FormData();data.set('token',token);data.set('accept_contract','1');data.set('confirm_identity','1');data.set('signature_file',upload||await canvasFile());
       var body=await jsonResponse(await fetch('/api/fukatis/finalize',{method:'POST',body:data}));
-      $('#aiinv_result_property').textContent=body.property_label;$('#aiinv_result_user').textContent=body.username;$('#aiinv_result_phone').textContent=body.phone;$('#aiinv_track').textContent=body.tracking_code;toast('ثبت‌نام با موفقیت انجام شد');setStep(4);
+      $('#aiinv_result_property').textContent=body.property_label;$('#aiinv_result_user').textContent=body.username;$('#aiinv_result_phone').textContent=body.phone;$('#aiinv_track').textContent=body.tracking_code;clearFlow();toast('ثبت‌نام با موفقیت انجام شد');setStep(4);
     }catch(error){toast(errorText(error.message),'error');}finally{setLoading(button,false);}
   });
   addEventListener('resize',function(){if(flow.dataset.step==='3')resizeCanvas();});
+  if(token && Number(savedFlow.expires_at||0)>Date.now() && [2,3].includes(Number(savedFlow.step))) setStep(Number(savedFlow.step));
+  else clearFlow();
   loadProperties();
 })();

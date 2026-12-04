@@ -185,7 +185,11 @@ async function sha256(value) {
 
 async function consumeRateLimit(env, request, scope, limit, windowSeconds) {
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
-  const bucket = await sha256(`${scope}:${ip}:${env.RATE_LIMIT_SECRET || env.ADMIN_SESSION_SECRET || "local"}`);
+  return consumeNamedRateLimit(env,scope,ip,limit,windowSeconds);
+}
+
+async function consumeNamedRateLimit(env, scope, identifier, limit, windowSeconds) {
+  const bucket = await sha256(`${scope}:${String(identifier).toLowerCase()}:${env.RATE_LIMIT_SECRET || env.ADMIN_SESSION_SECRET || "local"}`);
   const now = Math.floor(Date.now() / 1000);
   await env.DB.prepare("INSERT INTO request_limits(bucket_key,hits,window_started) VALUES(?,1,?) ON CONFLICT(bucket_key) DO UPDATE SET hits=CASE WHEN window_started<? THEN 1 ELSE hits+1 END,window_started=CASE WHEN window_started<? THEN ? ELSE window_started END").bind(bucket, now, now-windowSeconds, now-windowSeconds, now).run();
   const row = await env.DB.prepare("SELECT hits,window_started FROM request_limits WHERE bucket_key=?").bind(bucket).first();
@@ -227,8 +231,9 @@ async function sendSms(env, destination, message, purpose, verificationCode) {
 }
 
 async function issueChallenge(env, purpose, subjectId, destination) {
+  if(String(env.OTP_SECRET||"").length<32)throw new Error("auth_not_configured");
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
-  const hash = await sha256(`${purpose}:${subjectId}:${code}:${env.OTP_SECRET || env.ADMIN_SESSION_SECRET}`);
+  const hash = await sha256(`${purpose}:${subjectId}:${code}:${env.OTP_SECRET}`);
   const expires = Math.floor(Date.now()/1000) + 300;
   await env.DB.prepare("UPDATE verification_challenges SET consumed_at=CURRENT_TIMESTAMP WHERE purpose=? AND subject_id=? AND consumed_at IS NULL").bind(purpose, String(subjectId)).run();
   await env.DB.prepare("INSERT INTO verification_challenges(purpose,subject_id,destination,code_hash,expires_at) VALUES(?,?,?,?,?)").bind(purpose, String(subjectId), destination, hash, expires).run();
@@ -236,10 +241,11 @@ async function issueChallenge(env, purpose, subjectId, destination) {
 }
 
 async function consumeChallenge(env, purpose, subjectId, code) {
+  if(String(env.OTP_SECRET||"").length<32)return false;
   const row = await env.DB.prepare("SELECT * FROM verification_challenges WHERE purpose=? AND subject_id=? AND consumed_at IS NULL ORDER BY id DESC LIMIT 1").bind(purpose, String(subjectId)).first();
   const now = Math.floor(Date.now()/1000);
   if (!row || Number(row.expires_at) < now || Number(row.attempts) >= 5) return false;
-  const expected = await sha256(`${purpose}:${subjectId}:${code}:${env.OTP_SECRET || env.ADMIN_SESSION_SECRET}`);
+  const expected = await sha256(`${purpose}:${subjectId}:${code}:${env.OTP_SECRET}`);
   if (!timingSafeEqual(expected, row.code_hash)) {
     await env.DB.prepare("UPDATE verification_challenges SET attempts=attempts+1 WHERE id=? AND consumed_at IS NULL AND attempts<5").bind(row.id).run();
     return false;
@@ -405,19 +411,26 @@ async function performBackup(env, triggerType, sendEmail = true) {
   }
 }
 
-const PASSWORD_HASH_ITERATIONS = 100_000;
+const PASSWORD_HASH_ITERATIONS = 310_000;
+const MIN_PASSWORD_HASH_ITERATIONS = 100_000;
 
-async function hashPassword(password, salt = crypto.getRandomValues(new Uint8Array(16))) {
+async function hashPassword(password, salt = crypto.getRandomValues(new Uint8Array(16)), iterations = PASSWORD_HASH_ITERATIONS) {
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PASSWORD_HASH_ITERATIONS }, material, 256);
-  return `pbkdf2$${PASSWORD_HASH_ITERATIONS}$${encodeBase64Url(salt)}$${encodeBase64Url(new Uint8Array(bits))}`;
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, material, 256);
+  return `pbkdf2$${iterations}$${encodeBase64Url(salt)}$${encodeBase64Url(new Uint8Array(bits))}`;
 }
 
 async function verifyPassword(password, encoded) {
   const [algorithm, iterations, salt, expected] = String(encoded || "").split("$");
-  if (algorithm !== "pbkdf2" || iterations !== String(PASSWORD_HASH_ITERATIONS) || !salt || !expected) return false;
-  const actual = await hashPassword(password, decodeBase64Url(salt));
+  const rounds=Number.parseInt(iterations,10);
+  if (algorithm !== "pbkdf2" || !Number.isInteger(rounds) || rounds < MIN_PASSWORD_HASH_ITERATIONS || rounds > 1_000_000 || !salt || !expected) return false;
+  const actual = await hashPassword(password, decodeBase64Url(salt), rounds);
   return timingSafeEqual(actual, encoded);
+}
+
+function passwordHashNeedsUpgrade(encoded) {
+  const rounds=Number.parseInt(String(encoded||"").split("$")[1],10);
+  return !Number.isInteger(rounds)||rounds<PASSWORD_HASH_ITERATIONS;
 }
 
 async function getAuthConfig(env) {
@@ -515,6 +528,7 @@ async function handleAuth(request, env, url) {
   const input = await bodyJson(request);
   const username = cleanText(input.username, 100);
   const password = typeof input.password === "string" ? input.password.slice(0, 300) : "";
+  if (!await consumeNamedRateLimit(env,"admin-login-account",username||"empty",8,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
   const config = await getAuthConfig(env);
   if (!config.username || !await credentialsMatch(username, password, config)) {
     return json({ ok: false, error: "invalid_credentials" }, 401);
@@ -563,16 +577,21 @@ function randomToken(length = 12) {
   return encodeBase64Url(bytes).slice(0, length * 2);
 }
 
+function fukatisSessionSecret(env) {
+  return String(env.FUKATIS_SESSION_SECRET||"").length>=32 ? env.FUKATIS_SESSION_SECRET : "";
+}
+
 async function createFukatisToken(registration, env) {
   const payload = encodeBase64Url(JSON.stringify({ id: registration.id, track: registration.tracking_code, exp: Math.floor(Date.now() / 1000) + 7200 }));
-  return `${payload}.${encodeBase64Url(await hmac(`fukatis:${payload}`, env.ADMIN_SESSION_SECRET))}`;
+  return `${payload}.${encodeBase64Url(await hmac(`fukatis:${payload}`, fukatisSessionSecret(env)))}`;
 }
 
 async function registrationFromToken(token, env) {
-  if (!env.ADMIN_SESSION_SECRET || !token) return null;
+  const secret=fukatisSessionSecret(env);
+  if (!secret || !token) return null;
   const [payload, signature] = String(token).split(".");
   if (!payload || !signature) return null;
-  const expected = encodeBase64Url(await hmac(`fukatis:${payload}`, env.ADMIN_SESSION_SECRET));
+  const expected = encodeBase64Url(await hmac(`fukatis:${payload}`, secret));
   if (!timingSafeEqual(signature, expected)) return null;
   try {
     const data = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
@@ -584,20 +603,22 @@ async function registrationFromToken(token, env) {
 
 async function createFukatisUserSession(registration, env) {
   const payload = encodeBase64Url(JSON.stringify({ id: registration.id, username: registration.username, ver: Number(registration.session_version || 1), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS }));
-  return `${payload}.${encodeBase64Url(await hmac(`fukatis-user:${payload}`, env.ADMIN_SESSION_SECRET))}`;
+  return `${payload}.${encodeBase64Url(await hmac(`fukatis-user:${payload}`, fukatisSessionSecret(env)))}`;
 }
 
 async function currentFukatisUser(request, env) {
+  const secret=fukatisSessionSecret(env);
   const token = cookieValue(request, FUKATIS_SESSION_COOKIE);
   const [payload, signature] = String(token || "").split(".");
-  if (!payload || !signature || !env.ADMIN_SESSION_SECRET) return null;
-  const expected = encodeBase64Url(await hmac(`fukatis-user:${payload}`, env.ADMIN_SESSION_SECRET));
+  if (!payload || !signature || !secret) return null;
+  const expected = encodeBase64Url(await hmac(`fukatis-user:${payload}`, secret));
   if (!timingSafeEqual(signature, expected)) return null;
   try {
     const data = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
     if (!data.id || Number(data.exp) <= Math.floor(Date.now() / 1000)) return null;
     const row = await env.DB.prepare("SELECT * FROM fukatis_registrations WHERE id=? AND username=? LIMIT 1").bind(Number(data.id), String(data.username)).first();
-    return row && Number(row.session_version || 1) === Number(data.ver || 1) ? row : null;
+    if (!row || Number(row.session_version || 1) !== Number(data.ver || 1)) return null;
+    return ["pending_verification","rejected"].includes(row.status) ? null : row;
   } catch { return null; }
 }
 
@@ -607,7 +628,7 @@ function fukatisUserCookie(token, maxAge = SESSION_TTL_SECONDS) {
 
 async function getFukatisAdminConfig(env) {
   const fallback = { username:env.FUKATIS_ADMIN_USERNAME||"",passwordHash:env.FUKATIS_ADMIN_PASSWORD_HASH||"",version:"env-1" };
-  if (fallback.username && /^pbkdf2\$100000\$[^$]+\$[^$]+$/.test(fallback.passwordHash)) return fallback;
+  if (fallback.username && /^pbkdf2\$\d{6,7}\$[^$]+\$[^$]+$/.test(fallback.passwordHash)) return fallback;
   try {
     const result = await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('fukatis_admin_username','fukatis_admin_password_hash','fukatis_admin_auth_version')").all();
     const values = Object.fromEntries((result.results||[]).map((row)=>[row.key,row.value]));
@@ -618,15 +639,16 @@ async function getFukatisAdminConfig(env) {
 
 async function createFukatisAdminSession(config, env) {
   const payload=encodeBase64Url(JSON.stringify({sub:config.username,ver:config.version,exp:Math.floor(Date.now()/1000)+SESSION_TTL_SECONDS}));
-  return `${payload}.${encodeBase64Url(await hmac(`saman-admin:${payload}`,env.ADMIN_SESSION_SECRET))}`;
+  return `${payload}.${encodeBase64Url(await hmac(`saman-admin:${payload}`,fukatisSessionSecret(env)))}`;
 }
 
 async function isFukatisAdminAuthenticated(request, env) {
+  const secret=fukatisSessionSecret(env);
   const token=cookieValue(request,FUKATIS_ADMIN_SESSION_COOKIE);
   const [payload,signature]=String(token||"").split(".");
-  if(!payload||!signature||!env.ADMIN_SESSION_SECRET)return false;
+  if(!payload||!signature||!secret)return false;
   try{
-    const expected=encodeBase64Url(await hmac(`saman-admin:${payload}`,env.ADMIN_SESSION_SECRET));
+    const expected=encodeBase64Url(await hmac(`saman-admin:${payload}`,secret));
     if(!timingSafeEqual(signature,expected))return false;
     const data=JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
     const config=await getFukatisAdminConfig(env);
@@ -651,9 +673,11 @@ async function putPrivateDocument(env, prefix, kind, file, maxSize = 5_000_000) 
   const extension = safeExtension(file);
   if (!extension) throw new Error("invalid_document_type");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const valid = (extension === "jpg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[bytes.length-2] === 0xff && bytes[bytes.length-1] === 0xd9) ||
-    (extension === "png" && bytes.slice(0,8).every((value,index)=>value === [137,80,78,71,13,10,26,10][index])) ||
-    (extension === "pdf" && new TextDecoder().decode(bytes.slice(0,5)) === "%PDF-");
+  const pngEnd=[0,0,0,0,73,69,78,68,174,66,96,130];
+  const pdfText=extension==="pdf"?new TextDecoder("latin1").decode(bytes):"";
+  const valid = (extension === "jpg" && bytes.length>=128 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[bytes.length-2] === 0xff && bytes[bytes.length-1] === 0xd9) ||
+    (extension === "png" && bytes.length>=64 && bytes.slice(0,8).every((value,index)=>value === [137,80,78,71,13,10,26,10][index]) && bytes.slice(-12).every((value,index)=>value===pngEnd[index])) ||
+    (extension === "pdf" && bytes.length>=128 && pdfText.startsWith("%PDF-") && /%%EOF\s*$/.test(pdfText) && !/\/(?:JavaScript|JS|Launch|EmbeddedFile)\b/i.test(pdfText));
   if (!valid) throw new Error("invalid_document_content");
   const key = `registrations/${prefix}/${kind}.${extension}`;
   await env.FUKATIS_DOCUMENTS.put(key, bytes, { metadata: { contentType: file.type, kind } });
@@ -763,7 +787,7 @@ async function handleFukatisApi(request, env, url) {
 
   if (url.pathname === "/api/fukatis/admin-summary" && request.method === "GET") {
     const [registrations, inventory, transactions, events, contracts, licenseCodes, settings] = await Promise.all([
-      env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,verified_at,signed_at,admin_notes,created_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all(),
+      env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all(),
       env.DB.prepare("SELECT code,label,area_m2,deposit_toman,capacity,reserved,(capacity-reserved) available FROM fukatis_property_inventory ORDER BY code").all(),
       env.DB.prepare("SELECT p.id,p.provider,p.amount_rial,p.status,p.reference_id,p.created_at,r.full_name,r.username FROM payment_transactions p JOIN fukatis_registrations r ON r.id=p.registration_id ORDER BY p.id DESC LIMIT 100").all(),
       env.DB.prepare("SELECT date(created_at) day,COUNT(*) total FROM fukatis_registrations WHERE created_at>=datetime('now','-13 days') GROUP BY date(created_at) ORDER BY day").all(),
@@ -822,11 +846,12 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/login" && request.method === "POST") {
-    if (!env.ADMIN_SESSION_SECRET) return json({ ok:false, error:"auth_not_configured" }, 503, NO_STORE);
+    if (!fukatisSessionSecret(env)) return json({ ok:false, error:"auth_not_configured" }, 503, NO_STORE);
     if (!await consumeRateLimit(env, request, "fukatis-login", 8, 600)) return json({ ok:false, error:"too_many_attempts" }, 429, NO_STORE);
     const input = await bodyJson(request);
     const username = cleanText(input.username, 60);
     const password = String(input.password || "").slice(0, 128);
+    if (!await consumeNamedRateLimit(env,"fukatis-login-account",username||"empty",12,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
     const adminConfig = await getFukatisAdminConfig(env);
     if (adminConfig.username && await credentialsMatch(username,password,adminConfig)) {
       const session = await createFukatisAdminSession(adminConfig,env);
@@ -834,6 +859,9 @@ async function handleFukatisApi(request, env, url) {
     }
     const registration = await env.DB.prepare("SELECT * FROM fukatis_registrations WHERE username=? LIMIT 1").bind(username).first();
     if (!registration || !await verifyPassword(password, registration.password_hash)) return json({ ok: false, error: "invalid_credentials" }, 401);
+    if (registration.status === "pending_verification") return json({ ok:false,error:"verification_required" },403,NO_STORE);
+    if (registration.status === "rejected") return json({ ok:false,error:"account_rejected" },403,NO_STORE);
+    if(passwordHashNeedsUpgrade(registration.password_hash))await env.DB.prepare("UPDATE fukatis_registrations SET password_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(await hashPassword(password),registration.id).run();
     const session = await createFukatisUserSession(registration, env);
     return json({ ok: true, role:"user", user: safeFukatisUser(registration) }, 200, { "set-cookie": fukatisUserCookie(session) });
   }
@@ -872,6 +900,7 @@ async function handleFukatisApi(request, env, url) {
     const code = normalizeDigits(input.code).replace(/\D/g, "");
     if (password.length < 10 || !/[A-Za-z]/.test(password) || !/\d/.test(password) || !/^\d{6}$/.test(code)) return json({ ok:false, error:"invalid_password_or_code" }, 422, NO_STORE);
     const row = await env.DB.prepare("SELECT id FROM fukatis_registrations WHERE username=? LIMIT 1").bind(username).first();
+    if (row && !await consumeNamedRateLimit(env,"password-reset-account",row.id,8,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
     if (!row || !await consumeChallenge(env, "password_reset", row.id, code)) return json({ ok:false, error:"verification_failed" }, 422, NO_STORE);
     await env.DB.prepare("UPDATE fukatis_registrations SET password_hash=?,session_version=session_version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(await hashPassword(password), row.id).run();
     return json({ ok:true }, 200, { ...NO_STORE, "set-cookie":fukatisUserCookie("",0) });
@@ -879,6 +908,7 @@ async function handleFukatisApi(request, env, url) {
 
   if (url.pathname === "/api/fukatis/register" && request.method === "POST") {
     if (!await smsConfigured(env)) return json({ ok:false, error:"sms_not_configured" }, 503, NO_STORE);
+    if (!fukatisSessionSecret(env)) return json({ok:false,error:"auth_not_configured"},503,NO_STORE);
     if (!await consumeRateLimit(env, request, "fukatis-register", 3, 3600)) return json({ ok:false, error:"too_many_attempts" }, 429, NO_STORE);
     const size = Number(request.headers.get("content-length") || 0);
     if (size > 11_000_000) return json({ ok: false, error: "payload_too_large" }, 413);
@@ -913,13 +943,17 @@ async function handleFukatisApi(request, env, url) {
         .bind(tracking, fullName, phone, username, passwordHash, nationalId, licenseNumber, propertyType, property.label, bankLoan, identityKey, licenseKey).run();
       registrationId = Number(result.meta?.last_row_id || 0);
       const registration = { id: registrationId, tracking_code: tracking };
+      const continuationToken = await createFukatisToken(registration, env);
       await issueChallenge(env, "registration", registration.id, phone);
-      return json({ ok: true, token: await createFukatisToken(registration, env), phone: `${phone.slice(0, 4)}***${phone.slice(-4)}` }, 201);
+      return json({ ok: true, token: continuationToken, phone: `${phone.slice(0, 4)}***${phone.slice(-4)}` }, 201);
     } catch (error) {
       if (identityKey) await env.FUKATIS_DOCUMENTS?.delete(identityKey);
       if (licenseKey) await env.FUKATIS_DOCUMENTS?.delete(licenseKey);
-      if (registrationId) await env.DB.prepare("DELETE FROM fukatis_registrations WHERE id=? AND status='pending_verification'").bind(registrationId).run();
-      if (["storage_unavailable", "invalid_document", "invalid_document_type", "invalid_document_content", "sms_not_configured", "sms_delivery_failed"].includes(error?.message)) return json({ ok: false, error: error.message }, error.message.startsWith("sms_") ? 503 : 422);
+      if (registrationId) await env.DB.batch([
+        env.DB.prepare("DELETE FROM verification_challenges WHERE purpose='registration' AND subject_id=?").bind(String(registrationId)),
+        env.DB.prepare("DELETE FROM fukatis_registrations WHERE id=? AND status='pending_verification'").bind(registrationId),
+      ]);
+      if (["storage_unavailable", "invalid_document", "invalid_document_type", "invalid_document_content", "sms_not_configured", "sms_delivery_failed", "auth_not_configured"].includes(error?.message)) return json({ ok: false, error: error.message }, error.message.startsWith("sms_")||error.message==="auth_not_configured" ? 503 : 422);
       throw error;
     }
   }
@@ -929,11 +963,23 @@ async function handleFukatisApi(request, env, url) {
     const input = await bodyJson(request);
     const registration = await registrationFromToken(input.token, env);
     if (!registration) return json({ ok: false, error: "invalid_registration_token" }, 401);
+    if (!await consumeNamedRateLimit(env,"fukatis-verify-account",registration.id,8,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
     if (!["pending_verification", "verified"].includes(registration.status)) return json({ ok: false, error: "invalid_registration_state" }, 409);
     const code = normalizeDigits(input.code).replace(/\D/g, "");
     if (!/^\d{6}$/.test(code) || !await consumeChallenge(env, "registration", registration.id, code)) return json({ ok: false, error: "verification_failed" }, 422);
     await env.DB.prepare("UPDATE fukatis_registrations SET status='verified',verified_at=COALESCE(verified_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(registration.id).run();
     return json({ ok: true, tracking_code: registration.tracking_code, property_label: registration.property_label });
+  }
+
+  if (url.pathname === "/api/fukatis/verify/resend" && request.method === "POST") {
+    if (!await smsConfigured(env)) return json({ok:false,error:"sms_not_configured"},503,NO_STORE);
+    if (!await consumeRateLimit(env,request,"fukatis-resend",3,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
+    const input=await bodyJson(request),registration=await registrationFromToken(input.token,env);
+    if(!registration)return json({ok:false,error:"invalid_registration_token"},401,NO_STORE);
+    if(registration.status!=="pending_verification")return json({ok:false,error:"invalid_registration_state"},409,NO_STORE);
+    if(!await consumeNamedRateLimit(env,"fukatis-resend-account",registration.id,3,900))return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
+    await issueChallenge(env,"registration",registration.id,registration.phone);
+    return json({ok:true},200,NO_STORE);
   }
 
   if (url.pathname === "/api/fukatis/finalize" && request.method === "POST") {
@@ -968,15 +1014,28 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/registrations" && request.method === "GET") {
-    const result = await env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,verified_at,signed_at,admin_notes,created_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all();
+    const result = await env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all();
     return json({ ok: true, data: (result.results || []).map(row => ({...row,national_id:`******${String(row.national_id).slice(-4)}`})) });
   }
 
   const registrationMatch = url.pathname.match(/^\/api\/fukatis\/registrations\/(\d+)$/);
   if (registrationMatch && request.method === "PATCH") {
     const input = await bodyJson(request);
-    const status = ["pending_verification", "verified", "completed", "reviewing", "approved", "rejected"].includes(input.status) ? input.status : "reviewing";
-    await env.DB.prepare("UPDATE fukatis_registrations SET status=?,admin_notes=COALESCE(?,admin_notes),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(status, input.admin_notes === undefined ? null : cleanText(input.admin_notes, 1200), Number(registrationMatch[1])).run();
+    const allowedStatuses = ["pending_verification", "verified", "completed", "reviewing", "approved", "rejected"];
+    const allowedDocumentStatuses = ["pending", "approved", "rejected"];
+    const hasStatus = Object.prototype.hasOwnProperty.call(input,"status");
+    const hasDocumentStatus = Object.prototype.hasOwnProperty.call(input,"document_review_status");
+    const hasNotes = Object.prototype.hasOwnProperty.call(input,"admin_notes");
+    if (hasStatus && !allowedStatuses.includes(input.status)) return json({ok:false,error:"invalid_status"},422,NO_STORE);
+    if (hasDocumentStatus && !allowedDocumentStatuses.includes(input.document_review_status)) return json({ok:false,error:"invalid_document_review_status"},422,NO_STORE);
+    if (!hasStatus && !hasDocumentStatus && !hasNotes) return json({ok:false,error:"empty_update"},422,NO_STORE);
+    const id=Number(registrationMatch[1]),notes=hasNotes?cleanText(input.admin_notes,1200):null;
+    let result;
+    if(hasStatus&&hasDocumentStatus)result=await env.DB.prepare("UPDATE fukatis_registrations SET status=?,document_review_status=?,admin_notes=COALESCE(?,admin_notes),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(input.status,input.document_review_status,notes,id).run();
+    else if(hasStatus)result=await env.DB.prepare("UPDATE fukatis_registrations SET status=?,admin_notes=COALESCE(?,admin_notes),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(input.status,notes,id).run();
+    else if(hasDocumentStatus)result=await env.DB.prepare("UPDATE fukatis_registrations SET document_review_status=?,admin_notes=COALESCE(?,admin_notes),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(input.document_review_status,notes,id).run();
+    else result=await env.DB.prepare("UPDATE fukatis_registrations SET admin_notes=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(notes,id).run();
+    if(!Number(result.meta?.changes))return json({ok:false,error:"not_found"},404,NO_STORE);
     return json({ ok: true });
   }
 
@@ -1069,10 +1128,20 @@ async function dashboardStats(env) {
 async function handleApi(request, env, url) {
   if (!env.DB) return json({ ok: false, error: "database_unavailable" }, 503);
   const supportChatRequest=url.pathname==="/api/support-chat",supportCors=supportChatRequest?supportChatCors(request):null;
+  const backupCronRequest=url.pathname==="/api/internal/daily-backup"&&request.method==="POST";
   if(supportChatRequest&&request.method==="OPTIONS")return supportCors?new Response(null,{status:204,headers:supportCors}):json({ok:false,error:"invalid_origin"},403);
-  if (!sameOrigin(request) && !(supportChatRequest&&supportCors)) return json({ ok: false, error: "invalid_origin" }, 403);
+  if (!sameOrigin(request) && !(supportChatRequest&&supportCors) && !backupCronRequest) return json({ ok: false, error: "invalid_origin" }, 403);
   seedReady ||= ensureSeedData(env).catch((error) => { seedReady = undefined; throw error; });
   await seedReady;
+
+  if(backupCronRequest){
+    const configured=String(env.BACKUP_CRON_SECRET||""),provided=String(request.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
+    if(configured.length<32||!timingSafeEqual(provided,configured))return json({ok:false,error:"authentication_required"},401,NO_STORE);
+    const settings=await readExternalServiceRow(env);
+    if(!Number(settings.backup_daily_enabled||0))return json({ok:false,error:"backup_not_configured"},503,NO_STORE);
+    const result=await performBackup(env,"paas-cron",true);
+    return json({ok:true,run_id:result.runId},200,NO_STORE);
+  }
 
   if (url.pathname === "/api/support-chat" && request.method === "POST") {
     if (!await consumeRateLimit(env,request,"support-chat",12,600)) return json({ok:false,error:"rate_limited"},429,{...NO_STORE,...supportCors});
@@ -1136,7 +1205,8 @@ async function handleApi(request, env, url) {
 
   if (url.pathname === "/api/health" && request.method === "GET") {
     const probe = await env.DB.prepare("SELECT 1 AS healthy").first();
-    return json({ ok: probe?.healthy === 1, database:probe?.healthy === 1 ? "connected" : "unavailable" });
+    const storageMode=env.RUNTIME_STORAGE_MODE||"managed",singleReplica=env.RUNTIME_SINGLE_REPLICA||"managed";
+    return json({ ok: probe?.healthy === 1, database:probe?.healthy === 1 ? "connected" : "unavailable", storage:storageMode, single_replica:singleReplica, production_ready:storageMode!=="ephemeral-default"&&singleReplica!=="unconfirmed" });
   }
 
   if (url.pathname === "/api/dashboard/stats" && request.method === "GET") {
