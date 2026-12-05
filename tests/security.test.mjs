@@ -35,6 +35,8 @@ test("public security and crawler controls exist", () => {
   assert.match(server, /BreadcrumbList/);
   assert.match(server, /sitemap-videos\.xml/);
   assert.match(publicHome, /name="msvalidate\.01" content="FAAF05565B22A22287E0C11C0272659B"/);
+  assert.match(publicHome, /referrerpolicy="origin" target="_blank" rel="noopener" href="https:\/\/trustseal\.enamad\.ir\/\?id=8100617&amp;Code=/);
+  assert.doesNotMatch(publicHome, /noopener noreferrer[^>]+trustseal\.enamad\.ir/);
 });
 
 test("Node hosting compresses eligible responses without compressing ranges", () => {
