@@ -141,7 +141,8 @@ test("support assistant is server-side, scoped and rate limited", () => {
   assert.match(server, /تنها منبع حقیقت شما/);
   assert.match(server, /buildSupportSiteContext/);
   assert.match(server, /WHERE status='published' AND body<>''/);
-  assert.match(server, /در حال به روزرسانی است/);
+  assert.match(server, /پنج معاونت فنی، حقوقی، فناوری، بازرگانی و اداری–مالی/);
+  assert.match(server, /نام اشخاص و اعضای هر واحد هنوز به‌صورت عمومی منتشر نشده است/);
   assert.match(supportClient, /const endpoint="\/api\/support-chat"/);
   assert.doesNotMatch(supportClient, /workers\.dev\/api\/support-chat/);
   assert.doesNotMatch(server, /CLOUDFLARE_AI_API_TOKEN\s*:/);

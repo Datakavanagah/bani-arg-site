@@ -137,7 +137,9 @@ test("Node production runtime completes registration, OTP, finalization, login a
 
     const chartChat=await request("/api/support-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"چارت سازمانی و اعضای تیم چه کسانی هستند؟",history:[]})});
     await expectStatus(chartChat,200);
-    assert.match((await chartChat.json()).data.answer,/در حال به‌روزرسانی/);
+    const chartAnswer=(await chartChat.json()).data.answer;
+    assert.match(chartAnswer,/پنج معاونت/);
+    assert.match(chartAnswer,/نام اشخاص.*منتشر نشده/);
 
     const newsChat=await request("/api/support-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"آخرین اخبار پروژه چیست؟",history:[]})});
     await expectStatus(newsChat,200);

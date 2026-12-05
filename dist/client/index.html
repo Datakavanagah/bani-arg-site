@@ -312,12 +312,59 @@
   <dialog class="organization-dialog" id="organization-chart" aria-labelledby="organization-title">
     <div class="organization-shell">
       <div class="organization-head">
-        <div><p class="section-kicker">ساختار اجرایی</p><h2 id="organization-title">چارت سازمانی بانی ارگ</h2></div>
+        <div><p class="section-kicker">ساختار یکپارچه کسب‌وکار</p><h2 id="organization-title">چارت سازمانی بانی ارگ مشاغل</h2><p class="organization-intro" id="organization-description">شبکه مدیریت، معاونت‌های تخصصی و پروژه‌های راهبردی شرکت</p></div>
         <button class="organization-close" type="button" aria-label="بستن چارت سازمانی">×</button>
       </div>
-      <div class="organization-updating" role="status">
-        <p>در حال به‌روزرسانی</p>
-      </div>
+      <section class="organization-map" aria-describedby="organization-description">
+        <div class="org-projects-ribbon"><span>سبد راهبردی</span><strong>پروژه‌های شرکت</strong></div>
+        <svg class="org-connectors" viewBox="0 0 1100 900" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="orgLine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5b62d"/><stop offset=".48" stop-color="#46dfce"/><stop offset="1" stop-color="#2580d8"/></linearGradient>
+            <filter id="orgGlow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <circle class="org-orbit-line" cx="550" cy="430" r="342"/>
+          <circle class="org-orbit-line secondary" cx="550" cy="430" r="280"/>
+          <g class="org-branch-lines" filter="url(#orgGlow)">
+            <path d="M550 430 L550 205"/><path d="M550 430 L830 330"/><path d="M550 430 L745 620"/><path d="M550 430 L355 620"/><path d="M550 430 L270 330"/><path d="M550 430 L550 620"/>
+          </g>
+          <g class="org-pulse-points"><circle cx="550" cy="205" r="6"/><circle cx="830" cy="330" r="6"/><circle cx="745" cy="620" r="6"/><circle cx="355" cy="620" r="6"/><circle cx="270" cy="330" r="6"/><circle cx="550" cy="620" r="6"/></g>
+        </svg>
+
+        <div class="org-core" role="group" aria-label="مدیریت ارشد"><span>مرکز راهبری</span><strong>مدیرعامل</strong><small>راهبری و تصمیم‌سازی</small></div>
+        <div class="org-advisors"><span>حلقه تخصصی</span><strong>تیم مشاوران</strong></div>
+
+        <article class="org-division org-technical">
+          <div class="org-division-title"><span>۰۱</span><h3>معاونت فنی</h3></div>
+          <ul><li>دفتر فنی</li><li>مدیر پروژه</li><li>طراحی و محاسبات</li><li>تدارکات و انبار</li><li>متره و برآورد</li><li>HSE</li></ul>
+        </article>
+        <article class="org-division org-legal">
+          <div class="org-division-title"><span>۰۲</span><h3>معاونت حقوقی</h3></div>
+          <ul><li>امور پیمان و قراردادها</li><li>کارشناس حقوقی</li><li>کارشناس املاک</li><li>مستندسازی</li></ul>
+        </article>
+        <article class="org-division org-technology">
+          <div class="org-division-title"><span>۰۳</span><h3>معاونت فناوری</h3></div>
+          <ul><li>هوش مصنوعی</li><li>فناوری اطلاعات</li><li>آمار و ساماندهی</li><li>ارتباطات</li><li>روابط عمومی</li></ul>
+        </article>
+        <article class="org-division org-commerce">
+          <div class="org-division-title"><span>۰۴</span><h3>معاونت بازرگانی</h3></div>
+          <ul><li>توسعه</li><li>خرید و فروش پروژه</li><li>سرمایه‌گذاری خارجی</li><li>سرمایه‌گذاری داخلی</li><li>املاک و مستغلات</li></ul>
+        </article>
+        <article class="org-division org-administration">
+          <div class="org-division-title"><span>۰۵</span><h3>معاونت اداری–مالی</h3></div>
+          <ul><li>اداری</li><li>پرسنلی</li><li>حسابداری</li><li>دبیرخانه</li></ul>
+        </article>
+
+        <aside class="org-projects" aria-label="پروژه‌های راهبردی شرکت">
+          <ul>
+            <li class="org-project project-workers"><span>ساماندهی</span><strong>کارگران ساختمانی</strong></li>
+            <li class="org-project project-network"><span>شبکه ملی</span><strong>زنجیره‌سازی مجتمع‌های صنفی</strong></li>
+            <li class="org-project project-trades"><span>سامانه جامع</span><strong>صنوف مزاحم اراک</strong></li>
+            <li class="org-project project-saman"><span>زیرساخت صنفی</span><strong>مجتمع صنفی سامان</strong></li>
+            <li class="org-project project-auto"><span>اکوسیستم جامع</span><strong>خدمات خودرویی</strong></li>
+            <li class="org-project project-logistics"><span>پایش هوشمند</span><strong>شهری و لجستیک</strong></li>
+          </ul>
+        </aside>
+      </section>
     </div>
   </dialog>
 
