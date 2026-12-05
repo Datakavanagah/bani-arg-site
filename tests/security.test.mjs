@@ -25,6 +25,12 @@ test("registration verification no longer uses national id digits", () => {
   assert.match(register, /code\.length!==6/);
 });
 
+test("registration form explains every expected document and license failure", () => {
+  assert.match(register, /invalid_license_code:'شماره جواز/);
+  assert.match(register, /invalid_document_content:'محتوای یکی از مدارک/);
+  assert.match(register, /internal_error:'در پردازش ثبت‌نام/);
+});
+
 test("public security and crawler controls exist", () => {
   assert.match(server, /strict-transport-security/);
   assert.match(server, /content-security-policy/);
