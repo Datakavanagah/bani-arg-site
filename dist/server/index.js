@@ -411,6 +411,15 @@ async function performBackup(env, triggerType, sendEmail = true) {
   }
 }
 
+async function performScheduledBackup(env, triggerType) {
+  const settings = await readExternalServiceRow(env);
+  if (!Number(settings.backup_daily_enabled || 0)) return { skipped: true, reason: "backup_not_configured" };
+  const existing = await env.DB.prepare("SELECT id FROM backup_runs WHERE status='success' AND email_sent=1 AND trigger_type IN ('cron','paas-cron','node-cron') AND date(started_at)=date('now') ORDER BY id DESC LIMIT 1").first();
+  if (existing?.id) return { skipped: true, runId: Number(existing.id) };
+  const result = await performBackup(env, triggerType, true);
+  return { skipped: false, runId: result.runId };
+}
+
 const PASSWORD_HASH_ITERATIONS = 310_000;
 const MIN_PASSWORD_HASH_ITERATIONS = 100_000;
 
@@ -1137,10 +1146,9 @@ async function handleApi(request, env, url) {
   if(backupCronRequest){
     const configured=String(env.BACKUP_CRON_SECRET||""),provided=String(request.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
     if(configured.length<32||!timingSafeEqual(provided,configured))return json({ok:false,error:"authentication_required"},401,NO_STORE);
-    const settings=await readExternalServiceRow(env);
-    if(!Number(settings.backup_daily_enabled||0))return json({ok:false,error:"backup_not_configured"},503,NO_STORE);
-    const result=await performBackup(env,"paas-cron",true);
-    return json({ok:true,run_id:result.runId},200,NO_STORE);
+    const result=await performScheduledBackup(env,"paas-cron");
+    if(result.reason==="backup_not_configured")return json({ok:false,error:"backup_not_configured"},503,NO_STORE);
+    return json({ok:true,run_id:result.runId,skipped:result.skipped},200,NO_STORE);
   }
 
   if (url.pathname === "/api/support-chat" && request.method === "POST") {
@@ -1562,9 +1570,8 @@ export default {
   async scheduled(controller, env, context) {
     context.waitUntil((async()=>{
       try {
-        const settings=await readExternalServiceRow(env);
-        if(!Number(settings.backup_daily_enabled||0))return;
-        await performBackup(env,"cron",true);
+        const triggerType=controller?.cron==="node-daily-backup"?"node-cron":"cron";
+        await performScheduledBackup(env,triggerType);
       } catch(error) {
         console.error("scheduled_backup_failed",sanitizedError(error));
       }

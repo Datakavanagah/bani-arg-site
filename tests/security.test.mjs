@@ -101,6 +101,9 @@ test("external API keys are encrypted and never returned by the settings seriali
 test("daily backup uses a Cron Trigger, encrypted envelope and a database lock", () => {
   assert.match(wrangler, /crons\s*=\s*\["30 0 \* \* \*"\]/);
   assert.match(server, /async scheduled\(/);
+  assert.match(server, /performScheduledBackup/);
+  assert.match(nodeRuntime, /scheduleDailyBackup/);
+  assert.match(nodeRuntime, /startup-catch-up/);
   assert.match(server, /bani-arg-encrypted-backup/);
   assert.match(server, /INSERT OR IGNORE INTO backup_locks/);
 });

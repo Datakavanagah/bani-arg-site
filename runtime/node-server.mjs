@@ -51,19 +51,56 @@ const server = createServer(async (request, response) => {
   }
 });
 
+let dailyBackupTimer;
+
 server.requestTimeout = 30_000;
 server.headersTimeout = 35_000;
 server.keepAliveTimeout = 5_000;
-server.listen(port, host, () => console.log(`bani-arg-site listening on http://${host}:${port}`));
+server.listen(port, host, () => {
+  console.log(`bani-arg-site listening on http://${host}:${port}`);
+  scheduleDailyBackup();
+  const catchUpTimer=setTimeout(() => triggerDailyBackup("startup-catch-up"),15_000);
+  catchUpTimer.unref();
+});
 
 for (const signal of ["SIGTERM", "SIGINT"]) {
   process.once(signal, () => {
+    if (dailyBackupTimer) clearTimeout(dailyBackupTimer);
     server.close(() => {
       sqlite.close();
       process.exit(0);
     });
     setTimeout(() => process.exit(1), 10_000).unref();
   });
+}
+
+function millisecondsUntilNextBackup(now = new Date()) {
+  const next = new Date(now);
+  next.setUTCHours(0, 30, 0, 0);
+  if (next <= now) next.setUTCDate(next.getUTCDate() + 1);
+  return next.getTime() - now.getTime();
+}
+
+function scheduleDailyBackup() {
+  dailyBackupTimer=setTimeout(async()=>{
+    await triggerDailyBackup("daily-schedule");
+    scheduleDailyBackup();
+  },millisecondsUntilNextBackup());
+  dailyBackupTimer.unref();
+}
+
+async function triggerDailyBackup(source) {
+  const pending=[];
+  try {
+    await worker.scheduled(
+      { scheduledTime:Date.now(),cron:"node-daily-backup",source },
+      env,
+      { waitUntil(task){ pending.push(Promise.resolve(task)); } },
+    );
+    await Promise.all(pending);
+  } catch (error) {
+    console.error("node_daily_backup_failed",source,safeError(error));
+  }
 }
 
 function parsePort(value) {
