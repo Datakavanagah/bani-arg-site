@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/admin/admin.css?v=20261129-align-1">
+  <link rel="stylesheet" href="/admin/admin.css?v=20261206-responsive-icons-1">
   <link rel="stylesheet" href="/admin/branding.css?v=20261001-2">
 </head>
 <body>
@@ -42,10 +42,10 @@
 
     <main class="dashboard-main">
       <header class="dashboard-header">
-        <button class="mobile-sidebar-toggle" type="button" aria-label="نمایش منوی داشبورد" aria-expanded="false">☰</button>
+        <button class="mobile-sidebar-toggle" type="button" aria-label="نمایش منوی داشبورد" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
         <div><p id="view-eyebrow">داشبورد مدیریت</p><h1 id="view-title">نمای کلی سازمان</h1></div>
         <div class="header-actions">
-          <button class="icon-button" id="refresh-button" type="button" aria-label="به‌روزرسانی اطلاعات">↻</button>
+          <button class="icon-button" id="refresh-button" type="button" aria-label="به‌روزرسانی اطلاعات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6v5h-5"/><path d="M18.5 9A7 7 0 1 0 19 15"/></svg></button>
           <button class="logout-button" id="logout-button" type="button">خروج امن</button>
           <div class="admin-profile"><span>مدیر</span><i><img src="../assets/favicon.png" alt="" width="1254" height="1254"></i></div>
         </div>
@@ -206,7 +206,7 @@
 
   <dialog class="modal" id="project-modal">
     <form method="dialog" id="project-form">
-      <div class="modal-head"><div><p>مدیریت پروژه</p><h2 id="project-modal-title">پروژه جدید</h2></div><button class="modal-close" type="button" data-close-project aria-label="بستن">×</button></div>
+      <div class="modal-head"><div><p>مدیریت پروژه</p><h2 id="project-modal-title">پروژه جدید</h2></div><button class="modal-close" type="button" data-close-project aria-label="بستن"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <input type="hidden" name="id">
       <div class="form-grid"><label>عنوان پروژه<input name="title" required maxlength="120"></label><label>کد پروژه<input name="code" required maxlength="40" dir="ltr"></label></div>
       <label>عنوان انگلیسی<input name="title_en" maxlength="100" dir="ltr"></label>
@@ -220,7 +220,7 @@
 
   <dialog class="modal" id="post-modal">
     <form method="dialog" id="post-form">
-      <div class="modal-head"><div><p>کتابخانه محتوا</p><h2 id="post-modal-title">محتوای جدید</h2></div><button class="modal-close" type="button" data-close-post aria-label="بستن">×</button></div>
+      <div class="modal-head"><div><p>کتابخانه محتوا</p><h2 id="post-modal-title">محتوای جدید</h2></div><button class="modal-close" type="button" data-close-post aria-label="بستن"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <input type="hidden" name="id">
       <label>عنوان<input name="title" required maxlength="180"></label>
       <label>خلاصه<textarea name="excerpt" required maxlength="700" rows="5"></textarea></label>

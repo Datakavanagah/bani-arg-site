@@ -15,7 +15,7 @@
   panel.innerHTML=`
     <header class="support-chat-head">
       <div class="support-chat-identity"><span class="support-chat-avatar">AI</span><div class="support-chat-title"><strong>دستیار بانی ارگ</strong><span>راهنمای پروژه و سامانه سامان</span></div></div>
-      <button class="support-chat-close" type="button" aria-label="بستن گفت‌وگو">×</button>
+      <button class="support-chat-close" type="button" aria-label="بستن گفت‌وگو"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </header>
     <div class="support-chat-body" aria-live="polite">
       <div class="support-chat-message assistant">سلام؛ درباره بانی ارگ، مجتمع صنفی سامان، ثبت‌نام، پیگیری پرونده و روند پروژه پاسخ می‌دهم.</div>
@@ -23,7 +23,7 @@
     </div>
     <form class="support-chat-form">
       <textarea name="message" maxlength="700" rows="1" required placeholder="سؤال خود را بنویسید…" aria-label="پیام شما"></textarea>
-      <button class="support-chat-send" type="submit" aria-label="ارسال پیام">←</button>
+      <button class="support-chat-send" type="submit" aria-label="ارسال پیام"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 16-8-5.5 16-3.1-6.1L4 12Z"/><path d="m11.4 13.9 3.2-3.2"/></svg></button>
       <p class="support-chat-privacy">اطلاعات محرمانه، رمز، کد تأیید یا اطلاعات بانکی ارسال نکنید. در حالت AI، متن پرسش برای تولید پاسخ به ارائه‌دهنده مدل ارسال می‌شود.</p>
     </form>`;
 

@@ -91,10 +91,10 @@
 .bani-video-button{
   position:relative;
   display:grid;
-  flex:0 0 34px;
+  flex:0 0 40px;
   place-items:center;
-  width:34px;
-  height:34px;
+  width:40px;
+  height:40px;
   padding:0;
   border:0;
   border-radius:9px;
@@ -137,7 +137,7 @@
     border-radius:14px;
     box-shadow:0 12px 28px rgba(5,19,46,.18);
   }
-  .bani-video-controls{right:6px;bottom:6px;left:6px;gap:6px;min-height:42px;padding:4px 6px;border-radius:10px}
-  .bani-video-button{flex-basis:32px;width:32px;height:32px}
+  .bani-video-controls{right:6px;bottom:6px;left:6px;gap:4px;min-height:48px;padding:4px;border-radius:10px}
+  .bani-video-button{flex-basis:40px;width:40px;height:40px}
   .bani-video-time{min-width:67px;font-size:.61rem}
 }
