@@ -67,12 +67,35 @@ navLinks.forEach((link) => link.addEventListener('click', (event) => {
 const organizationDialog = document.querySelector('#organization-chart');
 const organizationTrigger = document.querySelector('[data-dialog="organization"]');
 const organizationClose = organizationDialog?.querySelector('.organization-close');
+const organizationViewport = organizationDialog?.querySelector('.organization-viewport');
+const organizationMapWidth = 1290;
+const organizationMapHeight = 980;
+
+const fitOrganizationMap = () => {
+  const width = organizationViewport?.clientWidth || 0;
+  if (!width) return;
+  const scale = Math.min(1, width / organizationMapWidth);
+  const scaleValue = scale.toFixed(4);
+  if (organizationViewport.dataset.scale === scaleValue) return;
+  organizationViewport.dataset.scale = scaleValue;
+  organizationViewport.style.setProperty('--org-scale', scaleValue);
+  organizationViewport.style.height = `${Math.ceil(organizationMapHeight * scale)}px`;
+};
+
+const organizationResizeObserver = typeof ResizeObserver === 'function'
+  ? new ResizeObserver(fitOrganizationMap)
+  : null;
+if (organizationViewport) {
+  if (organizationResizeObserver) organizationResizeObserver.observe(organizationViewport);
+  else window.addEventListener('resize', fitOrganizationMap, { passive: true });
+}
 
 organizationTrigger?.addEventListener('click', (event) => {
   event.preventDefault();
   closeMenu();
   if (typeof organizationDialog?.showModal === 'function') organizationDialog.showModal();
   else organizationDialog?.setAttribute('open', '');
+  requestAnimationFrame(fitOrganizationMap);
 });
 organizationClose?.addEventListener('click', () => organizationDialog?.close());
 organizationDialog?.addEventListener('click', (event) => {
