@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/admin/admin.css?v=20261206-responsive-icons-1">
+  <link rel="stylesheet" href="/admin/admin.css?v=20261207-storage-health-1">
   <link rel="stylesheet" href="/admin/branding.css?v=20261001-2">
 </head>
 <body>
@@ -197,7 +197,8 @@
         <div class="system-grid">
           <article class="system-card"><div class="system-icon good">✓</div><div><span>فرانت‌اند</span><strong>فعال و پاسخ‌گو</strong><small>فایل‌های استاتیک و موشن‌ها بارگذاری شده‌اند.</small></div></article>
           <article class="system-card"><div class="system-icon good">✓</div><div><span>بک‌اند</span><strong id="backend-health">در حال بررسی</strong><small>سرویس API روی Worker اجرا می‌شود.</small></div></article>
-          <article class="system-card"><div class="system-icon good">✓</div><div><span>پایگاه داده</span><strong id="database-health">در حال بررسی</strong><small>داده‌های پروژه و سرنخ‌ها در D1 ذخیره می‌شوند.</small></div></article>
+          <article class="system-card"><div class="system-icon good">✓</div><div><span>پایگاه داده</span><strong id="database-health">در حال بررسی</strong><small>داده‌ها در D1 یا SQLite پایدار ذخیره می‌شوند.</small></div></article>
+          <article class="system-card" id="storage-health-card"><div class="system-icon" id="storage-health-icon">…</div><div><span>دیسک پایدار و فایل‌ها</span><strong id="storage-health">در حال بررسی</strong><small id="storage-health-detail">وضعیت Volume، فایل‌های کاربران و آمادگی Production بررسی می‌شود.</small></div></article>
         </div>
         <article class="panel endpoint-panel"><div class="panel-head"><div><p>مانیتورینگ</p><h3>آخرین بررسی سلامت</h3></div><button class="primary-action compact" id="health-check-button" type="button">بررسی دوباره</button></div><pre id="health-output">در انتظار پاسخ...</pre></article>
       </section>
@@ -234,6 +235,6 @@
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/admin/admin.js?v=20261129-3"></script>
+  <script src="/admin/admin.js?v=20261207-storage-health-1"></script>
 </body>
 </html>

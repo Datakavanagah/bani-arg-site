@@ -21,6 +21,22 @@ Runtime نود از SQLite و فایل‌سیستم محلی برای مدارک
 DATA_DIR=/data
 ```
 
+تنظیم متغیر به‌تنهایی کافی نیست. قبل از Deploy باید در پنل PaaS یک **Persistent Volume / Disk** بسازید و Mount Path آن را دقیقاً `/data` قرار دهید. سپس سه متغیر `DATA_DIR=/data`، `PERSISTENT_VOLUME_MOUNTED=true` و `PAAS_SINGLE_REPLICA=true` را ثبت کنید. مقدار `PERSISTENT_VOLUME_MOUNTED=true` را فقط بعد از مشاهده Mount فعال در پنل وارد کنید. از این نسخه به بعد، برنامه در حالت `NODE_ENV=production` بدون این تنظیمات اصلاً اجرا نمی‌شود تا به‌جای حذف خاموش اطلاعات، خطای واضح تنظیمات بدهد.
+
+پس از استقرار، پاسخ `GET /api/health` باید شامل مقادیر زیر باشد:
+
+```json
+{
+  "storage": "configured-data-dir",
+  "durable_storage": true,
+  "persistent_volume": "confirmed",
+  "single_replica": "confirmed",
+  "production_ready": true
+}
+```
+
+اگر `durable_storage` یا `production_ready` برابر `false` بود، ثبت‌نام واقعی را شروع نکنید. اگر در نسخه فعلی هنوز کاربر یا فایل مهمی وجود دارد، **پیش از Deploy بعدی** ابتدا فایل‌های دیتابیس و پوشه `objects` را از کانتینر فعلی به Volume منتقل یا بکاپ کامل تهیه کنید؛ دیپلوی جدید نمی‌تواند داده‌ای را که کانتینر قبلی از قبل حذف کرده بازیابی کند.
+
 اگر PaaS دیسک پایدار ارائه نمی‌کند، این Runtime برای محیط Production مناسب نیست؛ زیرا دیتابیس و مدارک پس از Deploy مجدد از بین می‌روند.
 
 فایل‌های زیر در `DATA_DIR` ساخته می‌شوند:

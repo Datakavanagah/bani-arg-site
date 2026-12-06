@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
-import { dirname, extname, join, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isIP } from "node:net";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
@@ -12,11 +12,28 @@ import worker from "../dist/server/index.js";
 const runtimeRoot = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(runtimeRoot, "..");
 const clientRoot = join(projectRoot, "dist", "client");
-const dataRoot = resolve(process.env.DATA_DIR || join(projectRoot, "data"));
+const configuredDataRoot = String(process.env.DATA_DIR || "").trim();
+const allowEphemeralStorage = process.env.ALLOW_EPHEMERAL_STORAGE === "true";
+const productionRuntime = process.env.NODE_ENV === "production";
+const persistentVolumeConfirmed = process.env.PERSISTENT_VOLUME_MOUNTED === "true";
+
+if (productionRuntime && !configuredDataRoot && !allowEphemeralStorage) {
+  throw new Error("Persistent storage is required in production. Mount a persistent volume and set DATA_DIR to its absolute mount path (for example /data).");
+}
+if (productionRuntime && configuredDataRoot && !persistentVolumeConfirmed && !allowEphemeralStorage) {
+  throw new Error("Persistent volume confirmation is missing. Mount the volume at DATA_DIR, then set PERSISTENT_VOLUME_MOUNTED=true.");
+}
+
+const dataRoot = resolve(configuredDataRoot || join(projectRoot, "data"));
 const databasePath = resolve(process.env.SQLITE_PATH || join(dataRoot, "bani-arg.sqlite"));
 const objectRoot = resolve(process.env.OBJECT_STORAGE_DIR || join(dataRoot, "objects"));
 const port = parsePort(process.env.PORT || "3000");
 const host = process.env.HOST || "0.0.0.0";
+
+if (productionRuntime && !allowEphemeralStorage) {
+  assertStoragePath("SQLITE_PATH", databasePath, dataRoot);
+  assertStoragePath("OBJECT_STORAGE_DIR", objectRoot, dataRoot);
+}
 
 await mkdir(dirname(databasePath), { recursive: true });
 await mkdir(objectRoot, { recursive: true });
@@ -24,10 +41,14 @@ await mkdir(objectRoot, { recursive: true });
 const sqlite = new DatabaseSync(databasePath, { enableForeignKeyConstraints: true });
 sqlite.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;");
 await applyMigrations(sqlite);
+const integrityResult = sqlite.prepare("PRAGMA quick_check(1)").get();
+if (Object.values(integrityResult || {})[0] !== "ok") throw new Error("SQLite integrity check failed; the service will not accept writes until the persistent database is restored.");
+sqlite.exec("PRAGMA wal_checkpoint(PASSIVE);");
 
 const env = {
   ...process.env,
-  RUNTIME_STORAGE_MODE: process.env.DATA_DIR ? "configured-data-dir" : "ephemeral-default",
+  RUNTIME_STORAGE_MODE: configuredDataRoot && persistentVolumeConfirmed ? "configured-data-dir" : allowEphemeralStorage ? "ephemeral-override" : "development-data-dir",
+  RUNTIME_PERSISTENT_VOLUME: persistentVolumeConfirmed ? "confirmed" : "unconfirmed",
   RUNTIME_SINGLE_REPLICA: process.env.PAAS_SINGLE_REPLICA === "true" ? "confirmed" : "unconfirmed",
   DB: createD1Compatibility(sqlite),
   FUKATIS_DOCUMENTS: createLocalObjectStore(objectRoot),
@@ -58,6 +79,7 @@ server.headersTimeout = 35_000;
 server.keepAliveTimeout = 5_000;
 server.listen(port, host, () => {
   console.log(`bani-arg-site listening on http://${host}:${port}`);
+  console.log(`persistent storage: ${configuredDataRoot && persistentVolumeConfirmed ? "confirmed" : "not confirmed"}; data directory: ${dataRoot}`);
   scheduleDailyBackup();
   const catchUpTimer=setTimeout(() => triggerDailyBackup("startup-catch-up"),15_000);
   catchUpTimer.unref();
@@ -67,6 +89,8 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
   process.once(signal, () => {
     if (dailyBackupTimer) clearTimeout(dailyBackupTimer);
     server.close(() => {
+      try { sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA optimize;"); }
+      catch (error) { console.error("sqlite_shutdown_checkpoint_failed", safeError(error)); }
       sqlite.close();
       process.exit(0);
     });
@@ -107,6 +131,12 @@ function parsePort(value) {
   const parsed = Number.parseInt(String(value), 10);
   if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65_535) throw new Error("PORT must be an integer between 1 and 65535");
   return parsed;
+}
+
+function assertStoragePath(name, targetPath, rootPath) {
+  const pathFromRoot = relative(rootPath, targetPath);
+  if (pathFromRoot === "" || (!pathFromRoot.startsWith(`..${sep}`) && pathFromRoot !== ".." && !isAbsolute(pathFromRoot))) return;
+  throw new Error(`${name} must be located inside DATA_DIR in production so deployments cannot split persistent data across ephemeral paths.`);
 }
 
 async function toWebRequest(request) {

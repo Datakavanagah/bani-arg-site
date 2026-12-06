@@ -1213,8 +1213,9 @@ async function handleApi(request, env, url) {
 
   if (url.pathname === "/api/health" && request.method === "GET") {
     const probe = await env.DB.prepare("SELECT 1 AS healthy").first();
-    const storageMode=env.RUNTIME_STORAGE_MODE||"managed",singleReplica=env.RUNTIME_SINGLE_REPLICA||"managed";
-    return json({ ok: probe?.healthy === 1, database:probe?.healthy === 1 ? "connected" : "unavailable", storage:storageMode, single_replica:singleReplica, production_ready:storageMode!=="ephemeral-default"&&singleReplica!=="unconfirmed" });
+    const storageMode=env.RUNTIME_STORAGE_MODE||"managed",singleReplica=env.RUNTIME_SINGLE_REPLICA||"managed",persistentVolume=env.RUNTIME_PERSISTENT_VOLUME||"managed";
+    const durableStorage=["managed","configured-data-dir"].includes(storageMode);
+    return json({ ok: probe?.healthy === 1, database:probe?.healthy === 1 ? "connected" : "unavailable", storage:storageMode, durable_storage:durableStorage, persistent_volume:persistentVolume, single_replica:singleReplica, production_ready:durableStorage&&persistentVolume!=="unconfirmed"&&singleReplica!=="unconfirmed" });
   }
 
   if (url.pathname === "/api/dashboard/stats" && request.method === "GET") {

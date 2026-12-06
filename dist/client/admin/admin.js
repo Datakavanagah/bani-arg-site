@@ -186,9 +186,15 @@ async function healthCheck() {
     const health = await api('/api/health');
     $('#backend-health').textContent = 'فعال و پاسخ‌گو';
     $('#database-health').textContent = health.database === 'connected' ? 'متصل و پایدار' : 'نیازمند بررسی';
+    const storageReady = health.durable_storage === true && health.production_ready === true;
+    $('#storage-health').textContent = storageReady ? 'پایدار و آماده بهره‌برداری' : 'ناپایدار؛ ثبت اطلاعات متوقف شود';
+    $('#storage-health-detail').textContent = storageReady ? 'Volume پایدار و حالت تک‌Replica تأیید شده‌اند.' : 'DATA_DIR، اتصال Volume و تعداد Replica را در تنظیمات PaaS بررسی کنید.';
+    $('#storage-health-icon').textContent = storageReady ? '✓' : '!';
+    $('#storage-health-icon').classList.toggle('good', storageReady);
+    $('#storage-health-icon').classList.toggle('danger', !storageReady);
     output.textContent = JSON.stringify(health, null, 2);
   } catch (error) {
-    $('#backend-health').textContent = 'خطا در پاسخ'; $('#database-health').textContent = 'ارتباط ناموفق'; output.textContent = error.message;
+    $('#backend-health').textContent = 'خطا در پاسخ'; $('#database-health').textContent = 'ارتباط ناموفق'; $('#storage-health').textContent = 'وضعیت نامشخص؛ ثبت اطلاعات متوقف شود'; $('#storage-health-icon').textContent = '!'; $('#storage-health-icon').classList.add('danger'); output.textContent = error.message;
   }
 }
 
