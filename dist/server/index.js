@@ -208,36 +208,43 @@ async function smsConfiguration(env, storedSettings) {
   const apiKey=String(storedApiKey||env.SMS_API_KEY||"").trim();
   const sender=cleanText(settings.sms_sender||env.SMS_IR_TEMPLATE_ID||env.SMS_SENDER||env.SMS_TEMPLATE,80);
   const smsIr=/^sms\.?ir$/i.test(provider.replace(/\s+/g,""))||/^https:\/\/api\.sms\.ir\//i.test(apiUrl);
+  const melipayamak=/^meli\s*payamak$/i.test(provider)||/^melipayamak$/i.test(provider.replace(/\s+/g,""))||provider.includes("ملی پیامک")||/^https:\/\/console\.melipayamak\.com\/api\/send\/otp\//i.test(apiUrl);
   if(smsIr&&!apiUrl)apiUrl="https://api.sms.ir/v1/send/verify";
-  return {provider:provider||"generic",apiUrl,apiKey,sender,smsIr,parameterName:cleanText(env.SMS_IR_PARAMETER_NAME||"CODE",32)||"CODE"};
+  return {provider:provider||"generic",apiUrl,apiKey,sender,smsIr,melipayamak,parameterName:cleanText(env.SMS_IR_PARAMETER_NAME||"CODE",32)||"CODE"};
 }
 
 async function smsConfigured(env, storedSettings) {
   const config=await smsConfiguration(env,storedSettings);
+  if(config.melipayamak)return Boolean(config.apiUrl&&/^https:\/\/console\.melipayamak\.com\/api\/send\/otp\/[A-Za-z0-9]+$/.test(config.apiUrl));
   return Boolean(config.apiUrl&&config.apiKey&&config.sender&&(!config.smsIr||/^\d+$/.test(config.sender)));
 }
 
 async function sendSms(env, destination, message, purpose, verificationCode) {
   const config=await smsConfiguration(env);
-  if (!config.apiUrl||!config.apiKey||!config.sender||(config.smsIr&&(!/^\d+$/.test(config.sender)||!/^\d{4,25}$/.test(String(verificationCode||""))))) throw new Error("sms_not_configured");
-  const response=config.smsIr
-    ? await fetch(config.apiUrl,{method:"POST",headers:{"content-type":"application/json","x-api-key":config.apiKey},body:JSON.stringify({mobile:destination,templateId:Number(config.sender),parameters:[{name:config.parameterName,value:String(verificationCode)}]})})
-    : await fetch(config.apiUrl,{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${config.apiKey}`},body:JSON.stringify({receptor:destination,sender:config.sender,message,template:env.SMS_TEMPLATE||""})});
+  if (!config.apiUrl||(!config.melipayamak&&!config.apiKey)||(!config.melipayamak&&!config.sender)||(config.smsIr&&(!/^\d+$/.test(config.sender)||!/^\d{4,25}$/.test(String(verificationCode||""))))) throw new Error("sms_not_configured");
+  const response=config.melipayamak
+    ? await fetch(config.apiUrl,{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({to:destination})})
+    : config.smsIr
+      ? await fetch(config.apiUrl,{method:"POST",headers:{"content-type":"application/json","x-api-key":config.apiKey},body:JSON.stringify({mobile:destination,templateId:Number(config.sender),parameters:[{name:config.parameterName,value:String(verificationCode)}]})})
+      : await fetch(config.apiUrl,{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${config.apiKey}`},body:JSON.stringify({receptor:destination,sender:config.sender,message,template:env.SMS_TEMPLATE||""})});
   const payload=await response.json().catch(()=>({}));
-  const accepted=response.ok&&(!config.smsIr||Number(payload.status)===1);
-  const reference=config.smsIr?payload?.data?.messageId:payload.id||payload.messageid;
+  const melipayamakCode=String(payload?.code||"").trim();
+  const accepted=response.ok&&(config.melipayamak?/^\d{4,12}$/.test(melipayamakCode):!config.smsIr||Number(payload.status)===1);
+  const reference=config.melipayamak?melipayamakCode:config.smsIr?payload?.data?.messageId:payload.id||payload.messageid;
   await env.DB.prepare("INSERT INTO sms_delivery_log(purpose,destination_masked,provider,status,provider_reference) VALUES(?,?,?,?,?)").bind(purpose,`${destination.slice(0,4)}***${destination.slice(-4)}`,config.provider,accepted?"sent":"failed",cleanText(reference||"",120)).run();
   if(!accepted)throw new Error("sms_delivery_failed");
+  return { verificationCode: config.melipayamak ? melipayamakCode : String(verificationCode) };
 }
 
 async function issueChallenge(env, purpose, subjectId, destination) {
   if(String(env.OTP_SECRET||"").length<32)throw new Error("auth_not_configured");
-  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+  const generatedCode = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+  const delivery = await sendSms(env, destination, `کد تایید بانی ارگ: ${generatedCode}\nاعتبار: ۵ دقیقه`, purpose, generatedCode);
+  const code = delivery.verificationCode;
   const hash = await sha256(`${purpose}:${subjectId}:${code}:${env.OTP_SECRET}`);
   const expires = Math.floor(Date.now()/1000) + 300;
   await env.DB.prepare("UPDATE verification_challenges SET consumed_at=CURRENT_TIMESTAMP WHERE purpose=? AND subject_id=? AND consumed_at IS NULL").bind(purpose, String(subjectId)).run();
   await env.DB.prepare("INSERT INTO verification_challenges(purpose,subject_id,destination,code_hash,expires_at) VALUES(?,?,?,?,?)").bind(purpose, String(subjectId), destination, hash, expires).run();
-  await sendSms(env, destination, `کد تایید بانی ارگ: ${code}\nاعتبار: ۵ دقیقه`, purpose, code);
 }
 
 async function consumeChallenge(env, purpose, subjectId, code) {

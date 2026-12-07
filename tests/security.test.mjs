@@ -79,6 +79,14 @@ test("payment and SMS adapters fail closed without configuration", () => {
   assert.match(server, /Number\(payload\.status\)===1/);
 });
 
+test("MeliPayamak OTP uses the provider-issued code", () => {
+  assert.match(server, /melipayamak/);
+  assert.match(server, /JSON\.stringify\(\{to:destination\}\)/);
+  assert.match(server, /payload\?\.code/);
+  assert.match(server, /delivery\.verificationCode/);
+  assert.match(server, /const hash = await sha256\(`\$\{purpose\}:\$\{subjectId\}:\$\{code\}/);
+});
+
 test("city administration and customizer use an isolated signed session", () => {
   assert.match(server, /FUKATIS_ADMIN_SESSION_COOKIE = "saman_admin"/);
   assert.match(server, /saman-admin:\$\{payload\}/);
