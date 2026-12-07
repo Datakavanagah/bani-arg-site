@@ -13,10 +13,14 @@
     <link rel="stylesheet" href="../font/style.css" />
     <link rel="stylesheet" href="../assets/ui.css?v=20261005-final" />
     <link rel="stylesheet" href="/assets/trust-seal.css?v=20261204-1" />
-    <link rel="stylesheet" href="../../assets/motion-system.css?v=20261004-1" />
+    <link rel="stylesheet" href="../assets/saman-workspace.css?v=20261207-5" />
+    <link rel="stylesheet" href="../assets/saman-polish.css?v=20261207-7" />
+    <link rel="stylesheet" href="../assets/saman-details.css?v=20261208-1" />
+    <link rel="stylesheet" href="../assets/saman-pointer.css?v=20261208-1" />
+    <link rel="stylesheet" href="viewer.css?v=20261207-2" />
     <script src="/assets/google-analytics.js?v=20261129-1" defer></script>
 </head>
-  <body>
+  <body class="saman-workspace saman-experience">
     <div class="aiinv-bg">
       <div class="aiinv-wrap">
         <div class="aiinv-top">
@@ -34,31 +38,34 @@
             ><a class="aiinv-btn" href="../register/">ثبت‌نام</a>
           </div>
         </div>
-        <div class="glass aiinv-panel">
-          <div class="aiinv-note" style="margin-bottom: 12px">
-            این بخش برای اتصال به تور 360 درجه و نقشه زنده پروژه آماده شده است.
-          </div>
-          <div class="glass-soft aiinv-panel">
-            <div
-              style="
-                height: 340px;
-                display: grid;
-                place-items: center;
-                border: 1px dashed #556b89;
-                border-radius: 12px;
-              "
-            >
-              <div class="aiinv-note">
-                محل قرارگیری iframe تور 360 و نقشه تعاملی
-              </div>
+        <section class="saman-view-intro"><div><span class="saman-section-label">کاوش در فضای پروژه</span><h2>از نمای کلی،<br>تا جزئیات سامان.</h2><p>نقشه‌های منتشرشده را بزرگ کنید و جزئیات جانمایی و مسیر دسترسی را بررسی کنید.</p></div><div class="saman-view-intro-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg><span>نقشه‌های واقعی پروژه</span><small>جانمایی مجتمع و مسیر دسترسی</small></div></section>
+        <section class="saman-view-shell" aria-label="نمایشگر نقشه و تور پروژه">
+          <div class="saman-explorer-bar"><div class="saman-explorer-brand"><span class="saman-explorer-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg></span><div><span>PROJECT EXPLORER</span><strong>نمایشگر فضای سامان</strong></div></div><span class="saman-explorer-count">۲ نقشهٔ قابل بررسی</span></div>
+          <div class="saman-view-tabs" role="tablist" aria-label="انتخاب نمای پروژه"><button type="button" role="tab" id="tab-plan" aria-controls="map-panel" aria-selected="true" data-scene="plan">نقشه جانمایی</button><button type="button" role="tab" id="tab-road" aria-controls="map-panel" aria-selected="false" tabindex="-1" data-scene="road">مسیر دسترسی</button><button type="button" role="tab" id="tab-tour" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-scene="tour">تور ۳۶۰ درجه <span>به‌زودی</span></button></div>
+          <div class="saman-view-layout">
+          <aside class="saman-scene-sidebar" aria-label="راهنما و انتخاب نقشه"><span class="saman-sidebar-label">نماهای پروژه</span><button class="saman-scene-card is-active" type="button" data-preview="plan" aria-pressed="true"><span class="saman-scene-thumb"><img src="/assets/saman-access-road-thumbnail.jpg" alt="" loading="lazy"></span><span class="saman-scene-description"><strong>جانمایی مجتمع</strong><small>دید کلی و بخش‌بندی پروژه</small></span><span class="saman-scene-selected" aria-hidden="true">✓</span></button><button class="saman-scene-card" type="button" data-preview="road" aria-pressed="false"><span class="saman-scene-thumb"><img src="/assets/saman-access-road-plan.jpg" alt="" loading="lazy"></span><span class="saman-scene-description"><strong>راه دسترسی</strong><small>نقشه مسیر ورودی مجتمع</small></span><span class="saman-scene-selected" aria-hidden="true">✓</span></button><div class="saman-scene-details"><span class="saman-sidebar-label">دربارهٔ این نما</span><h3 id="saman-scene-title">نقشه جانمایی مجتمع</h3><p id="saman-scene-detail">نمای کلی جانمایی و بخش‌بندی مجتمع را بررسی کنید. برای خواندن جزئیات نقشه، تصویر را بزرگ کنید.</p><div class="saman-scene-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M10 7v6m-3-3h6"/></svg><span>بزرگ‌نمایی تا ۴ برابر</span></div></div><a class="saman-sidebar-link" href="../documents/">گزارش‌ها و مستندات <span aria-hidden="true">←</span></a></aside>
+          <div class="saman-view-content">
+          <div id="map-panel" role="tabpanel" aria-labelledby="tab-plan">
+            <div class="saman-view-stage" tabindex="0" aria-label="نقشه پروژه؛ با دکمه‌ها بزرگ‌نمایی کنید و برای جابه‌جایی نقشه را بکشید">
+              <img id="saman-map-image" src="/assets/saman-access-road-thumbnail.jpg" alt="نقشه جانمایی و بخش‌بندی مجتمع صنفی سامان" draggable="false" width="1384" height="1348">
+              <div class="saman-map-message" role="status" hidden></div>
+              <span class="saman-map-caption">نقشه جانمایی مجتمع سامان</span>
+              <div class="saman-map-controls" role="group" aria-label="کنترل نمایش نقشه"><button type="button" data-action="zoom-in" aria-label="بزرگ‌نمایی"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><span id="saman-map-zoom" aria-live="polite">۱۰۰٪</span><button type="button" data-action="zoom-out" aria-label="کوچک‌نمایی"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><span class="saman-control-divider"></span><button type="button" data-action="reset" aria-label="بازنشانی نقشه"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg></button><button type="button" data-action="fullscreen" aria-label="نمایش تمام‌صفحه"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
             </div>
+            <div class="saman-view-status"><span>برای جابه‌جایی، نقشه را پس از بزرگ‌نمایی بکشید.</span><a id="saman-map-original" href="/assets/saman-access-road-thumbnail.jpg" target="_blank" rel="noopener">مشاهده تصویر اصلی ↗</a></div>
           </div>
-        </div>
+          <div id="tour-panel" role="tabpanel" aria-labelledby="tab-tour" hidden><div class="saman-tour-empty"><span class="saman-tour-symbol" aria-hidden="true">۳۶۰°</span><span class="saman-section-label">در حال آماده‌سازی</span><h3>بازدید مجازی از سامان</h3><p>تور تصویری ۳۶۰ درجه هنوز منتشر نشده است.<br>تا زمان انتشار، نقشه‌ها و گزارش‌های واقعی پروژه در دسترس شما هستند.</p><a class="aiinv-btn primary" href="../documents/">مشاهده تصاویر و گزارش‌ها</a></div></div>
+          </div>
+          </div>
+        </section>
+        <div class="saman-view-bottom"><div><strong>پروژه را دقیق‌تر بشناسید.</strong><p>برای بررسی مدارک و شرایط درخواست، به بخش‌های مرتبط مراجعه کنید.</p></div><div><a class="aiinv-btn ghost" href="../documents/">مستندات پروژه</a><a class="aiinv-btn primary" href="../project/">معرفی پروژه</a></div></div>
         <div class="aiinv-toast" aria-live="polite"></div>
       </div>
     </div>
     <footer class="aiinv-trust-footer"><div class="aiinv-trust-copy"><strong>نماد اعتماد الکترونیکی بانی ارگ</strong><span>برای مشاهده و بررسی اعتبار نماد روی آن کلیک کنید.</span></div><a class="aiinv-enamad-seal" referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=8100617&amp;Code=K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU" aria-label="مشاهده اعتبار نماد اعتماد الکترونیکی بانی ارگ"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=8100617&amp;Code=K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU" alt="نماد اعتماد الکترونیکی بانی ارگ" loading="lazy" code="K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU"></a></footer>
-    <script src="../assets/site-runtime.js?v=20261005-1"></script>
-    <script src="../../assets/motion-system.js?v=20261004-2"></script>
+    <script src="../assets/site-runtime.js?v=20261208-1"></script>
+    <script src="viewer.js?v=20261207-2" defer></script>
+    <script src="../assets/saman-polish.js?v=20261208-1" defer></script>
+    <script src="../assets/saman-pointer.js?v=20261208-1" defer></script>
   </body>
 </html>

@@ -45,14 +45,18 @@
     <title>مجتمع صنفی سامان و پلتفرم سامان | بانی ارگ</title>
     <link rel="icon" href="../assets/bani-arg-logo.png" type="image/png" />
     <link rel="stylesheet" href="font/style.css" />
-    <link rel="stylesheet" href="assets/ui.css?v=20261005-final" />
     <link rel="stylesheet" href="/assets/trust-seal.css?v=20261204-1" />
-    <link rel="stylesheet" href="assets/home-enhanced.css?v=20261004-3" />
     <link rel="stylesheet" href="assets/news-feed.css?v=20261201-1" />
-    <link rel="stylesheet" href="../assets/motion-system.css?v=20261004-1" />
+    <link rel="stylesheet" href="assets/saman-refined.css?v=20261207-6" />
+    <link rel="stylesheet" href="assets/saman-motion.css?v=20261207-4" />
+    <link rel="stylesheet" href="assets/saman-polish.css?v=20261207-7" />
+    <link rel="stylesheet" href="assets/saman-details.css?v=20261208-1" />
+    <link rel="stylesheet" href="assets/saman-pointer.css?v=20261208-1" />
+    <link rel="stylesheet" href="assets/saman-hero-live.css?v=20261208-2" />
+    <link rel="stylesheet" href="assets/saman-entry.css?v=20261208-1" />
     <script src="/assets/google-analytics.js?v=20261129-1" defer></script>
 </head>
-  <body class="fukatis-home">
+  <body class="fukatis-home" id="saman-page-top">
     <div class="fukatis-scroll-progress" aria-hidden="true"><i></i></div>
     <div class="fukatis-pointer-glow" aria-hidden="true"></div>
     <div class="aiinv-bg">
@@ -64,9 +68,10 @@
               <h1 class="aiinv-title" data-site-key="brand_title">
                 مجتمع صنفی سامان
               </h1>
+              <span class="saman-brand-caption">SAMAN · INVESTOR PORTAL</span>
             </div>
           </div>
-          <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <nav class="saman-navigation" aria-label="ناوبری مجتمع سامان">
             <a class="aiinv-btn ghost" href="/">بانی ارگ</a>
             <a class="aiinv-btn ghost" href="login/" data-site-key="nav_login"
               >ورود کاربران</a
@@ -83,10 +88,11 @@
               data-site-key="nav_signup"
               >شروع ثبت‌نام</a
             >
-          </div>
+          </nav>
         </div>
 
         <div class="glass aiinv-hero">
+          <div class="saman-hero-landscape" aria-hidden="true"></div>
           <div class="hero-orbit orbit-a" aria-hidden="true"></div>
           <div class="hero-orbit orbit-b" aria-hidden="true"></div>
           <div class="hero-scan" aria-hidden="true"></div>
@@ -96,7 +102,7 @@
                 پلتفرم سامان | مجتمع صنفی سامان
               </div>
               <h2 class="aiinv-hero-title" data-site-key="hero_title">
-                مسیر شفاف سرمایه‌گذاری تا تخصیص بهترین موقعیت
+                سرمایه‌گذاری در سامان، با چشم‌اندازی روشن
               </h2>
               <p class="aiinv-hero-sub" data-site-key="hero_subtitle">
                 مدل امتیازدهی روزانه، پرداخت مرحله‌ای و قرارداد قابل رهگیری؛
@@ -120,18 +126,17 @@
               class="aiinv-hero-metrics"
               aria-label="ویژگی‌های کلیدی شهرک سامان"
             >
+              <div class="saman-dashboard-heading"><span class="saman-dashboard-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6M4 20h16M8 9h.01M16 9h.01"/></svg></span><div><span class="saman-dashboard-eyebrow">SAMAN PLATFORM</span><strong>نمای کلی پروژه</strong></div><span class="saman-status">به‌روز</span></div>
+              <div class="saman-capacity"><span>ظرفیت قابل درخواست</span><strong data-remaining-units>در حال دریافت…</strong><p>ظرفیت به‌روز را بررسی کنید و مسیر ثبت درخواست را آغاز کنید.</p><div class="saman-capacity-visual" aria-hidden="true"><svg viewBox="0 0 300 65" preserveAspectRatio="none"><path d="M0 56 26 47 50 51 75 37 100 42 125 23 150 30 175 19 200 26 225 12 250 17 275 7 300 11"/></svg><span>مسیر توسعه سامان</span></div></div>
               <div class="aiinv-metric">
                 <span class="k">فرآیند سرمایه‌گذاری</span
                 ><span class="v">مرحله‌ای و شفاف</span>
               </div>
               <div class="aiinv-metric">
-                <span class="k">واحدهای باقی‌مانده</span
-                ><span class="v" data-remaining-units>در حال دریافت…</span>
-              </div>
-              <div class="aiinv-metric">
                 <span class="k">پیگیری قرارداد</span
                 ><span class="v">با کد رهگیری</span>
               </div>
+              <a class="saman-dashboard-link" href="project/">بررسی جزئیات پروژه <span aria-hidden="true">←</span></a>
             </div>
           </div>
         </div>
@@ -165,34 +170,38 @@
           </div>
         </div>
 
+        <section class="saman-editorial" aria-labelledby="saman-editorial-title">
+          <div class="saman-editorial-copy"><span class="saman-eyebrow">چرا مجتمع صنفی سامان؟</span><h2 id="saman-editorial-title">جایی برای توسعه کسب‌وکار،<br>با مسیری روشن برای آینده.</h2><p>از شناخت پروژه و بررسی مستندات تا ثبت درخواست و پیگیری قرارداد؛ اطلاعاتی که برای تصمیم‌گیری نیاز دارید، در یک مسیر مشخص کنار هم قرار گرفته‌اند.</p><a class="saman-text-link" href="project/">شناخت بیشتر پروژه <span aria-hidden="true">↗</span></a></div>
+          <a class="saman-editorial-image" href="project/"><span class="saman-image-label">مجتمع صنفی سامان <span aria-hidden="true">↗</span></span><img src="/assets/hero-panorama-v2.png" alt="تصویر مفهومی توسعه زیرساخت و فضای صنعتی" loading="lazy" width="900" height="700"><span class="saman-image-caption">تصویر مفهومی · معرفی و چشم‌انداز پروژه</span></a>
+          <div class="saman-editorial-notes"><a href="documents/"><span class="saman-note-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Zm0 0v6h6M8 13h8M8 17h5"/></svg></span><h3>مستندات، در دسترس شما</h3><p>آشنایی با مدارک، نقشه‌ها و اطلاعات منتشرشده پروژه.</p><span class="saman-text-link">مشاهده مستندات <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6H6v12M6 6l12 12"/></svg></span></a><a href="profile/"><span class="saman-note-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 8 9 8 9s8-4 8-9V7l-8-4Z"/><path d="m8 12 3 3 5-6"/></svg></span><h3>یک مسیر قابل پیگیری</h3><p>ورود به حساب و پیگیری وضعیت درخواست و مراحل بررسی.</p><span class="saman-text-link">حساب کاربری <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6H6v12M6 6l12 12"/></svg></span></a></div>
+        </section>
+
         <div
           class="aiinv-trust-grid"
           aria-label="اعتمادسازی و شفافیت شهرک سامان"
           data-site-section="trust"
         >
           <div class="glass aiinv-trust-card">
-            <span>01</span><b data-site-key="trust_1_title">شفافیت مالی</b>
+            <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 17v-5M12 17V7M18 17V4"/></svg></span><b data-site-key="trust_1_title">شفافیت مالی</b>
             <p data-site-key="trust_1_body">
               هر واریزی با شماره پیگیری ثبت می‌شود و وضعیت تایید، امتیاز و رتبه
               قابل مشاهده است.
             </p>
           </div>
           <div class="glass aiinv-trust-card">
-            <span>02</span
-            ><b data-site-key="trust_2_title">قرارداد قابل رهگیری</b>
+            <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Zm0 0v6h6M8 13h8M8 17h5"/></svg></span><b data-site-key="trust_2_title">قرارداد قابل رهگیری</b>
             <p data-site-key="trust_2_body">
               بعد از امضای دیجیتال، کد پیگیری یکتا برای سرمایه‌گذار صادر می‌شود.
             </p>
           </div>
           <div class="glass aiinv-trust-card">
-            <span>03</span><b data-site-key="trust_3_title">کنترل ظرفیت</b>
+            <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"/></svg></span><b data-site-key="trust_3_title">کنترل ظرفیت</b>
             <p data-site-key="trust_3_body">
               نوع ملک و ظرفیت باقی‌مانده در زمان ثبت نهایی کنترل می‌شود.
             </p>
           </div>
           <div class="glass aiinv-trust-card">
-            <span>04</span
-            ><b data-site-key="trust_4_title">پشتیبانی مرحله‌ای</b>
+            <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 14V11a8 8 0 0 1 16 0v3M4 11H2v7h4v-7H4Zm16 0h2v7h-4v-7h2Zm0 7c0 3-3 3-6 3"/></svg></span><b data-site-key="trust_4_title">پشتیبانی مرحله‌ای</b>
             <p data-site-key="trust_4_body">
               کاربر از معرفی پروژه تا ثبت مدارک و بررسی قرارداد مسیر مشخص دارد.
             </p>
@@ -204,6 +213,7 @@
           id="aiinv-start"
           data-site-section="workflow"
         >
+          <div class="saman-workflow-heading"><div><span class="saman-eyebrow">قدم بعدی شما</span><h2>از شناخت پروژه تا ثبت درخواست</h2></div><p>هر مرحله، روشن و قابل پیگیری.</p></div>
           <div class="aiinv-stepper">
             <div class="aiinv-step active">
               <span class="dot"></span> معرفی و انتخاب مسیر
@@ -309,10 +319,23 @@
         <div class="aiinv-toast" aria-live="polite"></div>
       </div>
     </div>
-    <footer class="aiinv-trust-footer"><div class="aiinv-trust-copy"><strong>نماد اعتماد الکترونیکی بانی ارگ</strong><span>برای مشاهده و بررسی اعتبار نماد روی آن کلیک کنید.</span></div><a class="aiinv-enamad-seal" referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=8100617&amp;Code=K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU" aria-label="مشاهده اعتبار نماد اعتماد الکترونیکی بانی ارگ"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=8100617&amp;Code=K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU" alt="نماد اعتماد الکترونیکی بانی ارگ" loading="lazy" code="K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU"></a></footer>
-    <script src="assets/site-runtime.js?v=20261005-1"></script>
+    <footer class="saman-footer">
+      <div class="saman-footer-inner">
+        <div class="saman-footer-cta"><div><span class="saman-eyebrow">قدم بعدی، با شما</span><h2>آیندهٔ کسب‌وکارتان را<br><span>از اینجا بسازید.</span></h2><p>پروژه را بشناسید، مستندات را بررسی کنید و آگاهانه تصمیم بگیرید.</p></div><a class="aiinv-btn primary" href="project/">آشنایی با پروژه سامان <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a></div>
+        <div class="saman-footer-grid">
+          <div class="saman-footer-brand"><a href="/shahrak/" class="saman-footer-brand-link"><img src="/assets/bani-arg-logo-light.png" alt="بانی ارگ" width="56" height="56" loading="lazy"><strong>مجتمع صنفی سامان<span>با راهبری بانی ارگ مشاغل</span></strong></a><p>مسیر یکپارچهٔ معرفی پروژه، ثبت درخواست و پیگیری تخصیص واحد در پلتفرم سامان.</p><a class="saman-footer-back" href="/">وب‌سایت بانی ارگ <span aria-hidden="true">↗</span></a></div>
+          <nav class="saman-footer-links" aria-label="دسترسی‌های پروژه"><h3>کاوش در سامان</h3><a href="project/">معرفی پروژه</a><a href="documents/">مستندات و نقشه‌ها</a><a href="/news/">اخبار و گزارش‌ها</a><a href="/faq/">پرسش‌های متداول</a></nav>
+          <nav class="saman-footer-links" aria-label="دسترسی‌های حساب کاربری"><h3>همراه شما</h3><a href="register/">شروع ثبت‌نام</a><a href="login/">ورود به حساب</a><a href="profile/">پیگیری درخواست</a><a href="/#contact">ارتباط با ما</a></nav>
+          <div class="saman-footer-trust"><h3>اعتماد و ارتباط</h3><div class="saman-footer-seal-row"><a class="aiinv-enamad-seal" referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=8100617&amp;Code=K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU" aria-label="مشاهده اعتبار نماد اعتماد الکترونیکی بانی ارگ"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=8100617&amp;Code=K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU" alt="نماد اعتماد الکترونیکی" loading="lazy" code="K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU"></a><p>استعلام اعتبار نماد<br><span>با کلیک روی نشان</span></p></div><a class="saman-footer-phone" href="tel:+989120918297" dir="ltr">۰۹۱۲ ۰۹۱ ۸۲۹۷</a><span class="saman-footer-location">اراک، شهرک حافظیه، حافظ ۳، نبش کوچه نسترن یک، پلاک ۳</span></div>
+        </div>
+        <div class="saman-footer-bottom"><span>تمامی حقوق این وب‌سایت متعلق به بانی ارگ مشاغل است.</span><a href="#saman-page-top">بازگشت به بالا <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></a></div>
+      </div>
+    </footer>
+    <script src="assets/site-runtime.js?v=20261208-1"></script>
     <script src="assets/landing.js?v=20261004-1"></script>
-    <script src="assets/home-enhanced.js?v=20261004-1"></script>
-    <script src="../assets/motion-system.js?v=20261004-2"></script>
+    <script src="assets/saman-motion.js?v=20261207-3" defer></script>
+    <script src="assets/saman-hero-live.js?v=20261208-1" defer></script>
+    <script src="assets/saman-polish.js?v=20261208-1" defer></script>
+    <script src="assets/saman-pointer.js?v=20261208-1" defer></script>
   </body>
 </html>

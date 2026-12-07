@@ -230,7 +230,8 @@ async function sendSms(env, destination, message, purpose, verificationCode) {
   const payload=await response.json().catch(()=>({}));
   const melipayamakCode=String(payload?.code||"").trim();
   const accepted=response.ok&&(config.melipayamak?/^\d{4,12}$/.test(melipayamakCode):!config.smsIr||Number(payload.status)===1);
-  const reference=config.melipayamak?melipayamakCode:config.smsIr?payload?.data?.messageId:payload.id||payload.messageid;
+  // The MeliPayamak `code` field is the OTP itself, never a delivery reference.
+  const reference=config.melipayamak?"":config.smsIr?payload?.data?.messageId:payload.id||payload.messageid;
   await env.DB.prepare("INSERT INTO sms_delivery_log(purpose,destination_masked,provider,status,provider_reference) VALUES(?,?,?,?,?)").bind(purpose,`${destination.slice(0,4)}***${destination.slice(-4)}`,config.provider,accepted?"sent":"failed",cleanText(reference||"",120)).run();
   if(!accepted)throw new Error("sms_delivery_failed");
   return { verificationCode: config.melipayamak ? melipayamakCode : String(verificationCode) };
@@ -802,7 +803,7 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/admin-summary" && request.method === "GET") {
-    const [registrations, inventory, transactions, events, contracts, licenseCodes, settings] = await Promise.all([
+    const [registrations, inventory, transactions, events, contracts, licenseCodes, settings, lastBackup, serviceSettings] = await Promise.all([
       env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all(),
       env.DB.prepare("SELECT code,label,area_m2,deposit_toman,capacity,reserved,(capacity-reserved) available FROM fukatis_property_inventory ORDER BY code").all(),
       env.DB.prepare("SELECT p.id,p.provider,p.amount_rial,p.status,p.reference_id,p.created_at,r.full_name,r.username FROM payment_transactions p JOIN fukatis_registrations r ON r.id=p.registration_id ORDER BY p.id DESC LIMIT 100").all(),
@@ -810,6 +811,8 @@ async function handleFukatisApi(request, env, url) {
       env.DB.prepare("SELECT c.tracking_code,c.created_at,r.username,r.full_name,r.signed_at FROM fukatis_contracts c JOIN fukatis_registrations r ON r.id=c.registration_id ORDER BY c.created_at DESC LIMIT 100").all(),
       env.DB.prepare("SELECT license_code,title,status,created_at FROM fukatis_license_codes ORDER BY created_at DESC LIMIT 200").all(),
       env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('fukatis_support_phone','fukatis_support_telegram','fukatis_project_status','fukatis_contract_text','fukatis_company_signature','fukatis_company_stamp')").all(),
+      env.DB.prepare("SELECT id,trigger_type,status,email_sent,started_at,finished_at FROM backup_runs ORDER BY id DESC LIMIT 1").first(),
+      env.DB.prepare("SELECT backup_daily_enabled FROM external_service_settings WHERE id=1 LIMIT 1").first(),
     ]);
     const registrationRows = registrations.results || [];
     const inventoryRows = inventory.results || [];
@@ -820,6 +823,7 @@ async function handleFukatisApi(request, env, url) {
       inventory:inventoryRows,
       transactions:transactionRows,
       events:events.results || [],
+      backup:{daily_enabled:Boolean(serviceSettings?.backup_daily_enabled),last_run:lastBackup||null,includes_uploaded_files:false},
       contracts:contracts.results||[],licenseCodes:licenseCodes.results||[],settings:Object.fromEntries((settings.results||[]).map((row)=>[row.key.replace(/^fukatis_/,""),row.value])),
     }},200,NO_STORE);
   }

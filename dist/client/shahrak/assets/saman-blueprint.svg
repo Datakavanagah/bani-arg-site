@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" fill="none">
+  <path d="M0 40H240M0 120H240M0 200H240M40 0V240M120 0V240M200 0V240" stroke="#587d9e" stroke-opacity=".075"/>
+  <path d="M36 40H44M40 36V44M196 120H204M200 116V124M116 200H124M120 196V204" stroke="#587d9e" stroke-opacity=".22"/>
+  <path d="m155 46 20-12 20 12v24l-20 12-20-12V46Zm0 0 20 12 20-12m-20 12v24" stroke="#587d9e" stroke-opacity=".07"/>
+  <circle cx="40" cy="200" r="2" fill="#b49158" fill-opacity=".2"/>
+</svg>

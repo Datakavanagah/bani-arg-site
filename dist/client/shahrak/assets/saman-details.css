@@ -1,0 +1,20 @@
+/* Static, same-origin vector texture: no canvas, animation loop or image download. */
+body:is(.fukatis-home,.saman-workspace) .aiinv-bg{position:relative;isolation:isolate}
+body:is(.fukatis-home,.saman-workspace) .aiinv-bg:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('saman-blueprint.svg') repeat;background-size:240px 240px;opacity:.85;mask-image:none}
+body:is(.fukatis-home,.saman-workspace) .aiinv-top{box-shadow:0 6px 24px #18385605,inset 0 1px 0 #ffffffc0}
+body:is(.fukatis-home,.saman-workspace) .aiinv-top:after{content:'';position:absolute;bottom:-1px;inset-inline:24px;height:1px;background:linear-gradient(90deg,transparent,#b7cce3,transparent);pointer-events:none}
+.saman-navigation .saman-nav-icon{display:inline-grid;place-items:center;flex:0 0 17px;width:17px;height:17px;color:currentColor;opacity:.85}
+.saman-nav-icon svg,.saman-guide-icon svg,.saman-section-icon svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.saman-navigation .saman-link-label{min-width:0}.saman-navigation .aiinv-btn{gap:7px}
+.fukatis-home .aiinv-guide-item{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:13px;align-content:start}
+.fukatis-home .aiinv-guide-item>.saman-guide-icon{grid-row:1/3;display:grid;place-items:center;width:34px;height:34px;padding:8px;border:1px solid #d5e2ef;background:linear-gradient(145deg,#fff,#edf4fc);border-radius:10px;color:var(--blue,#2768ec)}
+.fukatis-home .aiinv-guide-item>b,.fukatis-home .aiinv-guide-item>span:not(.saman-guide-icon){grid-column:2;min-width:0}
+.saman-section-icon{display:inline-grid;place-items:center;width:18px;height:18px;flex-shrink:0;color:currentColor}
+:is(.saman-eyebrow,.saman-section-label):has(.saman-section-icon){gap:9px}
+:is(.saman-eyebrow,.saman-section-label):has(.saman-section-icon):before{display:none}
+.fukatis-home .aiinv-trust-card{position:relative;overflow:hidden}.fukatis-home .aiinv-trust-card:after{content:'';position:absolute;top:0;inset-inline-start:0;width:64px;height:64px;pointer-events:none;background:radial-gradient(circle at 0 0,#bbcee333,transparent 70%)}
+.saman-workspace .aiinv-label{line-height:1.9}.saman-workspace .aiinv-helper{line-height:2}.saman-workspace .aiinv-input:disabled{background:#edf2f7;color:#788b9f;cursor:wait}
+.saman-workspace .aiinv-admin-item .saman-backup-state{display:flex;align-items:center;gap:8px}.saman-backup-dot{width:7px;height:7px;border-radius:50%;background:#a5b3c2;flex-shrink:0}.saman-backup-dot[data-status=success]{background:#0b9469}.saman-backup-dot[data-status=failed]{background:#c64f5b}.saman-backup-dot[data-status=running]{background:#cb9940}
+@media(max-width:800px){.fukatis-home .aiinv-guide-item{grid-template-columns:30px minmax(0,1fr);column-gap:10px}.fukatis-home .aiinv-guide-item>.saman-guide-icon{width:30px;height:30px;padding:7px}}
+@media(max-width:520px){.saman-navigation .aiinv-btn{flex-direction:column;gap:5px!important}.saman-navigation .saman-nav-icon{width:18px;height:18px;flex-basis:18px}.fukatis-home .saman-navigation .aiinv-btn{min-height:58px}.fukatis-home .aiinv-guide-item{row-gap:5px}body:is(.fukatis-home,.saman-workspace) .aiinv-bg:before{opacity:.65}}
+@media print{body:is(.fukatis-home,.saman-workspace) .aiinv-bg:before{display:none}}

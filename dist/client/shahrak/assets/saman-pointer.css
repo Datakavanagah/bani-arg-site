@@ -1,0 +1,5 @@
+.saman-pointer-card{position:relative;isolation:isolate;overflow:hidden}
+.saman-pointer-light{position:absolute;inset:0;pointer-events:none;z-index:2;border-radius:inherit;background:radial-gradient(230px circle at var(--saman-pointer-x,50%) var(--saman-pointer-y,50%),#65aefa20,transparent 70%);opacity:0;transition:opacity .25s}
+.saman-pointer-card.is-pointer-active>.saman-pointer-light{opacity:1}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){.saman-pointer-card :is(.aiinv-icon,.saman-note-icon,.saman-card-mark){transition:transform .28s ease,border-color .28s}.saman-pointer-card:hover :is(.aiinv-icon,.saman-note-icon,.saman-card-mark){transform:translateY(-2px) rotate(-4deg);border-color:#a8c9ea}}
+@media(hover:none),(pointer:coarse),(prefers-reduced-motion:reduce){.saman-pointer-light{display:none!important}}

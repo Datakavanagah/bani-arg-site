@@ -173,6 +173,9 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const pendingReview=afterOtp.data.registrations.find((item)=>item.username==="integration_user");
     assert.equal(pendingReview.status,"verified");
     assert.equal(pendingReview.document_review_status,"pending");
+    assert.equal(afterOtp.data.backup.daily_enabled,false);
+    assert.equal(afterOtp.data.backup.last_run,null);
+    assert.equal(afterOtp.data.backup.includes_uploaded_files,false);
 
     const finalForm=new FormData();finalForm.set("token",registration.token);finalForm.set("accept_contract","1");finalForm.set("confirm_identity","1");finalForm.set("signature_file",pngFile("signature.png"));
     const finalizeResponse=await request("/api/fukatis/finalize",{method:"POST",body:finalForm});
@@ -252,6 +255,10 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const backup=await request("/api/admin/backups/download",{method:"POST",headers:serviceHeaders,body:"{}"});
     await expectStatus(backup,200);
     const envelope=JSON.parse(await backup.text());assert.equal(envelope.format,"bani-arg-encrypted-backup");assert.doesNotMatch(JSON.stringify(envelope),/integration_user/);
+    const backupSummary=await (await request('/api/fukatis/admin-summary',{headers:{cookie:cityAdminCookie}})).json();
+    assert.equal(backupSummary.data.backup.last_run.status,'success');
+    assert.equal(Boolean(backupSummary.data.backup.last_run.email_sent),false);
+    assert.equal('email' in backupSummary.data.backup,false);
   } finally {
     child.kill("SIGTERM");
     await Promise.race([new Promise((resolve)=>child.once("exit",resolve)),new Promise((resolve)=>setTimeout(resolve,3000))]);

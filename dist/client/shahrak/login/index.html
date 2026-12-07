@@ -9,9 +9,13 @@
     <link rel="stylesheet" href="../font/style.css" />
     <link rel="stylesheet" href="../assets/ui.css?v=20261005-final" />
     <link rel="stylesheet" href="/assets/trust-seal.css?v=20261204-1" />
-    <link rel="stylesheet" href="../../assets/motion-system.css?v=20261004-1" />
+    <link rel="stylesheet" href="../assets/saman-workspace.css?v=20261207-5" />
+    <link rel="stylesheet" href="../assets/saman-polish.css?v=20261207-7" />
+    <link rel="stylesheet" href="../assets/saman-details.css?v=20261208-1" />
+    <link rel="stylesheet" href="../assets/saman-pointer.css?v=20261208-1" />
+    <link rel="stylesheet" href="../assets/saman-entry.css?v=20261208-1" />
   </head>
-  <body>
+  <body class="saman-workspace saman-login">
     <div class="aiinv-bg">
       <div class="aiinv-wrap">
         <div class="aiinv-top">
@@ -29,10 +33,17 @@
             ><a class="aiinv-btn" href="../register/">ثبت‌نام</a>
           </div>
         </div>
-        <div class="glass aiinv-panel">
-          <div class="aiinv-dashboard-grid split">
+        <div class="glass aiinv-panel saman-login-shell">
+          <aside class="saman-login-story" aria-label="معرفی حساب سامان">
+            <div class="saman-login-story-brand"><img src="/assets/bani-arg-logo-light.png" alt="بانی ارگ" width="40" height="46"><span><b>مجتمع صنفی سامان</b><small>SAMAN / INVESTOR PORTAL</small></span></div>
+            <div><h2>همراه شما،<br><span>در هر قدم از مسیر.</span></h2><p>برای مشاهده وضعیت درخواست، بررسی مدارک و پیگیری مراحل ثبت‌نام، وارد حساب خود شوید.</p></div>
+            <div class="saman-login-story-points"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4v5c0 5-8 9-8 9s-8-4-8-9V7l8-4Zm-4 9 3 3 5-6"/></svg>دسترسی به پرونده و مدارک شما</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 3 6M4 17v-5h5m3-5v5l3 2"/></svg>پیگیری وضعیت درخواست در یک مسیر مشخص</span></div>
+          </aside>
+          <div class="aiinv-dashboard-grid split saman-login-forms">
             <div class="glass-soft aiinv-panel">
+              <span class="saman-login-form-lead" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 10V7a4 4 0 0 1 8 0v3M5 10h14v11H5V10Zm7 4v3"/></svg></span>
               <h3 class="aiinv-admin-title">ورود به حساب</h3>
+              <p class="saman-login-welcome">خوش آمدید؛ اطلاعات حساب خود را وارد کنید.</p>
               <form id="aiinv_login_form" class="aiinv-form aiinv-login">
                 <label class="aiinv-field"
                   ><span class="aiinv-label">نام کاربری</span
@@ -68,8 +79,8 @@
                 </div>
               </form>
             </div>
-            <div class="glass-soft aiinv-panel">
-              <h3 class="aiinv-admin-title">فراموشی رمز عبور</h3>
+            <details class="glass-soft aiinv-panel saman-login-recovery">
+              <summary>فراموشی رمز عبور</summary>
               <p class="aiinv-helper">
                 پس از تطبیق اولیه، کد یک‌بارمصرف به شماره ثبت‌شده ارسال می‌شود.
               </p>
@@ -127,15 +138,16 @@
                   </button>
                 </div>
               </form>
-            </div>
+            </details>
           </div>
         </div>
         <div class="aiinv-toast" aria-live="polite"></div>
       </div>
     </div>
     <footer class="aiinv-trust-footer"><div class="aiinv-trust-copy"><strong>نماد اعتماد الکترونیکی بانی ارگ</strong><span>برای مشاهده و بررسی اعتبار نماد روی آن کلیک کنید.</span></div><a class="aiinv-enamad-seal" referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=8100617&amp;Code=K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU" aria-label="مشاهده اعتبار نماد اعتماد الکترونیکی بانی ارگ"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=8100617&amp;Code=K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU" alt="نماد اعتماد الکترونیکی بانی ارگ" loading="lazy" code="K6Bl9dXd1kyB4NmxzgVVvzh3ndn0tmmU"></a></footer>
-    <script src="../assets/site-runtime.js?v=20261005-1"></script>
-    <script src="login.js?v=20261007-final-2"></script>
-    <script src="../../assets/motion-system.js?v=20261004-2"></script>
+    <script src="../assets/site-runtime.js?v=20261208-1"></script>
+    <script src="login.js?v=20261208-entry-1"></script>
+    <script src="../assets/saman-polish.js?v=20261208-1" defer></script>
+    <script src="../assets/saman-pointer.js?v=20261208-1" defer></script>
   </body>
 </html>
