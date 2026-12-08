@@ -39,6 +39,12 @@
     try { sessionStorage.setItem(storageKey, JSON.stringify({ token:token, step:step, expires_at:Date.now()+2*60*60*1000 })); } catch (_) {}
   }
   function clearFlow() { try { sessionStorage.removeItem(storageKey); } catch (_) {} }
+  function showResult(body) {
+    $('#aiinv_result_property').textContent=body.property_label;
+    $('#aiinv_result_user').textContent=body.username;
+    $('#aiinv_result_phone').textContent=body.phone;
+    $('#aiinv_track').textContent=body.tracking_code;
+  }
   function errorText(code) {
     var map = {
       invalid_registration_fields:'اطلاعات واردشده کامل یا معتبر نیست.', registration_exists:'این نام کاربری، شماره تماس یا کد ملی قبلاً ثبت شده است.', invalid_license_code:'شماره جواز در فهرست مجاز ثبت‌نام یافت نشد؛ شماره را بررسی کنید یا با پشتیبانی تماس بگیرید.', property_unavailable:'ظرفیت این نوع ملک تکمیل شده است.', invalid_document:'یکی از فایل‌ها خالی یا بیش از ۵ مگابایت است.', invalid_document_type:'فرمت مدرک مجاز نیست؛ فقط JPG، PNG یا PDF انتخاب کنید.', invalid_document_content:'محتوای یکی از مدارک معتبر یا کامل نیست؛ فایل را دوباره با فرمت JPG، PNG یا PDF ذخیره و بارگذاری کنید.', storage_unavailable:'فضای امن مدارک در دسترس نیست.', verification_failed:'کد پیامکی نامعتبر یا منقضی شده است.', sms_not_configured:'سامانه پیامکی هنوز فعال نشده است؛ با پشتیبانی تماس بگیرید.', sms_delivery_failed:'ارسال پیامک ناموفق بود؛ کمی بعد دوباره تلاش کنید.', auth_not_configured:'کلید امنیتی سامانه تنظیم نشده است؛ با پشتیبانی تماس بگیرید.', too_many_attempts:'تعداد تلاش‌ها بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.', invalid_registration_token:'مهلت ثبت‌نام تمام شده؛ لطفاً دوباره شروع کنید.', invalid_registration_state:'وضعیت این ثبت‌نام اجازه ادامه فرایند را نمی‌دهد؛ ثبت‌نام را از ابتدا شروع کنید.', registration_not_verified:'تأیید اطلاعات و قوانین کامل نشده است.', payload_too_large:'حجم مجموع فایل‌ها بیش از حد مجاز است.', internal_error:'در پردازش ثبت‌نام خطای موقت سرور رخ داد؛ کمی بعد دوباره تلاش کنید.', request_failed:'ارتباط با سرور ثبت‌نام برقرار نشد؛ اتصال اینترنت را بررسی کنید.'
@@ -124,11 +130,23 @@
       var data=new FormData();data.set('token',token);data.set('accept_contract','1');data.set('confirm_identity','1');data.set('signature_file',upload||await canvasFile());
       var body=await jsonResponse(await (uploadUI ? uploadUI.send('/api/fukatis/finalize',data,fileIds) : fetch('/api/fukatis/finalize',{method:'POST',body:data})));
       if(uploadUI)uploadUI.success(fileIds);
-      $('#aiinv_result_property').textContent=body.property_label;$('#aiinv_result_user').textContent=body.username;$('#aiinv_result_phone').textContent=body.phone;$('#aiinv_track').textContent=body.tracking_code;clearFlow();toast('ثبت‌نام با موفقیت انجام شد');setStep(4);
+      showResult(body);clearFlow();toast('ثبت‌نام با موفقیت انجام شد');setStep(4);
     }catch(error){if(uploadUI)uploadUI.fail(fileIds,errorText(error.message));toast(errorText(error.message),'error');}finally{setLoading(button,false);}
   });
   addEventListener('resize',function(){if(flow.dataset.step==='3')resizeCanvas();});
-  if(token && Number(savedFlow.expires_at||0)>Date.now() && [2,3].includes(Number(savedFlow.step))) setStep(Number(savedFlow.step));
-  else clearFlow();
+  async function restoreFlow() {
+    if(!token || Number(savedFlow.expires_at||0)<=Date.now()) { clearFlow(); return; }
+    var button=$('#aiinv_step1_submit');setLoading(button,true,'در حال بازیابی ثبت‌نام...');
+    try {
+      var body=await jsonResponse(await fetch('/api/fukatis/registration/resume',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token})}));
+      if(body.step===4){showResult(body);clearFlow();}else rememberFlow(body.step);
+      setStep(body.step);toast('ثبت‌نام قبلی بازیابی شد؛ از همین مرحله ادامه دهید.');
+    } catch(error) {
+      if(['invalid_registration_token','invalid_registration_state'].includes(error.message)) clearFlow();
+      toast('برای ادامهٔ ثبت‌نام قبلی، از بخش ورود با نام کاربری و رمز عبور خود وارد شوید.','error');
+      var link=document.createElement('a');link.href='../login/';link.className='aiinv-btn';link.textContent='ورود و ادامهٔ ثبت‌نام';button.after(link);
+    } finally {setLoading(button,false);}
+  }
+  restoreFlow();
   loadProperties();
 })();

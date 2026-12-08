@@ -599,7 +599,7 @@ function fukatisSessionSecret(env) {
 }
 
 async function createFukatisToken(registration, env) {
-  const payload = encodeBase64Url(JSON.stringify({ id: registration.id, track: registration.tracking_code, exp: Math.floor(Date.now() / 1000) + 7200 }));
+  const payload = encodeBase64Url(JSON.stringify({ id: registration.id, track: registration.tracking_code, ver:Number(registration.session_version || 1), exp: Math.floor(Date.now() / 1000) + 7200 }));
   return `${payload}.${encodeBase64Url(await hmac(`fukatis:${payload}`, fukatisSessionSecret(env)))}`;
 }
 
@@ -614,7 +614,7 @@ async function registrationFromToken(token, env) {
     const data = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
     if (!data.id || !data.track || Number(data.exp) <= Math.floor(Date.now() / 1000)) return null;
     const row = await env.DB.prepare("SELECT * FROM fukatis_registrations WHERE id=? AND tracking_code=? LIMIT 1").bind(Number(data.id), String(data.track)).first();
-    return row || null;
+    return row && Number(row.session_version || 1) === Number(data.ver || 1) ? row : null;
   } catch { return null; }
 }
 
@@ -877,10 +877,13 @@ async function handleFukatisApi(request, env, url) {
       const session = await createFukatisAdminSession(adminConfig,env);
       return json({ok:true,role:"admin"},200,{"set-cookie":fukatisAdminCookie(session)});
     }
-    const registration = await env.DB.prepare("SELECT * FROM fukatis_registrations WHERE username=? LIMIT 1").bind(username).first();
+    const registration = await env.DB.prepare("SELECT * FROM fukatis_registrations WHERE username=? OR phone=? ORDER BY CASE WHEN username=? THEN 0 ELSE 1 END LIMIT 1").bind(username,/^09\d{9}$/.test(username)?username:"",username).first();
+    if (registration && !await consumeNamedRateLimit(env,"fukatis-login-record",registration.id,12,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
     if (!registration || !await verifyPassword(password, registration.password_hash)) return json({ ok: false, error: "invalid_credentials" }, 401);
-    if (registration.status === "pending_verification") return json({ ok:false,error:"verification_required" },403,NO_STORE);
     if (registration.status === "rejected") return json({ ok:false,error:"account_rejected" },403,NO_STORE);
+    if (["pending_verification", "verified", "finalizing"].includes(registration.status)) {
+      return json({ok:true,role:"registration",token:await createFukatisToken(registration,env),step:registration.status === "pending_verification" ? 2 : 3},200,NO_STORE);
+    }
     if(passwordHashNeedsUpgrade(registration.password_hash))await env.DB.prepare("UPDATE fukatis_registrations SET password_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(await hashPassword(password),registration.id).run();
     const session = await createFukatisUserSession(registration, env);
     return json({ ok: true, role:"user", user: safeFukatisUser(registration) }, 200, { "set-cookie": fukatisUserCookie(session) });
@@ -888,7 +891,18 @@ async function handleFukatisApi(request, env, url) {
 
   if (url.pathname === "/api/fukatis/session" && request.method === "GET") {
     const user = await currentFukatisUser(request, env);
-    return json({ ok: true, authenticated: Boolean(user), user: user ? safeFukatisUser(user) : null });
+    const continuation=user && ["verified","finalizing"].includes(user.status) ? {token:await createFukatisToken(user,env),step:3} : null;
+    return json({ ok: true, authenticated: Boolean(user), user: user ? safeFukatisUser(user) : null, continuation },200,NO_STORE);
+  }
+
+  if (url.pathname === "/api/fukatis/registration/resume" && request.method === "POST") {
+    if (!await consumeRateLimit(env,request,"registration-resume",30,600)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
+    const input=await bodyJson(request);
+    const registration=await registrationFromToken(input.token,env);
+    if (!registration) return json({ok:false,error:"invalid_registration_token"},401,NO_STORE);
+    if (!["pending_verification","verified","finalizing","completed"].includes(registration.status)) return json({ok:false,error:"invalid_registration_state"},409,NO_STORE);
+    return json({ok:true,step:registration.status === "pending_verification" ? 2 : registration.status === "completed" ? 4 : 3,
+      tracking_code:registration.tracking_code,username:registration.username,phone:registration.phone,property_label:registration.property_label},200,NO_STORE);
   }
 
   if (url.pathname === "/api/fukatis/logout" && request.method === "POST") return json({ ok: true }, 200, { "set-cookie": fukatisUserCookie("", 0) });

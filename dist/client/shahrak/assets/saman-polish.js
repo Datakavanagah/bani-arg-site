@@ -20,6 +20,11 @@
     svg.append(path); mark.append(svg); return mark;
   }
   const body = document.body;
+  document.querySelectorAll('.aiinv-toast').forEach(node=>{
+    // Keep fixed notices outside the isolated background/footer stacking contexts.
+    body.append(node);
+    node.setAttribute('role','status');node.setAttribute('aria-live','polite');node.setAttribute('aria-atomic','true');
+  });
   document.querySelectorAll('.saman-navigation .aiinv-btn').forEach((link,index)=>{
     if(link.querySelector('.saman-nav-icon'))return;
     const label=document.createElement('span');label.className='saman-link-label';label.textContent=link.textContent.trim();

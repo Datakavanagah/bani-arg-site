@@ -164,11 +164,25 @@ test("Node production runtime completes registration, OTP, finalization, login a
     assert.equal(lastSmsApiKey,"test-only");
 
     const unverifiedLogin=await request("/api/fukatis/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",password:"UserPass1234"})});
-    await expectStatus(unverifiedLogin,403);
-    assert.equal((await unverifiedLogin.json()).error,"verification_required");
+    await expectStatus(unverifiedLogin,200);
+    const pendingContinuation=await unverifiedLogin.json();
+    assert.equal(pendingContinuation.role,"registration");
+    assert.equal(pendingContinuation.step,2);
+    assert.equal(unverifiedLogin.headers.get('set-cookie'),null,'unverified user receives no dashboard session');
+    const phoneLogin=await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'09120000001',password:'UserPass1234'})});
+    await expectStatus(phoneLogin,200);assert.equal((await phoneLogin.json()).step,2);
+    await expectStatus(await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'09120000001',password:'WrongPass1234'})}),401);
+    const resume=(token)=>request('/api/fukatis/registration/resume',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token})});
+    await expectStatus(await resume('invalid'),401);
+    await expectStatus(await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'WrongPass1234'})}),401);
+    assert.equal((await (await resume(pendingContinuation.token)).json()).step,2);
+    const sessionWithoutOtp=await (await request('/api/fukatis/session')).json();assert.equal(sessionWithoutOtp.authenticated,false);
 
     const verifyResponse=await request("/api/fukatis/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:registration.token,code:otp})});
     await expectStatus(verifyResponse,200);
+    assert.equal((await (await resume(pendingContinuation.token)).json()).step,3,'server state overrides old client step');
+    const verifiedLogin=await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'UserPass1234'})});
+    const verifiedContinuation=await verifiedLogin.json();assert.equal(verifiedContinuation.role,'registration');assert.equal(verifiedContinuation.step,3);
     const afterOtp=await (await request("/api/fukatis/admin-summary",{headers:{cookie:cityAdminCookie}})).json();
     const pendingReview=afterOtp.data.registrations.find((item)=>item.username==="integration_user");
     assert.equal(pendingReview.status,"verified");
@@ -180,6 +194,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const finalForm=new FormData();finalForm.set("token",registration.token);finalForm.set("accept_contract","1");finalForm.set("confirm_identity","1");finalForm.set("signature_file",pngFile("signature.png"));
     const finalizeResponse=await request("/api/fukatis/finalize",{method:"POST",body:finalForm});
     await expectStatus(finalizeResponse,200);
+    assert.equal((await (await resume(verifiedContinuation.token)).json()).step,4);
     const secondFinalForm=new FormData();secondFinalForm.set("token",registration.token);secondFinalForm.set("signature_file",pngFile("signature.png"));
     const secondFinalize=await request("/api/fukatis/finalize",{method:"POST",body:secondFinalForm});
     await expectStatus(secondFinalize,200);
@@ -188,6 +203,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
 
     const login=await request("/api/fukatis/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",password:"UserPass1234"})});
     await expectStatus(login,200);
+    assert.equal((await login.json()).role,'user');
 
     lastSms=null;
     const resetRequest=await request("/api/fukatis/reset-password/request",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",phone:"09120000001",national_id:"0012345678"})});
@@ -195,6 +211,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const resetOtp=String(lastSms?.parameters?.find((item)=>item.name==="CODE")?.value||"");assert.match(resetOtp,/^\d{6}$/);
     const reset=await request("/api/fukatis/reset-password",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",password:"NewPass1234",code:resetOtp})});
     await expectStatus(reset,200);
+    await expectStatus(await resume(verifiedContinuation.token),401);
 
     const adminLogin=await request("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration-admin",password:"AdminPass1234"})});
     await expectStatus(adminLogin,200);
