@@ -87,7 +87,7 @@
       const inner = document.createElement('div'); inner.className = 'saman-portal-footer-inner';
       const brand = document.createElement('div'); brand.className = 'saman-portal-brand';
       const brandLink = document.createElement('a'); brandLink.href = '/shahrak/'; brandLink.className = 'saman-portal-brand-link';
-      const logo = document.createElement('img'); logo.src = '/assets/bani-arg-logo-light.png'; logo.alt = 'بانی ارگ'; logo.width = 39; logo.height = 45; logo.loading = 'lazy';
+      const logo = document.createElement('img'); logo.src = '/assets/bani-arg-logo-light-small.webp'; logo.alt = 'بانی ارگ'; logo.width = 39; logo.height = 45; logo.loading = 'lazy';
       const name = document.createElement('strong'); name.textContent = 'مجتمع صنفی سامان'; brandLink.append(logo, name);
       const desc = document.createElement('p'); desc.textContent = 'مسیر یکپارچهٔ آشنایی با پروژه، ثبت درخواست و پیگیری سرمایه‌گذاری با راهبری بانی ارگ مشاغل.'; brand.append(brandLink, desc);
       const links = document.createElement('nav'); links.className = 'saman-portal-footer-links'; links.setAttribute('aria-label', 'دسترسی‌های شهرک');

@@ -1,5 +1,13 @@
-@font-face { font-family: "IRYekan"; src: url("assets/fonts/IRYekan.ttf") format("truetype"); font-style: normal; font-weight: 300 600; font-display: swap; }
-@font-face { font-family: "IRYekan"; src: url("assets/fonts/IRYekanBold.ttf") format("truetype"); font-style: normal; font-weight: 700 900; font-display: swap; }
+@font-face { font-family: "IRYekan"; src: url("assets/fonts/IRYekan.ttf") format("truetype"); font-style: normal; font-weight: 300 600; font-display: optional; }
+@font-face { font-family: "IRYekan"; src: url("assets/fonts/IRYekanBold.ttf") format("truetype"); font-style: normal; font-weight: 700 900; font-display: optional; }
+
+/* Critical content is visible at first paint, independent of reveal scripts. */
+html body .hero .hero-copy,html body .hero .hero-visual,html body .hero .hero-stats>div{opacity:1!important;filter:none!important;transform:none!important;animation:none!important}
+html body .hero-grid-overlay,html body .hero h1 em,html body .eyebrow span,html body .visual-frame{animation:none;will-change:auto}
+html body .visual-metric b{animation:none!important;width:78%}
+html body .hero-stats dt{font-variant-numeric:tabular-nums;min-inline-size:2.5ch}
+html body .brand-logo{aspect-ratio:1/1;flex-shrink:0}
+@media(max-width:900px){html body .hero::before,html body .hero-ribbon span{animation:none}html body .reveal,html body .motion-reveal{filter:none;transition-property:opacity,transform}}
 
 :root {
   --ink: #061017;
@@ -818,7 +826,7 @@ main,.site-footer{position:relative;z-index:1}
   border-color:rgba(242,207,107,.36);
   background-image:
     linear-gradient(180deg,rgba(6,23,53,.42) 0%,rgba(7,28,66,.68) 34%,rgba(6,23,53,.97) 72%,#061735 100%),
-    url('/assets/saman-masterplan-card.png');
+    url('/assets/saman-masterplan-card.webp');
   background-position:center,center 18%;
   background-size:cover,cover;
   background-repeat:no-repeat;

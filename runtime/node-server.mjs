@@ -272,6 +272,7 @@ async function applyMigrations(database) {
   migrations.push("0009_news_images.sql");
   migrations.push("0010_saman_construction_videos.sql");
   migrations.push("0011_document_review_status.sql");
+  migrations.push("0012_saman_bank_maskan_visit.sql");
   for (const name of migrations) {
     if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;
     const sql = await readFile(join(migrationDirectory, name), "utf8");

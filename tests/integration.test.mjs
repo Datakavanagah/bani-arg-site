@@ -53,6 +53,14 @@ test('content migrations retain existing posts and create editable news items', 
     assert.equal(db.prepare('SELECT published_at FROM posts WHERE source_key=?').get('saman-site-preparation-1405-08-21').published_at,'2026-11-12 08:00:00');
     assert.equal(db.prepare('SELECT published_at FROM posts WHERE source_key=?').get('saman-excavation-1405-08-28').published_at,'2026-11-19 08:00:00');
     assert.equal(db.prepare('SELECT title FROM posts WHERE id=7').get().title,'Another');
+    const visitMigration=(await readFile(new URL('../drizzle/0012_saman_bank_maskan_visit.sql',import.meta.url),'utf8')).replaceAll('--> statement-breakpoint','');
+    db.exec(visitMigration);db.exec(visitMigration);
+    const visit=db.prepare('SELECT * FROM posts WHERE source_key=?').get('saman-bank-maskan-visit-1405-09-18');
+    assert.equal(visit.published_at,'2026-12-09 08:00:00');
+    assert.equal(db.prepare('SELECT COUNT(*) count FROM posts WHERE source_key=?').get(visit.source_key).count,1);
+    assert.equal(db.prepare('SELECT image_key FROM posts WHERE source_key=?').get('saman-karafarin-agreement').image_key,'/assets/saman-karafarin-agreement.webp');
+    db.prepare('UPDATE posts SET image_key=? WHERE source_key=?').run('uploads/custom-cover.png','saman-karafarin-agreement');db.exec(visitMigration);
+    assert.equal(db.prepare('SELECT image_key FROM posts WHERE source_key=?').get('saman-karafarin-agreement').image_key,'uploads/custom-cover.png');
   } finally { db.close(); }
 });
 
@@ -69,7 +77,7 @@ test('document review and user management are separate dashboard workflows', asy
 test('new partner organizations and supplied logos are published in the partners directory', async () => {
   const partners=await readFile(new URL('../dist/client/partners/index.html',import.meta.url),'utf8');
   for(const name of ['بانک کارآفرین','پیمانکاری فلاح','شرکت تربت پاک','انجمن انبوه‌سازان تهران','شرکت پتروسویل']) assert.match(partners,new RegExp(name));
-  for(const asset of ['partner-bank-karafarin.png','partner-torbat-pak.png','partner-tehran-builders-association.png','partner-petrosvil.jpg']) assert.match(partners,new RegExp(asset.replace('.','\\.')));
+  for(const asset of ['partner-bank-karafarin-small.webp','partner-torbat-pak.png','partner-tehran-builders-association.png','partner-petrosvil.jpg']) assert.match(partners,new RegExp(asset.replace('.','\\.')));
   assert.match(partners,/partner-fallah-logo/);
   assert.match(partners,/partner-association-logo/);
 });
@@ -242,6 +250,12 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const newsListing=await (await request('/news/')).text();assert.match(newsListing,new RegExp(`/content/${postId}/`));assert.ok(newsListing.indexOf('خبر آزمون')<newsListing.indexOf('احداث راه دسترسی مجتمع صنفی سامان'),'newer news must appear first');assert.match(newsListing,/class="content-date"/);
     assert.match(newsListing,/احداث راه دسترسی مجتمع صنفی سامان/);assert.match(newsListing,/سامان سرویس/);assert.match(newsListing,/saman-groundbreaking-1405\.mp4/);assert.match(newsListing,/آماده‌سازی پروژه مجتمع صنفی سامان/);assert.match(newsListing,/خاک‌برداری مجتمع صنفی سامان/);assert.match(newsListing,/saman-site-preparation-1405-08-21\.mp4/);assert.match(newsListing,/saman-excavation-1405-08-28-1\.mp4/);assert.match(newsListing,/۷ آذر ۱۴۰۵/);
     const bankArticle=await request('/news/saman-karafarin-agreement/');await expectStatus(bankArticle,200);assert.match(await bankArticle.text(),/بانک کارآفرین/);
+    const visitResponse=await request('/news/saman-bank-maskan-visit-1405-09-18/');await expectStatus(visitResponse,200);
+    const visitHtml=await visitResponse.text();assert.match(visitHtml,/بازدید معاون بانک مسکن/);assert.match(visitHtml,/۱۸ آذر ۱۴۰۵/);assert.match(visitHtml,/saman-bank-maskan-visit-1405-09-18\.mp4/);assert.match(visitHtml,/NewsArticle/);assert.match(visitHtml,/VideoObject/);assert.match(visitHtml,/saman-bank-maskan-visit-1405-09-18\.webp/);assert.match(visitHtml,/preload="none"/);
+    const visitImageUrl=JSON.parse(visitHtml.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'][0].image[0];
+    const visitCover=await request(new URL(visitImageUrl).pathname);await expectStatus(visitCover,200);assert.match(visitCover.headers.get('content-type'),/image\/webp/);
+    for(const path of ['/shahrak/','/shahrak/documents/','/sitemap-content.xml','/sitemap-videos.xml'])assert.match(await (await request(path)).text(),/saman-bank-maskan-visit-1405-09-18/);
+    const homepageHtml=await (await request('/')).text();assert.match(homepageHtml,/name="business-profile-verification" content="i3tRXKD1lvzZYgzTZgEXIANE4VygaEvvLjBiJYZp48I"/);assert.doesNotMatch(homepageHtml,/<div class="site-loader"/);assert.match(homepageHtml,/fetchpriority="high"/);
     const accessRoad=await request('/news/saman-access-road/');await expectStatus(accessRoad,200);const accessRoadHtml=await accessRoad.text();assert.match(accessRoadHtml,/احداث راه دسترسی/);assert.match(accessRoadHtml,/saman-access-road-plan/);assert.match(accessRoadHtml,/نقشه فنی مسیر راه دسترسی/);
     const serviceTechnology=await request('/news/saman-service-technology-park/');await expectStatus(serviceTechnology,200);assert.match(await serviceTechnology.text(),/class="news-article-image"/);
     const groundbreaking=await request('/news/saman-groundbreaking-1405/');await expectStatus(groundbreaking,200);const groundbreakingHtml=await groundbreaking.text();assert.match(groundbreakingHtml,/مراسم کلنگ‌زنی/);assert.match(groundbreakingHtml,/saman-groundbreaking-1405\.mp4/);assert.match(groundbreakingHtml,/VideoObject/);assert.match(groundbreakingHtml,/BreadcrumbList/);assert.match(groundbreakingHtml,/ImageObject/);

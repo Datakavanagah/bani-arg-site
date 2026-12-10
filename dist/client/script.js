@@ -2,24 +2,7 @@ const header = document.querySelector('.site-header');
 const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('.primary-nav');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pageLoader = document.querySelector('#site-loader');
-const loaderStartedAt = performance.now();
-let loaderDismissQueued = false;
-
-const dismissLoader = () => {
-  if (loaderDismissQueued) return;
-  loaderDismissQueued = true;
-  const remaining = Math.max(0, 420 - (performance.now() - loaderStartedAt));
-  window.setTimeout(() => {
-    document.documentElement.classList.remove('is-loading');
-    pageLoader?.classList.add('done');
-    window.setTimeout(() => pageLoader?.remove(), reduceMotion ? 0 : 360);
-  }, reduceMotion ? 0 : remaining);
-};
-
-if (document.readyState === 'complete') dismissLoader();
-else window.addEventListener('load', dismissLoader, { once: true });
-window.setTimeout(dismissLoader, 4500);
+// First content must not wait for images, tracking or a full-window load event.
 
 const closeMenu = () => {
   menuButton?.setAttribute('aria-expanded', 'false');
@@ -160,12 +143,7 @@ async function loadProjects() {
   const fallbackMarkup = projectGrid.innerHTML;
   projectGrid.classList.add('loading');
   projectGrid.setAttribute('aria-busy', 'true');
-  projectGrid.innerHTML = Array.from({ length: 4 }, () => `
-    <article class="project-skeleton" aria-hidden="true">
-      <span class="skeleton-line short"></span><span class="skeleton-line title"></span>
-      <span class="skeleton-line"></span><span class="skeleton-line medium"></span>
-      <span class="skeleton-line footer"></span>
-    </article>`).join('');
+  // Keep the usable server/static content in place while refreshing.
   try {
     const response = await fetch('/api/projects', { headers: { accept: 'application/json' } });
     if (!response.ok) throw new Error('projects_unavailable');
@@ -188,7 +166,16 @@ async function loadProjects() {
     filterProjects(activeFilter);
   }
 }
-loadProjects();
+function loadWhenNear(element, load) {
+  if (!element) return;
+  if (!('IntersectionObserver' in window)) { load(); return; }
+  const watcher = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    watcher.disconnect(); load();
+  }, {rootMargin:'800px 0px'});
+  watcher.observe(element);
+}
+loadWhenNear(projectGrid, loadProjects);
 
 const insightGrid = document.querySelector('.insight-grid');
 
@@ -210,7 +197,7 @@ async function loadInsights() {
   const fallbackMarkup = insightGrid.innerHTML;
   insightGrid.classList.add('loading');
   insightGrid.setAttribute('aria-busy', 'true');
-  insightGrid.innerHTML = Array.from({ length: 3 }, () => `<article class="insight-skeleton" aria-hidden="true"><i></i><span></span><b></b><b></b><em></em></article>`).join('');
+  // Avoid collapsing/replacing cards with differently sized loading skeletons.
   try {
     const response = await fetch('/api/insights', { headers: { accept: 'application/json' } });
     if (!response.ok) throw new Error('insights_unavailable');
@@ -227,7 +214,7 @@ async function loadInsights() {
     observeReveals(insightGrid);
   }
 }
-loadInsights();
+loadWhenNear(insightGrid, loadInsights);
 
 const form = document.querySelector('#invest-form');
 form?.addEventListener('submit', async (event) => {
@@ -274,7 +261,7 @@ if (heroWorld && !reduceMotion && matchMedia('(pointer:fine)').matches && matchM
 }
 
 const canvas = document.querySelector('#hero-canvas');
-const enableAmbientCanvas = true;
+const enableAmbientCanvas = false; // The canvas is hidden by the current design.
 if (canvas && enableAmbientCanvas && !reduceMotion && matchMedia('(min-width: 1200px)').matches) {
   const context = canvas.getContext('2d');
   let width = 0;
