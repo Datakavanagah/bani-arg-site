@@ -39,7 +39,8 @@ await mkdir(dirname(databasePath), { recursive: true });
 await mkdir(objectRoot, { recursive: true });
 
 const sqlite = new DatabaseSync(databasePath, { enableForeignKeyConstraints: true });
-sqlite.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;");
+// Persist each committed WAL transaction before reporting financial success.
+sqlite.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;");
 await applyMigrations(sqlite);
 const integrityResult = sqlite.prepare("PRAGMA quick_check(1)").get();
 if (Object.values(integrityResult || {})[0] !== "ok") throw new Error("SQLite integrity check failed; the service will not accept writes until the persistent database is restored.");
@@ -273,6 +274,7 @@ async function applyMigrations(database) {
   migrations.push("0010_saman_construction_videos.sql");
   migrations.push("0011_document_review_status.sql");
   migrations.push("0012_saman_bank_maskan_visit.sql");
+  migrations.push("0013_zibal_invoices.sql");
   for (const name of migrations) {
     if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;
     const sql = await readFile(join(migrationDirectory, name), "utf8");

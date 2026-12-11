@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="../assets/saman-polish.css?v=20261210-assets-1" />
     <link rel="stylesheet" href="../assets/saman-details.css?v=20261208-1" />
     <link rel="stylesheet" href="../assets/saman-pointer.css?v=20261208-1" />
+    <link rel="stylesheet" href="../assets/saman-payments.css?v=20261211-1" />
   </head>
   <body class="saman-workspace saman-management">
     <div class="aiinv-bg">
@@ -160,6 +161,19 @@
           </div>
         </section>
         <section class="aiinv-tab-panel" data-tab-panel="admin-finance">
+          <section class="saman-payments" data-saman-invoices>
+            <h3>صورتحساب‌های زیبال</h3>
+            <p>خدمات مشاوره‌ای برای ثبت‌نام‌های جدید خودکار صادر می‌شود. برای حساب تأییدشده می‌توانید صورتحساب قسط مستقل صادر کنید.</p>
+            <form class="saman-invoice-form">
+              <label>نام کاربری<input name="username" required maxlength="60" autocomplete="off" /></label>
+              <label>عنوان صورتحساب<input name="title" required maxlength="160" /></label>
+              <label>مبلغ به تومان<input name="amount_toman" required inputmode="numeric" /></label>
+              <button type="submit">صدور صورتحساب</button>
+              <button type="button" data-action="refresh">تازه‌سازی</button>
+            </form>
+            <p role="status" aria-live="polite"></p>
+            <div data-invoice-list></div>
+          </section>
           <div class="aiinv-dashboard-grid split">
             <div class="glass aiinv-panel">
               <h3 class="aiinv-admin-title">ثبت دستی تراکنش</h3>
@@ -520,7 +534,8 @@
       </div>
     </div>
     <script src="../assets/site-runtime.js?v=20261208-1"></script>
-    <script src="admin.js?v=20261208-1"></script>
+    <script src="admin.js?v=20261211-payments-1"></script>
+    <script src="../assets/saman-payments-admin.js?v=20261211-1" defer></script>
     <script src="../assets/saman-polish.js?v=20261210-assets-1" defer></script>
     <script src="../assets/saman-pointer.js?v=20261208-1" defer></script>
   </body>

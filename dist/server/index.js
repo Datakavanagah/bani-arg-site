@@ -1,4 +1,5 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff", "referrer-policy":"no-referrer", "permissions-policy":"camera=(), microphone=(), geolocation=()", "strict-transport-security":"max-age=31536000; includeSubDomains", "cross-origin-opener-policy":"same-origin", "cross-origin-resource-policy":"same-origin", "x-permitted-cross-domain-policies":"none" };
+import {handleZibalPayments,publicPaymentConfig,ensureConsultationInvoice,consultationPaid} from './zibal-payments.js';
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const SESSION_COOKIE = "bani_arg_admin";
 const FUKATIS_SESSION_COOKIE = "fukatis_user";
@@ -12,7 +13,7 @@ const RETIRED_SUPPORT_MODELS = new Set(["@cf/meta/llama-3.1-8b-instruct-fp8"]);
 const BACKUP_TABLES = [
   "projects", "investment_leads", "posts", "contact_messages", "settings",
   "fukatis_property_inventory", "fukatis_registrations", "verification_challenges",
-  "request_limits", "sms_delivery_log", "payment_transactions", "audit_events",
+  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "audit_events",
   "fukatis_site_config_revisions", "fukatis_license_codes", "fukatis_contracts",
   "fukatis_notifications", "fukatis_capacity_reservations", "external_service_settings", "backup_runs",
 ];
@@ -343,6 +344,7 @@ function safeExternalServices(row) {
 async function externalServicesView(env,row) {
   const view=safeExternalServices(row);
   view.sms.operational=await smsConfigured(env,row).catch(()=>false);
+  view.payment.operational=publicPaymentConfig(env).ready;
   return view;
 }
 
@@ -643,6 +645,12 @@ function fukatisUserCookie(token, maxAge = SESSION_TTL_SECONDS) {
   return `${FUKATIS_SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 }
 
+async function finalizedRegistrationResponse(registration,env){
+  await ensureConsultationInvoice(env.DB,registration);
+  const session=await createFukatisUserSession(registration,env);
+  return json({ok:true,step:4,tracking_code:registration.tracking_code,username:registration.username,phone:registration.phone,property_label:registration.property_label,consultation_required:Boolean(registration.consultation_required)},200,{...NO_STORE,'set-cookie':fukatisUserCookie(session)});
+}
+
 async function getFukatisAdminConfig(env) {
   const fallback = { username:env.FUKATIS_ADMIN_USERNAME||"",passwordHash:env.FUKATIS_ADMIN_PASSWORD_HASH||"",version:"env-1" };
   if (fallback.username && /^pbkdf2\$\d{6,7}\$[^$]+\$[^$]+$/.test(fallback.passwordHash)) return fallback;
@@ -702,6 +710,10 @@ async function putPrivateDocument(env, prefix, kind, file, maxSize = 5_000_000) 
 }
 
 async function handleFukatisApi(request, env, url) {
+  if(url.pathname.startsWith('/api/fukatis/payment/') || url.pathname.startsWith('/api/fukatis/admin/invoices') || url.pathname.startsWith('/api/fukatis/admin/payments/')){
+    const response=await handleZibalPayments(request,env,url,{json,bodyJson,currentFukatisUser,consumeRateLimit,consumeNamedRateLimit});
+    if(response)return response;
+  }
   if (url.pathname === "/api/fukatis/site-config" && request.method === "GET") {
     return json({ok:true,config:await readFukatisSiteConfig(env)},200,{"cache-control":"public, max-age=60, stale-while-revalidate=300"});
   }
@@ -806,7 +818,7 @@ async function handleFukatisApi(request, env, url) {
     const [registrations, inventory, transactions, events, contracts, licenseCodes, settings, lastBackup, serviceSettings] = await Promise.all([
       env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all(),
       env.DB.prepare("SELECT code,label,area_m2,deposit_toman,capacity,reserved,(capacity-reserved) available FROM fukatis_property_inventory ORDER BY code").all(),
-      env.DB.prepare("SELECT p.id,p.provider,p.amount_rial,p.status,p.reference_id,p.created_at,r.full_name,r.username FROM payment_transactions p JOIN fukatis_registrations r ON r.id=p.registration_id ORDER BY p.id DESC LIMIT 100").all(),
+      env.DB.prepare("SELECT p.id,p.provider,p.amount_rial,p.status,p.reference_id,p.is_test,p.error_code,p.invoice_id,p.created_at,r.full_name,r.username FROM payment_transactions p JOIN fukatis_registrations r ON r.id=p.registration_id ORDER BY p.id DESC LIMIT 100").all(),
       env.DB.prepare("SELECT date(created_at) day,COUNT(*) total FROM fukatis_registrations WHERE created_at>=datetime('now','-13 days') GROUP BY date(created_at) ORDER BY day").all(),
       env.DB.prepare("SELECT c.tracking_code,c.created_at,r.username,r.full_name,r.signed_at FROM fukatis_contracts c JOIN fukatis_registrations r ON r.id=c.registration_id ORDER BY c.created_at DESC LIMIT 100").all(),
       env.DB.prepare("SELECT license_code,title,status,created_at FROM fukatis_license_codes ORDER BY created_at DESC LIMIT 200").all(),
@@ -818,7 +830,7 @@ async function handleFukatisApi(request, env, url) {
     const inventoryRows = inventory.results || [];
     const transactionRows = transactions.results || [];
     return json({ ok:true, data:{
-      kpis:{ registrations:registrationRows.length, pending:registrationRows.filter((row)=>["pending_verification","verified","reviewing"].includes(row.status)).length, remaining:inventoryRows.reduce((sum,row)=>sum+Number(row.available||0),0), paid:transactionRows.filter((row)=>row.status==="paid").length },
+      kpis:{ registrations:registrationRows.length, pending:registrationRows.filter((row)=>["pending_verification","verified","reviewing"].includes(row.status)).length, remaining:inventoryRows.reduce((sum,row)=>sum+Number(row.available||0),0), paid:transactionRows.filter((row)=>row.status==="paid" && !row.is_test).length },
       registrations:registrationRows.map((row)=>({...row,national_id:`******${String(row.national_id).slice(-4)}`})),
       inventory:inventoryRows,
       transactions:transactionRows,
@@ -826,30 +838,6 @@ async function handleFukatisApi(request, env, url) {
       backup:{daily_enabled:Boolean(serviceSettings?.backup_daily_enabled),last_run:lastBackup||null,includes_uploaded_files:false},
       contracts:contracts.results||[],licenseCodes:licenseCodes.results||[],settings:Object.fromEntries((settings.results||[]).map((row)=>[row.key.replace(/^fukatis_/,""),row.value])),
     }},200,NO_STORE);
-  }
-
-  if (url.pathname === "/api/fukatis/payment/create" && request.method === "POST") {
-    const user = await currentFukatisUser(request, env);
-    if (!user) return json({ ok:false, error:"authentication_required" },401,NO_STORE);
-    if (!env.PAYMENT_REQUEST_URL || !env.PAYMENT_MERCHANT_ID) return json({ ok:false,error:"payment_not_configured" },503,NO_STORE);
-    if (!await consumeRateLimit(env,request,"payment-create",5,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
-    const input=await bodyJson(request); const amount=cleanInteger(input.amount_rial,10000,2000000000);
-    const callback=`${url.origin}/api/fukatis/payment/callback`;
-    const gateway=await fetch(env.PAYMENT_REQUEST_URL,{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${env.PAYMENT_API_KEY||""}`},body:JSON.stringify({merchant_id:env.PAYMENT_MERCHANT_ID,amount,callback_url:callback,description:`Bani Arg ${user.tracking_code}`,mobile:user.phone})});
-    const data=await gateway.json().catch(()=>({})); const authority=cleanText(data.authority||data.token,160); const paymentUrl=cleanText(data.payment_url||data.url,500);
-    if(!gateway.ok||!authority||!paymentUrl)return json({ok:false,error:"payment_gateway_error"},502,NO_STORE);
-    await env.DB.prepare("INSERT INTO payment_transactions(registration_id,provider,amount_rial,authority,status) VALUES(?,?,?,?,?)").bind(user.id,env.PAYMENT_PROVIDER||"generic",amount,authority,"redirected").run();
-    return json({ok:true,payment_url:paymentUrl},201,NO_STORE);
-  }
-
-  if (url.pathname === "/api/fukatis/payment/callback" && request.method === "GET") {
-    const authority=cleanText(url.searchParams.get("Authority")||url.searchParams.get("authority")||url.searchParams.get("token"),160);
-    const tx=authority&&await env.DB.prepare("SELECT * FROM payment_transactions WHERE authority=? LIMIT 1").bind(authority).first();
-    if(!tx||!env.PAYMENT_VERIFY_URL)return Response.redirect(`${url.origin}/shahrak/profile/?payment=failed`,302);
-    const verify=await fetch(env.PAYMENT_VERIFY_URL,{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${env.PAYMENT_API_KEY||""}`},body:JSON.stringify({merchant_id:env.PAYMENT_MERCHANT_ID,authority,amount:tx.amount_rial})});
-    const data=await verify.json().catch(()=>({})); const paid=verify.ok&&Boolean(data.verified??data.success??data.data?.code===100);
-    await env.DB.prepare("UPDATE payment_transactions SET status=?,reference_id=?,verified_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE verified_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(paid?"paid":"failed",cleanText(data.reference_id||data.ref_id||data.data?.ref_id||"",120),paid?1:0,tx.id).run();
-    return Response.redirect(`${url.origin}/shahrak/profile/?payment=${paid?"success":"failed"}`,302);
   }
 
   if (url.pathname === "/api/fukatis/properties" && request.method === "GET") {
@@ -901,6 +889,7 @@ async function handleFukatisApi(request, env, url) {
     const registration=await registrationFromToken(input.token,env);
     if (!registration) return json({ok:false,error:"invalid_registration_token"},401,NO_STORE);
     if (!["pending_verification","verified","finalizing","completed"].includes(registration.status)) return json({ok:false,error:"invalid_registration_state"},409,NO_STORE);
+    if(registration.status==='completed')return finalizedRegistrationResponse(registration,env);
     return json({ok:true,step:registration.status === "pending_verification" ? 2 : registration.status === "completed" ? 4 : 3,
       tracking_code:registration.tracking_code,username:registration.username,phone:registration.phone,property_label:registration.property_label},200,NO_STORE);
   }
@@ -947,6 +936,7 @@ async function handleFukatisApi(request, env, url) {
     const size = Number(request.headers.get("content-length") || 0);
     if (size > 11_000_000) return json({ ok: false, error: "payload_too_large" }, 413);
     const form = await request.formData();
+    if(form.get('accept_consultation')!=='1')return json({ok:false,error:'consultation_consent_required'},422,NO_STORE);
     const fullName = cleanText(form.get("full_name"), 100);
     const phone = normalizeDigits(form.get("phone")).replace(/\D/g, "");
     const username = cleanText(form.get("username"), 60);
@@ -973,7 +963,7 @@ async function handleFukatisApi(request, env, url) {
       licenseKey = await putPrivateDocument(env, objectPrefix, "license", licenseFile);
       const tracking = `FUK-${new Date().getUTCFullYear()}-${randomToken(5).toUpperCase()}`;
       const passwordHash = await hashPassword(password);
-      const result = await env.DB.prepare("INSERT INTO fukatis_registrations (tracking_code,full_name,phone,username,password_hash,national_id,license_number,property_type,property_label,bank_loan,identity_object_key,license_object_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      const result = await env.DB.prepare("INSERT INTO fukatis_registrations (tracking_code,full_name,phone,username,password_hash,national_id,license_number,property_type,property_label,bank_loan,identity_object_key,license_object_key,consultation_required) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)")
         .bind(tracking, fullName, phone, username, passwordHash, nationalId, licenseNumber, propertyType, property.label, bankLoan, identityKey, licenseKey).run();
       registrationId = Number(result.meta?.last_row_id || 0);
       const registration = { id: registrationId, tracking_code: tracking };
@@ -1022,7 +1012,7 @@ async function handleFukatisApi(request, env, url) {
     const form = await request.formData();
     const registration = await registrationFromToken(form.get("token"), env);
     if (!registration) return json({ ok: false, error: "invalid_registration_token" }, 401);
-    if (registration.status === "completed") return json({ ok: true, tracking_code: registration.tracking_code, username: registration.username, phone: registration.phone, property_label: registration.property_label });
+    if (registration.status === "completed") return finalizedRegistrationResponse(registration,env);
     if (!["verified", "finalizing"].includes(registration.status) || form.get("accept_contract") !== "1" || form.get("confirm_identity") !== "1") return json({ ok: false, error: "registration_not_verified" }, 409);
     let signatureKey = "";
     try {
@@ -1040,7 +1030,7 @@ async function handleFukatisApi(request, env, url) {
         if (String(error?.message || "").includes("property_unavailable")) return json({ ok:false, error:"property_unavailable" },409);
         throw error;
       }
-      return json({ ok: true, tracking_code: registration.tracking_code, username: registration.username, phone: registration.phone, property_label: registration.property_label });
+      return finalizedRegistrationResponse(await env.DB.prepare('SELECT * FROM fukatis_registrations WHERE id=?').bind(registration.id).first(),env);
     } catch (error) {
       if (["storage_unavailable", "invalid_document", "invalid_document_type", "invalid_document_content"].includes(error?.message)) return json({ ok: false, error: error.message }, 422);
       throw error;
@@ -1064,6 +1054,10 @@ async function handleFukatisApi(request, env, url) {
     if (hasDocumentStatus && !allowedDocumentStatuses.includes(input.document_review_status)) return json({ok:false,error:"invalid_document_review_status"},422,NO_STORE);
     if (!hasStatus && !hasDocumentStatus && !hasNotes) return json({ok:false,error:"empty_update"},422,NO_STORE);
     const id=Number(registrationMatch[1]),notes=hasNotes?cleanText(input.admin_notes,1200):null;
+    if(hasStatus && input.status==='approved'){
+      const user=await env.DB.prepare('SELECT * FROM fukatis_registrations WHERE id=?').bind(id).first();
+      if(user && !await consultationPaid(env.DB,user))return json({ok:false,error:'consultation_payment_required'},409,NO_STORE);
+    }
     let result;
     if(hasStatus&&hasDocumentStatus)result=await env.DB.prepare("UPDATE fukatis_registrations SET status=?,document_review_status=?,admin_notes=COALESCE(?,admin_notes),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(input.status,input.document_review_status,notes,id).run();
     else if(hasStatus)result=await env.DB.prepare("UPDATE fukatis_registrations SET status=?,admin_notes=COALESCE(?,admin_notes),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(input.status,notes,id).run();
@@ -1188,7 +1182,7 @@ async function handleApi(request, env, url) {
 
   if (url.pathname === "/api/integrations/status" && request.method === "GET") {
     const settings=await readExternalServiceRow(env),configured=await externalServicesView(env,settings);
-    return json({ok:true,data:{sms:{ready:configured.sms.operational,configured:configured.sms.api_key_configured,provider:configured.sms.name||env.SMS_PROVIDER||null},payment:{ready:Boolean(env.PAYMENT_REQUEST_URL&&env.PAYMENT_VERIFY_URL&&env.PAYMENT_MERCHANT_ID),configured:configured.payment.api_key_configured,provider:configured.payment.name||env.PAYMENT_PROVIDER||null},enamad:{ready:Boolean(env.ENAMAD_LOGO_URL&&env.ENAMAD_VERIFY_URL),logo_url:env.ENAMAD_LOGO_URL||null,verify_url:env.ENAMAD_VERIFY_URL||null}}},200,{"cache-control":"public, max-age=300"});
+    return json({ok:true,data:{sms:{ready:configured.sms.operational,configured:configured.sms.api_key_configured,provider:configured.sms.name||env.SMS_PROVIDER||null},payment:publicPaymentConfig(env),enamad:{ready:Boolean(env.ENAMAD_LOGO_URL&&env.ENAMAD_VERIFY_URL),logo_url:env.ENAMAD_LOGO_URL||null,verify_url:env.ENAMAD_VERIFY_URL||null}}},200,{"cache-control":"public, max-age=300"});
   }
 
   if (url.pathname === "/api/admin/external-services" && request.method === "GET") {

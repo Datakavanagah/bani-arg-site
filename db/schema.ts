@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const timestamps = {
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -86,6 +86,7 @@ export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
   bankLoan: integer("bank_loan").notNull().default(0),
   status: text("status").notNull().default("pending_verification"),
   documentReviewStatus: text("document_review_status").notNull().default("pending"),
+  consultationRequired: integer("consultation_required").notNull().default(0),
   identityObjectKey: text("identity_object_key").notNull().default(""),
   licenseObjectKey: text("license_object_key").notNull().default(""),
   signatureObjectKey: text("signature_object_key").notNull().default(""),
@@ -103,6 +104,52 @@ export const fukatisCapacityReservations = sqliteTable("fukatis_capacity_reserva
   propertyCode: text("property_code").notNull().references(() => fukatisPropertyInventory.code),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("idx_fukatis_capacity_reservations_property").on(table.propertyCode)]);
+
+export const paymentInvoices = sqliteTable('payment_invoices', {
+  id: text('id').primaryKey(),
+  registrationId: integer('registration_id').notNull().references(()=>fukatisRegistrations.id),
+  kind: text('kind').notNull().default('installment'),
+  title: text('title').notNull(),
+  amountRial: integer('amount_rial').notNull(),
+  status: text('status').notNull().default('open'),
+  paidTransactionId: integer('paid_transaction_id').unique(),
+  requestLockToken: text('request_lock_token').notNull().default(''),
+  requestLockUntil: integer('request_lock_until').notNull().default(0),
+  ...timestamps,
+}, table=>[
+  index('idx_invoice_user').on(table.registrationId,table.createdAt),
+  uniqueIndex('idx_registration_prepayment').on(table.registrationId).where(sql`${table.kind}='registration_prepayment'`),
+  uniqueIndex('idx_consultation_invoice').on(table.registrationId).where(sql`${table.kind}='consultation'`),
+  check('invoice_kind',sql`${table.kind} IN ('installment','registration_prepayment','consultation')`),
+  check('invoice_status',sql`${table.status} IN ('open','paid','cancelled')`),
+  check('invoice_amount',sql`${table.amountRial}>1000`),
+]);
+
+export const paymentTransactions = sqliteTable('payment_transactions', {
+  id: integer('id').primaryKey({autoIncrement:true}),
+  registrationId: integer('registration_id').notNull().references(()=>fukatisRegistrations.id),
+  provider: text('provider').notNull(),
+  amountRial: integer('amount_rial').notNull(),
+  authority: text('authority').notNull().unique(),
+  status: text('status').notNull().default('created'),
+  referenceId: text('reference_id').notNull().default(''),
+  metadata: text('metadata').notNull().default('{}'),
+  verifiedAt: text('verified_at'),
+  invoiceId: text('invoice_id').references(()=>paymentInvoices.id),
+  orderId: text('order_id').notNull().default(''),
+  isTest: integer('is_test').notNull().default(0),
+  merchantFingerprint: text('merchant_fingerprint').notNull().default(''),
+  errorCode: text('error_code').notNull().default(''),
+  verificationLockToken: text('verification_lock_token').notNull().default(''),
+  verificationLockUntil: integer('verification_lock_until').notNull().default(0),
+  ...timestamps,
+}, table=>[
+  index('idx_payment_registration').on(table.registrationId,table.createdAt),
+  index('idx_payment_invoice').on(table.invoiceId,table.status),
+  uniqueIndex('idx_payment_order').on(table.orderId).where(sql`${table.orderId}<>''`),
+  check('payment_amount',sql`${table.amountRial}>0`),
+  check('payment_status',sql`${table.status} IN ('created','redirected','paid','failed','cancelled')`),
+]);
 
 export const externalServiceSettings = sqliteTable("external_service_settings", {
   id: integer("id").primaryKey(),

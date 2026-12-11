@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const server = await readFile(new URL("../dist/server/index.js", import.meta.url), "utf8");
+const payments = await readFile(new URL('../dist/server/zibal-payments.js',import.meta.url),'utf8');
 const register = await readFile(new URL("../dist/client/shahrak/register/register.js", import.meta.url), "utf8");
 const robots = await readFile(new URL("../dist/client/robots.txt", import.meta.url), "utf8");
 const wrangler = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
@@ -73,7 +74,7 @@ test("project videos use same-origin URLs and byte-range responses", () => {
 
 test("payment and SMS adapters fail closed without configuration", () => {
   assert.match(server, /sms_not_configured/);
-  assert.match(server, /payment_not_configured/);
+  assert.match(payments, /payment_not_configured/);
   assert.match(server, /"x-api-key":config\.apiKey/);
   assert.match(server, /templateId:Number\(config\.sender\)/);
   assert.match(server, /Number\(payload\.status\)===1/);

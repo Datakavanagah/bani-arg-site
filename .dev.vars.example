@@ -11,11 +11,13 @@ SMS_IR_TEMPLATE_ID=replace-with-approved-template-id
 SMS_IR_PARAMETER_NAME=CODE
 
 # Legacy payment environment adapter. Do not enable without official docs.
-PAYMENT_PROVIDER=
-PAYMENT_REQUEST_URL=
-PAYMENT_VERIFY_URL=
-PAYMENT_API_KEY=
-PAYMENT_MERCHANT_ID=
+PAYMENT_PROVIDER=zibal
+PAYMENT_ENABLED=false
+PAYMENT_MODE=test
+ZIBAL_MERCHANT_ID=zibal
+PAYMENT_CALLBACK_URL=https://bamarak.com/api/fukatis/payment/callback
+PAYMENT_MAX_AMOUNT_RIAL=10000000
+PAYMENT_REGISTRATION_PREPAY_TOMAN=
 
 # eNamad public badge configuration
 ENAMAD_LOGO_URL=https://trustseal.enamad.ir/logo.aspx?id=YOUR_ID&Code=YOUR_CODE

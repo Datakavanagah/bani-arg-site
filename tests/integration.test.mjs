@@ -163,6 +163,8 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const form=new FormData();
     Object.entries({full_name:"کاربر تست یکپارچه",phone:"09120000001",username:"integration_user",password:"UserPass1234",national_id:"0012345678",license_number:"TEST-1",property_type:"A",bank_loan:"0"}).forEach(([key,value])=>form.set(key,value));
     form.set("identity_file",pngFile("identity.png"));form.set("license_file",pngFile("license.png"));
+    await expectStatus(await request('/api/fukatis/register',{method:'POST',body:form}),422);
+    form.set('accept_consultation','1');
     const registerResponse=await request("/api/fukatis/register",{method:"POST",body:form});
     await expectStatus(registerResponse,201);
     const registration=await registerResponse.json();
@@ -202,6 +204,14 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const finalForm=new FormData();finalForm.set("token",registration.token);finalForm.set("accept_contract","1");finalForm.set("confirm_identity","1");finalForm.set("signature_file",pngFile("signature.png"));
     const finalizeResponse=await request("/api/fukatis/finalize",{method:"POST",body:finalForm});
     await expectStatus(finalizeResponse,200);
+    const consultationCookie=finalizeResponse.headers.get('set-cookie')?.split(';')[0];assert.ok(consultationCookie);
+    const consultationSummary=await (await request('/api/fukatis/payment/summary',{headers:{cookie:consultationCookie}})).json();
+    assert.equal(consultationSummary.consultation_required,true);assert.equal(consultationSummary.consultation_paid,false);
+    assert.equal(consultationSummary.invoices.length,1);assert.equal(consultationSummary.invoices[0].amount_rial,10000000);
+    await expectStatus(await request('/api/fukatis/payment/create',{method:'POST',headers:{cookie:consultationCookie,'content-type':'application/json'},body:JSON.stringify({invoice_id:consultationSummary.invoices[0].id,amount:1})}),503);
+    await expectStatus(await request('/api/fukatis/registrations/'+pendingReview.id,{method:'PATCH',headers:{cookie:cityAdminCookie,'content-type':'application/json'},body:JSON.stringify({status:'approved'})}),409);
+    await expectStatus(await request('/api/fukatis/admin/invoices'),401);
+    await expectStatus(await request('/api/fukatis/admin/invoices',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),401);
     assert.equal((await (await resume(verifiedContinuation.token)).json()).step,4);
     const secondFinalForm=new FormData();secondFinalForm.set("token",registration.token);secondFinalForm.set("signature_file",pngFile("signature.png"));
     const secondFinalize=await request("/api/fukatis/finalize",{method:"POST",body:secondFinalForm});

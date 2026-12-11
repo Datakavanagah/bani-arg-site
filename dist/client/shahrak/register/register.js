@@ -87,10 +87,12 @@
     if (!/^\d{10}$/.test(signup.national_id)) return toast('کد ملی باید ۱۰ رقم باشد','error');
     if (!signup.license_number) return toast('شماره جواز کسب را وارد کنید','error');
     if (!signup.property_type) return toast('نوع ملک را انتخاب کنید','error');
+    if (!$('#aiinv_consultation').checked) return toast('خرید خدمات مشاوره‌ای به مبلغ ۱٬۰۰۰٬۰۰۰ تومان را تأیید کنید.','error');
     if (!$('#aiinv_file_nid').files[0] || !$('#aiinv_file_license').files[0]) return toast('تصویر کارت ملی و جواز را انتخاب کنید','error');
     var fileIds = ['aiinv_file_nid','aiinv_file_license'];
     if (uploadUI && !uploadUI.validate(fileIds)) return toast('خطای فایل‌ها را زیر هر مدرک بررسی کنید.','error');
     var data = new FormData(); Object.keys(signup).forEach(function (key) { data.set(key, signup[key]); });
+    data.set('accept_consultation','1');
     data.set('bank_loan', $('#aiinv_bank_loan').checked ? '1' : '0'); data.set('identity_file', $('#aiinv_file_nid').files[0]); data.set('license_file', $('#aiinv_file_license').files[0]);
     setLoading(button,true,'در حال بارگذاری مدارک...');
     try { var body = await jsonResponse(await (uploadUI ? uploadUI.send('/api/fukatis/register',data,fileIds) : fetch('/api/fukatis/register',{method:'POST',body:data}))); if(uploadUI)uploadUI.success(fileIds); token=body.token; rememberFlow(2); toast('اطلاعات ثبت شد؛ کد تایید را وارد کنید'); setStep(2); }
@@ -130,7 +132,7 @@
       var data=new FormData();data.set('token',token);data.set('accept_contract','1');data.set('confirm_identity','1');data.set('signature_file',upload||await canvasFile());
       var body=await jsonResponse(await (uploadUI ? uploadUI.send('/api/fukatis/finalize',data,fileIds) : fetch('/api/fukatis/finalize',{method:'POST',body:data})));
       if(uploadUI)uploadUI.success(fileIds);
-      showResult(body);clearFlow();toast('ثبت‌نام با موفقیت انجام شد');setStep(4);
+      showResult(body);clearFlow();toast('پرونده ثبت شد؛ پرداخت خدمات مشاوره‌ای را تکمیل کنید');setStep(4);
     }catch(error){if(uploadUI)uploadUI.fail(fileIds,errorText(error.message));toast(errorText(error.message),'error');}finally{setLoading(button,false);}
   });
   addEventListener('resize',function(){if(flow.dataset.step==='3')resizeCanvas();});
