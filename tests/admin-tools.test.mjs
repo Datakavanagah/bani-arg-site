@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {filterUsers,csv,chartBuckets} from '../dist/client/shahrak/admin/admin-tools.js';
+import {resultPage} from '../dist/server/zibal-payments.js';
+test('admin search normalizes Persian/Arabic digits and letters; filters do not mutate source',()=>{
+const rows=[{id:2,full_name:'علی كاظمي',phone:'09123456789',status:'approved',document_review_status:'approved'},{id:1,full_name:'رضا',phone:'09120000000',status:'reviewing'}];
+assert.equal(filterUsers(rows,{query:'علی کاظمی ۰۹۱۲۳'})[0].id,2);assert.equal(filterUsers(rows,{review:'pending',status:'reviewing'})[0].id,1);assert.deepEqual(filterUsers(rows,{sort:'oldest'}).map(r=>r.id),[1,2]);assert.equal(rows[0].id,2);assert.equal(filterUsers(rows,{query:'ناشناس'}).length,0);
+});
+test('CSV preserves Persian, quotes and line breaks and neutralizes spreadsheet formulas',()=>{const out=csv([['نام','a,"b'],['=HYPERLINK("bad")',' +1'],['\t=1','normal']]);assert.ok(out.startsWith('\uFEFF'));assert.ok(out.includes('"a,""b"'));assert.ok(out.includes("'=HYPERLINK"));assert.ok(out.includes("' +1"));assert.ok(out.includes("'\t=1"));});
+test('chart buckets sum real daily counts without inventing values',()=>{const rows=[{day:'2026-12-01',total:3},{day:'2026-12-02',total:2}];assert.equal(chartBuckets(rows,'monthly')[0].total,5);assert.equal(chartBuckets(rows,'daily').length,2);assert.equal(chartBuckets(rows,'weekly').reduce((n,r)=>n+r.total,0),5);});
+test('callback variants hide personal and financial details and remain no-store',async()=>{for(const status of ['paid','created','failed']){const res=resultPage({status,amount_rial:123456789,reference_id:'PRIVATE-REF',full_name:'PRIVATE-NAME'});const html=await res.text();assert.equal(res.status,200);assert.ok(!html.includes('123456789'));assert.ok(!html.includes('PRIVATE-REF'));assert.ok(!html.includes('PRIVATE-NAME'));assert.ok(res.headers.get('cache-control').includes('no-store'));assert.ok(res.headers.get('content-security-policy').includes("font-src 'self'"));assert.ok(!html.includes('پیش‌نمایش طراحی'));}assert.equal(resultPage(null).status,404);assert.match(await resultPage({status:'paid',is_test:true}).text(),/وجه واقعی/);assert.match(await resultPage({status:'paid'},{preview:true}).text(),/پیش‌نمایش طراحی/);});

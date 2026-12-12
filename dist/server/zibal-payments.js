@@ -6,7 +6,7 @@ const NO_STORE={'cache-control':'no-store, max-age=0','x-content-type-options':'
 const digits=value=>String(value??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const integer=value=>/^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
 const money=value=>integer(digits(value).replace(/[,٬\s]/g,''));
-const eligible=user=>user?.status==='approved' && user?.document_review_status==='approved' && Boolean(user?.signed_at);
+const eligible=user=>!user?.archived_at && user?.status==='approved' && user?.document_review_status==='approved' && Boolean(user?.signed_at);
 export const CONSULTATION_PRODUCT=Object.freeze({title:'خدمات مشاوره‌ای',amount_rial:10000000});
 export const WALLET_TOPUP_MIN_RIAL=10000000;
 export const WALLET_TOPUP_MAX_RIAL=4000000000;
@@ -94,13 +94,14 @@ export async function reconcilePayment(env,tx,{fetcher=fetch}={}){
   finally{await db.prepare("UPDATE payment_transactions SET verification_lock_token='',verification_lock_until=0 WHERE id=? AND verification_lock_token=?").bind(tx.id,lock).run();}
 }
 
-function resultPage(tx){
+export function resultPage(tx,{preview=false}={}){
   const pending=tx && tx.status!=='paid' && tx.status!=='failed';
+  const state=!tx?'missing':tx.is_test?'test':tx.status==='paid'?'success':pending?'pending':'failed';
   const title=!tx?'تراکنش پیدا نشد':tx.status==='paid'?(tx.is_test?'پرداخت آزمایشی تأیید شد':'پرداخت با تأیید زیبال ثبت شد'):pending?'نتیجه پرداخت در انتظار بررسی است':'پرداخت تأیید نشد';
-  const detail=tx?.is_test?'این تراکنش آزمایشی است؛ وجه واقعی و تسویهٔ صورتحساب ثبت نشده است.':pending?'اگر وجه از حساب کسر شده، دوباره پرداخت نکنید؛ از پنل، بررسی مجدد را بزنید یا با پشتیبانی تماس بگیرید.':'جزئیات معتبر تراکنش را پس از ورود در بخش پرداخت‌های پنل خود ببینید.';
-  // A same-origin landing page lets Strict session cookies work on the next click.
-  return new Response(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="origin"><title>نتیجه پرداخت | مجتمع سامان</title><link rel="stylesheet" href="/shahrak/font/style.css"><link rel="stylesheet" href="/shahrak/assets/ui.css?v=20261210-assets-1"></head><body><main class="aiinv-wrap"><section class="aiinv-panel"><h1>${escape(title)}</h1><p>${escape(detail)}</p><a class="aiinv-btn primary" href="/shahrak/profile/">مشاهده پنل و رسید پرداخت</a></section></main></body></html>`,{status:tx?200:404,headers:{...NO_STORE,'content-type':'text/html; charset=utf-8','referrer-policy':'origin','x-robots-tag':'noindex,nofollow',
-    'content-security-policy':"default-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
+  const detail=tx?.is_test?'این تراکنش آزمایشی است؛ وجه واقعی و تسویهٔ صورتحساب ثبت نشده است.':pending?'اگر وجه از حساب کسر شده، دوباره پرداخت نکنید. برای بررسی مجدد نتیجه، وارد بخش پرداخت‌های پنل خود شوید.':tx?.status==='paid'?'نتیجهٔ پرداخت از درگاه دریافت و در سامانه ثبت شد. رسید و جزئیات را در پنل شخصی خود مشاهده کنید.':tx?'پرداخت موفقی برای این تراکنش ثبت نشده است. وضعیت و راهنمای پیگیری در پنل شخصی شما در دسترس است.':'لینک پرداخت معتبر نیست یا تراکنش آن در سامانه وجود ندارد. برای بررسی سوابق، به پنل خود بروید.';
+  const icon=state==='success'?'M6 12l4 4 8-8':state==='pending'?'M12 7v5l3 2':state==='test'?'M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3':state==='missing'?'M9 9a3 3 0 116 0c0 2-3 2-3 5m0 3v1':'M8 8l8 8M16 8l-8 8';
+  // Public callback intentionally contains no amount, user name or bank reference.
+  return new Response(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="origin"><title>نتیجه پرداخت | مجتمع سامان</title><link rel="stylesheet" href="/shahrak/font/style.css"><link rel="stylesheet" href="/shahrak/assets/payment-result.css?v=20261212-2"></head><body data-state="${state}"><main class="payment-shell"><header><a href="/shahrak/" class="brand"><span class="brand-mark" aria-hidden="true">▥</span><span>مجتمع صنفی سامان<small>سامانهٔ مشارکت و سرمایه‌گذاری</small></span></a><span class="secure">نتیجهٔ پرداخت</span></header>${preview?'<aside class="preview">پیش‌نمایش طراحی · داده‌های نمایشی · پرداخت واقعی انجام نشده است</aside>':''}<section class="receipt" aria-labelledby="result-title"><div class="receipt-top"><span>پیگیری پرداخت</span><span>زیبال / سامان</span></div><div class="status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="${icon}"/></svg></div><span class="status-label">${({success:'تأیید نهایی',pending:'نیازمند پیگیری',failed:'پرداخت ناموفق',test:'محیط آزمایشی',missing:'لینک نامعتبر'})[state]}</span><h1 id="result-title">${escape(title)}</h1><p class="description">${escape(detail)}</p><div class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="M8 12l3 3 5-6"/></svg><div><strong>جزئیات پرداخت در حساب شما محفوظ است</strong><p>مبلغ، شناسهٔ پرداخت و رسید، پس از ورود به حساب پرداخت‌کننده نمایش داده می‌شود.</p></div></div><div class="actions"><a class="primary" href="/shahrak/profile/">ورود به پنل و مشاهدهٔ رسید <span aria-hidden="true">←</span></a><a class="secondary" href="/shahrak/">بازگشت به صفحهٔ شهرک</a></div><footer>برای پیگیری، از سوابق پرداخت در پنل خود استفاده کنید.</footer></section><p class="page-note">مجتمع صنفی سامان · همراه شما در مسیر مشارکت</p></main></body></html>`,{status:tx?200:404,headers:{...NO_STORE,'content-type':'text/html; charset=utf-8','referrer-policy':'origin','x-robots-tag':'noindex,nofollow','content-security-policy':"default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
 }
 
 export async function handleZibalPayments(request,env,url,h){
@@ -171,10 +172,10 @@ export async function handleZibalPayments(request,env,url,h){
     if(!/^[a-f0-9-]{36}$/.test(key)||!amount||!Number.isSafeInteger(amount*10)||amount*10<WALLET_TOPUP_MIN_RIAL||amount*10>Math.min(c.maxAmount,WALLET_TOPUP_MAX_RIAL))return fail('invalid_topup_amount');
     const old=await db.prepare('SELECT id,amount_rial,purpose FROM payment_invoices WHERE registration_id=? AND request_key=?').bind(user.id,key).first();
     if(old)return old.amount_rial===amount*10&&old.purpose==='wallet_topup'?json({ok:true,id:old.id},200,NO_STORE):fail('request_amount_changed',409);
-    const balance=await db.prepare('SELECT COALESCE(SUM(amount_rial),0) total FROM wallet_ledger WHERE registration_id=?').bind(user.id).first();
+    const balance=await db.prepare('SELECT COALESCE(SUM(amount_rial),0) total FROM wallet_entries WHERE registration_id=?').bind(user.id).first();
     if(Number(balance.total)+amount*10>WALLET_LIMIT_RIAL)return fail('wallet_balance_limit',422);
     const id=crypto.randomUUID();
-    await db.prepare("INSERT INTO payment_invoices(id,registration_id,title,amount_rial,purpose,request_key) SELECT ?,?,'افزایش موجودی کیف پول مشارکت',?,'wallet_topup',? WHERE COALESCE((SELECT SUM(amount_rial) FROM wallet_ledger WHERE registration_id=?),0)+COALESCE((SELECT SUM(amount_rial) FROM payment_invoices WHERE registration_id=? AND purpose='wallet_topup' AND status='open'),0)+?<=? ON CONFLICT DO NOTHING").bind(id,user.id,amount*10,key,user.id,user.id,amount*10,WALLET_LIMIT_RIAL).run();
+    await db.prepare("INSERT INTO payment_invoices(id,registration_id,title,amount_rial,purpose,request_key) SELECT ?,?,'افزایش موجودی کیف پول مشارکت',?,'wallet_topup',? WHERE EXISTS(SELECT 1 FROM fukatis_registrations WHERE id=? AND archived_at IS NULL) AND COALESCE((SELECT SUM(amount_rial) FROM wallet_entries WHERE registration_id=?),0)+COALESCE((SELECT SUM(amount_rial) FROM payment_invoices WHERE registration_id=? AND purpose='wallet_topup' AND status='open'),0)+?<=? ON CONFLICT DO NOTHING").bind(id,user.id,amount*10,key,user.id,user.id,user.id,amount*10,WALLET_LIMIT_RIAL).run();
     const row=await db.prepare('SELECT id,amount_rial FROM payment_invoices WHERE registration_id=? AND request_key=?').bind(user.id,key).first();
     if(!row)return fail('wallet_balance_limit',422);
     if(row.amount_rial!==amount*10)return fail('request_amount_changed',409);
@@ -190,7 +191,7 @@ export async function handleZibalPayments(request,env,url,h){
     if(invoice.amount_rial>c.maxAmount)return fail('payment_amount_exceeds_limit',422);
     if(invoice.purpose==='wallet_topup'&&(invoice.amount_rial<WALLET_TOPUP_MIN_RIAL||invoice.amount_rial>WALLET_TOPUP_MAX_RIAL))return fail('payment_wallet_amount_out_of_range',422);
     const now=Math.floor(Date.now()/1000),lock=crypto.randomUUID();
-    const claimed=await db.prepare("UPDATE payment_invoices SET request_lock_token=?,request_lock_until=? WHERE id=? AND status='open' AND request_lock_until<?").bind(lock,now+90,invoice.id,now).run();
+    const claimed=await db.prepare("UPDATE payment_invoices SET request_lock_token=?,request_lock_until=? WHERE id=? AND status='open' AND request_lock_until<? AND EXISTS(SELECT 1 FROM fukatis_registrations r WHERE r.id=payment_invoices.registration_id AND r.archived_at IS NULL)").bind(lock,now+90,invoice.id,now).run();
     if(!Number(claimed.meta?.changes))return fail('payment_in_progress',409);
     try{
       const existing=await db.prepare("SELECT * FROM payment_transactions WHERE invoice_id=? AND provider='zibal' AND status IN ('created','redirected') ORDER BY id DESC LIMIT 1").bind(invoice.id).first();

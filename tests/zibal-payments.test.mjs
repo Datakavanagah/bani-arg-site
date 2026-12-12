@@ -1,3 +1,5 @@
+import {handleAdminAccounts} from '../dist/server/admin-accounts.js';
+import {adminReporting} from '../dist/server/admin-reporting.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -197,4 +199,57 @@ test('interrupted SMS sender becomes unknown rather than sending the same notifi
   assert.equal((await participationSummary(f.DB,f.user())).sms.state,'unknown');
   const env={...f.env,SMS_READINESS_ENABLED:'true',SMS_READINESS_API_URL:'https://console.melipayamak.com/api/send/shared/testonly',SMS_READINESS_TEMPLATE_ID:'123'};let calls=0;
   assert.equal(await sendReadinessSms(env,f.user(),{fetcher:()=>{calls++;}}),'unknown');assert.equal(calls,0);
+});
+
+test('management totals cover all records and exclude manual, failed and test payments from real gateway receipts',async t=>{
+ const f=await fixture(t);await f.create();f.response(f.paid());await reconcilePayment(f.env,f.tx(),{fetcher:f.h.fetcher});
+ for(let i=0;i<110;i++)f.sql.prepare("INSERT INTO payment_transactions(registration_id,provider,amount_rial,authority,status,is_test) VALUES(1,'manual',5000,?,'paid',0)").run('manual-'+i);
+ f.sql.prepare("INSERT INTO payment_transactions(registration_id,provider,amount_rial,authority,status,is_test) VALUES(1,'zibal',7000,'sandbox','paid',1)").run();
+ f.sql.prepare("INSERT INTO payment_transactions(registration_id,provider,amount_rial,authority,status,is_test) VALUES(1,'zibal',8000,'failed','failed',0)").run();
+ const r=await adminReporting(f.DB);assert.equal(r.accounts.total,1);assert.equal(r.accounts.pending_documents,1);assert.equal(r.finance.verified_rial,10000000);assert.equal(r.finance.failed,1);assert.equal(r.wallet.balance_rial,0);assert.equal(r.audit[0].action,'payment_verified');assert.ok(!JSON.stringify(r).includes('never-store-this'));
+});
+
+async function adminAccount(f,action,body,id=1){const url=new URL('/api/fukatis/admin/accounts/'+id+(action?'/'+action:''),'https://example.test');return handleAdminAccounts(new Request(url,{method:body?'POST':'GET',...(body?{body:JSON.stringify(body)}:{})}),f.env,url,{...f.h,actor:async()=>'test-admin'});}
+async function funded(t){const f=await fixture(t,{required:0});const invoice=await topup(f);await f.route('payment/create',{invoice_id:invoice.body.id});f.response(f.paid());await f.route('payment/callback?trackId=123456');return f;}
+const adjustment=(overrides={})=>({target_toman:0,expected_balance_rial:10000000,reason:'اصلاح مانده با درخواست مالک',confirm_username:'test-user',request_key:crypto.randomUUID(),...overrides});
+test('admin wallet reset is immutable, audited, idempotent and preserves previous gateway payment',async t=>{
+ const f=await funded(t),input=adjustment();const before=await (await adminAccount(f)).json();assert.equal(before.wallet.balance_rial,10000000);
+ assert.equal((await adminAccount(f,'wallet',input)).status,200);assert.equal((await adminAccount(f,'wallet',input)).status,200);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM wallet_adjustments').get().n,1);
+ assert.equal(f.tx().status,'paid');assert.equal(f.tx().amount_rial,10000000);assert.equal(f.sql.prepare('SELECT amount_rial FROM wallet_ledger').get().amount_rial,10000000);
+ assert.throws(()=>f.sql.exec('DELETE FROM wallet_adjustments'),/adjustment_immutable/);assert.throws(()=>f.sql.exec('UPDATE wallet_adjustments SET amount_rial=-1'),/adjustment_immutable/);
+ const summary=await participationSummary(f.DB,f.user());assert.equal(summary.wallet.balance_rial,0);assert.equal(summary.wallet.history.find(e=>e.kind==='adjustment').reason,input.reason);
+ assert.equal((await adminReporting(f.DB)).wallet.balance_rial,0);assert.equal((await adminReporting(f.DB)).finance.verified_rial,10000000);
+ await f.route('payment/callback?trackId=123456');assert.equal((await participationSummary(f.DB,f.user())).wallet.balance_rial,0);
+ const entry=f.sql.prepare("SELECT * FROM audit_events WHERE action='wallet_adjustment'").get();assert.equal(entry.actor_id,'test-admin');
+});
+test('wallet reset rejects stale balances, pending gateway attempts, invalid confirmation and credits',async t=>{
+ const f=await funded(t);
+ for(const input of [adjustment({reason:'x'}),adjustment({confirm_username:'wrong'}),adjustment({target_toman:''}),adjustment({target_toman:2000000}),adjustment({target_toman:-1})])assert.equal((await adminAccount(f,'wallet',input)).status,422);
+ assert.equal((await adminAccount(f,'wallet',adjustment({expected_balance_rial:9000000}))).status,409);
+ f.sql.prepare("INSERT INTO payment_transactions(registration_id,provider,amount_rial,authority,status) VALUES(1,'zibal',10000000,'pending','redirected')").run();
+ assert.equal((await adminAccount(f,'wallet',adjustment())).status,409);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM wallet_adjustments').get().n,0);
+ f.sql.exec("UPDATE payment_transactions SET status='failed' WHERE authority='pending'");const input=adjustment({target_toman:500000});
+ const results=await Promise.all([adminAccount(f,'wallet',input),adminAccount(f,'wallet',adjustment({target_toman:500000}))]);assert.equal(results.filter(r=>r.status===200).length,1);assert.equal((await participationSummary(f.DB,f.user())).wallet.balance_rial,5000000);
+ assert.equal((await adminAccount(f,'wallet',{...input,target_toman:0})).status,409);
+});
+test('archive requires zero balance and resolved payments; restore preserves account and advances session version',async t=>{
+ const f=await funded(t),payload={reason:'حذف آزمایشی به درخواست مالک',confirm_username:'test-user'};
+ assert.equal((await adminAccount(f,'archive',payload)).status,409);await adminAccount(f,'wallet',adjustment());const version=f.user().session_version;
+ assert.equal((await adminAccount(f,'archive',payload)).status,200);assert.ok(f.user().archived_at);assert.equal(f.user().session_version,version+1);
+ assert.equal((await leaderboard(f.DB,f.user())).data.length,0);assert.equal((await adminAccount(f,'restore',payload)).status,200);assert.equal(f.user().archived_at,null);assert.equal(f.user().session_version,version+2);
+ const d=await (await adminAccount(f)).json();assert.equal(d.account_history.length,2);assert.equal(d.account_history[0].actor,'test-admin');assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM wallet_ledger').get().n,1);
+ assert.throws(()=>f.sql.exec('DELETE FROM account_admin_events'),/account_event_immutable/);
+});
+test('reset stops future point accrual without erasing already earned points',()=>{const now=200000;const entries=[{amount_rial:500000000,created_at_epoch:now-86400},{amount_rial:-500000000,created_at_epoch:now}];assert.equal(scoreWallet(entries,now).points,'1.000000');assert.equal(scoreWallet(entries,now+86400).points,'1.000000');assert.equal(scoreWallet(entries,now).balance_rial,0);});
+
+test('account archive cannot race an in-flight payment claim and stale user snapshots cannot start new gateway requests',async t=>{
+ const f=await fixture(t,{required:0}),i=await topup(f),oldUser=f.user();
+ f.sql.prepare('UPDATE payment_invoices SET request_lock_until=? WHERE id=?').run(Math.floor(Date.now()/1000)+90,i.body.id);
+ const body={reason:'آزمون همزمانی حذف حساب',confirm_username:'test-user'};
+ assert.equal((await adminAccount(f,'archive',body)).status,409);
+ f.sql.exec('UPDATE payment_invoices SET request_lock_until=0');assert.equal((await adminAccount(f,'archive',body)).status,200);
+ f.h.currentFukatisUser=async()=>oldUser;
+ assert.equal((await f.route('payment/create',{invoice_id:i.body.id})).status,409);assert.equal(f.calls.length,0);
+ const quote=await topup(f);assert.notEqual(quote.response.status,201);
 });

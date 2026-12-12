@@ -1,0 +1,7 @@
+export const normalize=value=>String(value??'').toLowerCase().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').trim();
+export function filterUsers(rows,{query='',status='',review='',sort='newest',archive='active'}={}){
+ const words=normalize(query).split(' ').filter(Boolean);
+ return rows.filter(r=>(archive==='all'||(archive==='archived'?Boolean(r.archived_at):!r.archived_at))&&(!status||r.status===status)&&(!review||(r.document_review_status||'pending')===review)&&words.every(w=>normalize([r.full_name,r.username,r.phone,r.tracking_code].join(' ')).includes(w))).sort((a,b)=>sort==='name'?String(a.full_name||'').localeCompare(String(b.full_name||''),'fa'):sort==='oldest'?a.id-b.id:b.id-a.id);
+}
+export function csv(rows){return '\uFEFF'+rows.map(row=>row.map(value=>{let s=String(value??'');if(/^[\s]*[=+@-]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}).join(',')).join('\r\n');}
+export function chartBuckets(rows,range){const grouped=new Map();for(const r of rows){let key=r.day;if(range==='monthly')key=key.slice(0,7)+'-01';if(range==='weekly'){const d=new Date(key+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+1)%7));key=d.toISOString().slice(0,10);}grouped.set(key,(grouped.get(key)||0)+Number(r.total||0));}return [...grouped].sort(([a],[b])=>a.localeCompare(b)).map(([day,total])=>({day,total}));}

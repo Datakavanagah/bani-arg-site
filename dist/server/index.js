@@ -1,3 +1,5 @@
+import {handleAdminAccounts} from './admin-accounts.js';
+import {adminReporting} from './admin-reporting.js';
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff", "referrer-policy":"no-referrer", "permissions-policy":"camera=(), microphone=(), geolocation=()", "strict-transport-security":"max-age=31536000; includeSubDomains", "cross-origin-opener-policy":"same-origin", "cross-origin-resource-policy":"same-origin", "x-permitted-cross-domain-policies":"none" };
 import {handleZibalPayments,publicPaymentConfig,ensureConsultationInvoice,consultationPaid} from './zibal-payments.js';
 import {PROJECT_UNITS,DECLARATION_VERSION,DECLARATION_BODY,sendReadinessSms,participationSummary,leaderboard,walletEligible} from './saman-participation.js';
@@ -14,7 +16,7 @@ const RETIRED_SUPPORT_MODELS = new Set(["@cf/meta/llama-3.1-8b-instruct-fp8"]);
 const BACKUP_TABLES = [
   "projects", "investment_leads", "posts", "contact_messages", "settings",
   "fukatis_property_inventory", "fukatis_registrations", "verification_challenges",
-  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "participation_declarations", "readiness_sms_outbox", "audit_events",
+  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "participation_declarations", "readiness_sms_outbox", "audit_events",
   "fukatis_site_config_revisions", "fukatis_license_codes", "fukatis_contracts",
   "fukatis_notifications", "fukatis_capacity_reservations", "external_service_settings", "backup_runs",
 ];
@@ -618,7 +620,7 @@ async function registrationFromToken(token, env) {
     const data = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
     if (!data.id || !data.track || Number(data.exp) <= Math.floor(Date.now() / 1000)) return null;
     const row = await env.DB.prepare("SELECT * FROM fukatis_registrations WHERE id=? AND tracking_code=? LIMIT 1").bind(Number(data.id), String(data.track)).first();
-    return row && Number(row.session_version || 1) === Number(data.ver || 1) ? row : null;
+    return row && !row.archived_at && Number(row.session_version || 1) === Number(data.ver || 1) ? row : null;
   } catch { return null; }
 }
 
@@ -638,7 +640,7 @@ async function currentFukatisUser(request, env) {
     const data = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
     if (!data.id || Number(data.exp) <= Math.floor(Date.now() / 1000)) return null;
     const row = await env.DB.prepare("SELECT * FROM fukatis_registrations WHERE id=? AND username=? LIMIT 1").bind(Number(data.id), String(data.username)).first();
-    if (!row || Number(row.session_version || 1) !== Number(data.ver || 1)) return null;
+    if (!row || row.archived_at || Number(row.session_version || 1) !== Number(data.ver || 1)) return null;
     return ["pending_verification","rejected"].includes(row.status) ? null : row;
   } catch { return null; }
 }
@@ -728,6 +730,7 @@ async function handleFukatisApi(request, env, url) {
       return json({ok:true,sms_state:await sendReadinessSms(env,user)},200,NO_STORE);
     }
   }
+  if(url.pathname.startsWith('/api/fukatis/admin/accounts/')){const response=await handleAdminAccounts(request,env,url,{json,bodyJson,consumeRateLimit,actor:async()=>(await (await isFukatisAdminAuthenticated(request,env)?getFukatisAdminConfig(env):getAuthConfig(env))).username||'admin'});if(response)return response;}
   if(url.pathname.startsWith('/api/fukatis/payment/') || url.pathname.startsWith('/api/fukatis/admin/invoices') || url.pathname.startsWith('/api/fukatis/admin/payments/')){
     const response=await handleZibalPayments(request,env,url,{json,bodyJson,currentFukatisUser,consumeRateLimit,consumeNamedRateLimit});
     if(response)return response;
@@ -828,8 +831,8 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/admin-summary" && request.method === "GET") {
-    const [registrations, inventory, transactions, events, contracts, licenseCodes, settings, lastBackup, serviceSettings] = await Promise.all([
-      env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all(),
+    const [registrations, inventory, transactions, events, contracts, licenseCodes, settings, lastBackup, serviceSettings, reporting] = await Promise.all([
+      env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at,archived_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all(),
       env.DB.prepare("SELECT code,label,area_m2,deposit_toman,capacity,reserved,(capacity-reserved) available FROM fukatis_property_inventory ORDER BY code").all(),
       env.DB.prepare("SELECT p.id,p.provider,p.amount_rial,p.status,p.reference_id,p.is_test,p.error_code,p.invoice_id,p.created_at,r.full_name,r.username FROM payment_transactions p JOIN fukatis_registrations r ON r.id=p.registration_id ORDER BY p.id DESC LIMIT 100").all(),
       env.DB.prepare("SELECT date(created_at) day,COUNT(*) total FROM fukatis_registrations WHERE created_at>=datetime('now','-13 days') GROUP BY date(created_at) ORDER BY day").all(),
@@ -838,12 +841,14 @@ async function handleFukatisApi(request, env, url) {
       env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('fukatis_support_phone','fukatis_support_telegram','fukatis_project_status','fukatis_contract_text','fukatis_company_signature','fukatis_company_stamp')").all(),
       env.DB.prepare("SELECT id,trigger_type,status,email_sent,started_at,finished_at FROM backup_runs ORDER BY id DESC LIMIT 1").first(),
       env.DB.prepare("SELECT backup_daily_enabled FROM external_service_settings WHERE id=1 LIMIT 1").first(),
+      adminReporting(env.DB),
     ]);
     const registrationRows = registrations.results || [];
     const inventoryRows = inventory.results || [];
     const transactionRows = transactions.results || [];
     return json({ ok:true, data:{
-      kpis:{ registrations:registrationRows.length, pending:registrationRows.filter((row)=>["pending_verification","verified","reviewing"].includes(row.status)).length, remaining:PROJECT_UNITS, paid:transactionRows.filter((row)=>row.status==="paid" && !row.is_test).length },
+      reporting,
+      kpis:{ registrations:reporting.accounts.total, pending:registrationRows.filter((row)=>["pending_verification","verified","reviewing"].includes(row.status)).length, remaining:PROJECT_UNITS, paid:transactionRows.filter((row)=>row.status==="paid" && !row.is_test).length },
       registrations:registrationRows.map((row)=>({...row,national_id:`******${String(row.national_id).slice(-4)}`})),
       inventory:[],
       transactions:transactionRows,
@@ -880,6 +885,7 @@ async function handleFukatisApi(request, env, url) {
     const registration = await env.DB.prepare("SELECT * FROM fukatis_registrations WHERE username=? OR phone=? ORDER BY CASE WHEN username=? THEN 0 ELSE 1 END LIMIT 1").bind(username,/^09\d{9}$/.test(username)?username:"",username).first();
     if (registration && !await consumeNamedRateLimit(env,"fukatis-login-record",registration.id,12,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
     if (!registration || !await verifyPassword(password, registration.password_hash)) return json({ ok: false, error: "invalid_credentials" }, 401);
+    if (registration.archived_at) return json({ok:false,error:"account_archived"},403,NO_STORE);
     if (registration.status === "rejected") return json({ ok:false,error:"account_rejected" },403,NO_STORE);
     if (["pending_verification", "verified", "finalizing"].includes(registration.status)) {
       return json({ok:true,role:"registration",token:await createFukatisToken(registration,env),step:registration.status === "pending_verification" ? 2 : 3},200,NO_STORE);
@@ -1052,7 +1058,7 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/registrations" && request.method === "GET") {
-    const result = await env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all();
+    const result = await env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at,archived_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all();
     return json({ ok: true, data: (result.results || []).map(row => ({...row,national_id:`******${String(row.national_id).slice(-4)}`})) });
   }
 
@@ -1391,7 +1397,7 @@ async function handleApi(request, env, url) {
 
 function siteFoundation(html){
   if(html.includes('data-bani-foundation'))return html;
-  return html.replace('</head>','<link rel="stylesheet" href="/assets/site-foundation.css?v=20261212-zibal-1" data-bani-foundation><script src="/assets/site-foundation.js?v=20261212-zibal-1" defer></script></head>');
+  return html.replace('</head>','<link rel="stylesheet" href="/assets/site-foundation.css?v=20261212-font-2" data-bani-foundation><script src="/assets/site-foundation.js?v=20261212-zibal-1" defer></script></head>');
 }
 async function staticResponse(request, env, url, authenticated, fukatisAdminAuthenticated) {
   if (!env.ASSETS) return new Response("Assets binding unavailable", { status: 503 });

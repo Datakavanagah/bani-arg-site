@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="../assets/saman-details.css?v=20261208-1" />
     <link rel="stylesheet" href="../assets/saman-pointer.css?v=20261208-1" />
     <link rel="stylesheet" href="../assets/saman-payments.css?v=20261211-1" />
-    <link rel="stylesheet" href="management.css?v=20261212-admin-1" />
+    <link rel="stylesheet" href="management.css?v=20261212-admin-5" />
   </head>
   <body class="saman-workspace saman-management">
     <div class="aiinv-bg">
@@ -51,9 +51,8 @@
             <div class="aiinv-kicker">مرکز کنترل مدیریت</div>
             <h2>مدیریت مشارکت، با اطلاعات روشن.</h2>
             <p>
-              از این پنل برای تأیید مدارک، مدیریت کاربران، پاسخ به درخواست‌ها،
-              کنترل پرداخت‌ها، تنظیم واحدها و انتشار اخبار پروژه استفاده کنید.
-            </p>
+              از این پنل برای بررسی مدارک، مدیریت پرونده‌ها، پیگیری پرداخت‌ها، ارسال اطلاعیه و انتشار اخبار پروژه استفاده کنید.
+              </p>
           </div>
           <div class="aiinv-admin-quick-actions">
             <a href="#" data-tab-jump="admin-overview">گزارش کلی</a
@@ -68,7 +67,7 @@
           ><button type="button" data-tab-target="admin-finance">
             مالی و سوابق</button
           ><button type="button" data-tab-target="admin-users-panel">
-            کاربران، مدارک و تیکت</button
+            کاربران و مدارک</button
           ><button type="button" data-tab-target="admin-inventory-panel">
             جوازها و سوابق</button
           ><button type="button" data-tab-target="admin-content">
@@ -89,14 +88,14 @@
                 <div class="kpi-sub">واحد</div>
               </div>
               <div class="glass aiinv-kpi">
-                <div class="kpi-title">تراکنش امروز</div>
+                <div class="kpi-title">تراکنش امروز (فهرست اخیر)</div>
                 <div class="kpi-value" data-kpi="today_tx">۰</div>
                 <div class="kpi-sub">ثبت</div>
               </div>
               <div class="glass aiinv-kpi">
-                <div class="kpi-title">شاخص پیگیری</div>
+                <div class="kpi-title">مدارک منتظر بررسی</div>
                 <div class="kpi-value" data-kpi="risk_score">۰</div>
-                <div class="kpi-sub">از ۱۰۰</div>
+                <div class="kpi-sub">پروندهٔ امضاشده در کل سامانه</div>
               </div>
             </div>
           </div>
@@ -106,7 +105,7 @@
                 <div>
                   <h3 class="aiinv-admin-title">روند پیش‌ثبت‌نام</h3>
                   <p>
-                    روند ثبت‌نام‌های ثبت‌شده را در بازه‌های زمانی بررسی
+                    روند ثبت‌نام‌های ۱۴ روز اخیر را در گروه‌های زمانی بررسی
                     کنید.
                   </p>
                 </div>
@@ -536,10 +535,10 @@
       </div>
     </div>
     <script src="../assets/site-runtime.js?v=20261212-2"></script>
-    <script src="management-shell.js?v=20261212-admin-1"></script>
-    <script src="admin.js?v=20261212-admin-1"></script>
+    <script src="management-shell.js?v=20261212-admin-5"></script>
+    <script type="module" src="admin.js?v=20261212-admin-5"></script>
     <script src="../assets/saman-payments-admin.js?v=20261211-1" defer></script>
     <script src="../assets/saman-polish.js?v=20261210-assets-1" defer></script>
     <script src="../assets/saman-pointer.js?v=20261208-1" defer></script>
-  </body>
+  <script src="account-controls.js?v=20261212-admin-5" defer></script></body>
 </html>

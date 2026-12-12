@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 
 import worker from "../dist/server/index.js";
+import { resultPage } from "../dist/server/zibal-payments.js";
 
 const runtimeRoot = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(runtimeRoot, "..");
@@ -59,7 +60,11 @@ const env = {
 const server = createServer(async (request, response) => {
   try {
     const webRequest = await toWebRequest(request);
-    const webResponse = await worker.fetch(webRequest, env);
+    const previewURL = new URL(webRequest.url);
+    const localPreview = process.env.NODE_ENV === 'development' && process.env.PAYMENT_UI_PREVIEW === 'true' && host === '127.0.0.1' && ['127.0.0.1','localhost'].includes(previewURL.hostname) && previewURL.pathname === '/__preview/payment-result' && request.method === 'GET';
+    const state = previewURL.searchParams.get('state');
+    const previewTx = {success:{status:'paid'},pending:{status:'created'},failed:{status:'failed'},test:{status:'paid',is_test:true}}[state] || null;
+    const webResponse = localPreview ? resultPage(previewTx,{preview:true}) : await worker.fetch(webRequest, env);
     await sendWebResponse(response, webResponse, request.method === "HEAD", request.headers["accept-encoding"] || "");
   } catch (error) {
     console.error("node_request_failed", safeRequestPath(request.url), safeError(error));
@@ -276,6 +281,7 @@ async function applyMigrations(database) {
   migrations.push("0012_saman_bank_maskan_visit.sql");
   migrations.push("0013_zibal_invoices.sql");
   migrations.push("0014_saman_participation_wallet.sql");
+  migrations.push("0015_admin_account_controls.sql");
   for (const name of migrations) {
     if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;
     const sql = await readFile(join(migrationDirectory, name), "utf8");

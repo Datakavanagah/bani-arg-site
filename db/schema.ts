@@ -87,6 +87,9 @@ export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
   status: text("status").notNull().default("pending_verification"),
   documentReviewStatus: text("document_review_status").notNull().default("pending"),
   consultationRequired: integer("consultation_required").notNull().default(0),
+  archivedAt: text('archived_at'),
+  archiveReason: text('archive_reason').notNull().default(''),
+  archiveActor: text('archive_actor').notNull().default(''),
   registrationFlow: text('registration_flow').notNull().default('legacy'),
   identityObjectKey: text("identity_object_key").notNull().default(""),
   licenseObjectKey: text("license_object_key").notNull().default(""),
@@ -206,4 +209,15 @@ export const backupLocks = sqliteTable("backup_locks", {
   lockName: text("lock_name").primaryKey(),
   ownerToken: text("owner_token").notNull(),
   expiresAt: integer("expires_at").notNull(),
+});
+
+// wallet_entries view and immutable/validation triggers are maintained in migration 0015.
+export const walletAdjustments=sqliteTable('wallet_adjustments',{
+ id:integer('id').primaryKey({autoIncrement:true}),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),
+ requestKey:text('request_key').notNull().unique(),amountRial:integer('amount_rial').notNull(),expectedBalanceRial:integer('expected_balance_rial').notNull(),
+ reason:text('reason').notNull(),actor:text('actor').notNull(),createdAtEpoch:integer('created_at_epoch').notNull().default(sql`(unixepoch())`),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+},table=>[index('idx_adjustments_owner').on(table.registrationId,table.id),check('adjustment_debit',sql`${table.amountRial}<0 AND ${table.amountRial}>=-100000000000000`)]);
+export const accountAdminEvents=sqliteTable('account_admin_events',{
+ id:integer('id').primaryKey({autoIncrement:true}),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),
+ action:text('action').notNull(),reason:text('reason').notNull(),actor:text('actor').notNull(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 });

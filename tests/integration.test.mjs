@@ -205,6 +205,10 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const pendingReview=afterOtp.data.registrations.find((item)=>item.username==="integration_user");
     assert.equal(pendingReview.status,"verified");
     assert.equal(pendingReview.document_review_status,"pending");
+    assert.equal(afterOtp.data.reporting.accounts.total,afterOtp.data.kpis.registrations);
+    assert.ok(afterOtp.data.reporting.accounts.incomplete>=1);
+    assert.equal(afterOtp.data.reporting.finance.verified_rial,0);
+    await expectStatus(await request('/api/fukatis/admin-summary'),401);
     assert.equal(afterOtp.data.backup.daily_enabled,false);
     assert.equal(afterOtp.data.backup.last_run,null);
     assert.equal(afterOtp.data.backup.includes_uploaded_files,false);
@@ -238,6 +242,17 @@ test("Node production runtime completes registration, OTP, finalization, login a
     await expectStatus(login,200);
     assert.equal((await login.json()).role,'user');
 
+    const accountPath='/api/fukatis/admin/accounts/'+pendingReview.id;
+    await expectStatus(await request(accountPath),401);
+    await expectStatus(await request(accountPath,{headers:{cookie:consultationCookie}}),401);
+    await expectStatus(await request(accountPath+'/wallet',{method:'POST',headers:{cookie:consultationCookie,'content-type':'application/json'},body:JSON.stringify({})}),401);
+    const accountBody={reason:'آزمون حذف و بازیابی حساب',confirm_username:'integration_user'};
+    await expectStatus(await request(accountPath+'/archive',{method:'POST',headers:{cookie:cityAdminCookie,'content-type':'application/json'},body:JSON.stringify(accountBody)}),200);
+    assert.equal((await (await request('/api/fukatis/session',{headers:{cookie:consultationCookie}})).json()).authenticated,false);
+    await expectStatus(await resume(verifiedContinuation.token),401);
+    await expectStatus(await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'UserPass1234'})}),403);
+    await expectStatus(await request(accountPath+'/restore',{method:'POST',headers:{cookie:cityAdminCookie,'content-type':'application/json'},body:JSON.stringify(accountBody)}),200);
+    assert.equal((await (await request('/api/fukatis/session',{headers:{cookie:consultationCookie}})).json()).authenticated,false,'restoration must not revive old sessions');
     lastSms=null;
     const resetRequest=await request("/api/fukatis/reset-password/request",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",phone:"09120000001",national_id:"0012345678"})});
     await expectStatus(resetRequest,200);

@@ -21,6 +21,7 @@ function runtimeEnvironment(port, dataDirectory) {
   return {
     ...process.env,
     NODE_ENV: "production",
+    PAYMENT_UI_PREVIEW: "true",
     PORT: String(port),
     HOST: "127.0.0.1",
     DATA_DIR: dataDirectory,
@@ -53,7 +54,11 @@ async function waitForReady(baseUrl, processState) {
     if (processState.child.exitCode !== null) throw new Error(`runtime exited early: ${processState.output()}`);
     try {
       const response = await fetch(`${baseUrl}/api/health`);
-      if (response.ok) return response.json();
+      if (response.ok) {
+        const preview=await fetch(`${baseUrl}/__preview/payment-result?state=success`);
+        assert.ok(!(await preview.text()).includes('پیش‌نمایش طراحی'),'production must never serve mock payment success');
+        return response.json();
+      }
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 75));
   }
@@ -76,7 +81,8 @@ function pngFile(name) {
 
 test("production refuses to start without an explicit persistent DATA_DIR", { timeout: 10_000 }, async () => {
   const port = await availablePort();
-  const environment = { ...process.env, NODE_ENV: "production", PORT: String(port), HOST: "127.0.0.1" };
+  const environment = { ...process.env, NODE_ENV: "production",
+    PAYMENT_UI_PREVIEW: "true", PORT: String(port), HOST: "127.0.0.1" };
   for (const name of ["DATA_DIR", "SQLITE_PATH", "OBJECT_STORAGE_DIR", "ALLOW_EPHEMERAL_STORAGE"]) delete environment[name];
   const child = spawn(process.execPath, ["runtime/node-server.mjs"], {
     cwd: new URL(".", projectRoot),
