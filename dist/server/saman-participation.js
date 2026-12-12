@@ -1,6 +1,6 @@
 export const PROJECT_UNITS=200;
-export const DECLARATION_VERSION='saman-readiness-2026-12-12-v1';
-export const DECLARATION_BODY='اینجانب با تأیید صحت اطلاعات و مدارک ثبت‌شده، آمادگی خود را برای مشارکت در پروژه مجتمع صنفی سامان اعلام می‌کنم. ثبت این فرم پیش‌ثبت‌نام و اعلام آمادگی است و به‌تنهایی به معنای خرید، رزرو یا تخصیص واحد مشخص نیست. تخصیص واحد در مراحل بعد، بر اساس ضوابط اعلام‌شده پروژه، واریزی‌های تأییدشده و امتیاز مشارکت بررسی می‌شود. از خرید الزامی خدمات مشاوره‌ای به مبلغ ۱٬۰۰۰٬۰۰۰ تومان، مستقل از موجودی کیف پول، مطلع هستم. نام و امتیاز مشارکت من در رتبه‌بندی برای اعضای واردشده قابل مشاهده است؛ شماره تماس، کد ملی و مانده کیف پول در این فهرست منتشر نمی‌شوند. برداشت آنلاین در این نسخه فعال نیست. امضای زیر مربوط به همین نسخه از فرم اعلام آمادگی است.';
+export const DECLARATION_VERSION='saman-readiness-2026-12-12-v2';
+export const DECLARATION_BODY='اینجانب با تأیید صحت اطلاعات و مدارک ثبت‌شده، آمادگی خود را برای مشارکت در پروژه مجتمع صنفی سامان اعلام می‌کنم. ثبت این فرم پیش‌ثبت‌نام و اعلام آمادگی است و به‌تنهایی به معنای خرید، رزرو یا تخصیص واحد مشخص نیست. تخصیص واحد در مراحل بعد، بر اساس ضوابط اعلام‌شده پروژه، واریزی‌های تأییدشده و امتیاز مشارکت بررسی می‌شود. از خرید الزامی خدمات مشاوره‌ای به مبلغ ۱٬۰۰۰٬۰۰۰ تومان، مستقل از موجودی کیف پول، مطلع هستم. نام، امتیاز مشارکت و موجودی تأییدشده کیف پول من در رتبه‌بندی برای اعضای واردشده قابل مشاهده است؛ شماره تماس، کد ملی و مدارک هویتی در این فهرست منتشر نمی‌شوند. برداشت آنلاین در این نسخه فعال نیست. امضای زیر مربوط به همین نسخه از فرم اعلام آمادگی است.';
 export const READINESS_MESSAGE='متقاضی گرامی فرم اعلام آمادگی مشارکت شما در پروژه صنفی سامان ثبت گردید .\nکدپیگیری:';
 export const POINT_RIAL_DAY=500000000n*86400n;
 export const WALLET_LIMIT_RIAL=100000000000000;
@@ -53,5 +53,5 @@ export async function leaderboard(db,user,{offset=0,limit=10,now=Math.floor(Date
   for(const e of all.results||[]){if(!grouped.has(e.registration_id))grouped.set(e.registration_id,{id:e.registration_id,name:e.full_name,entries:[]});grouped.get(e.registration_id).entries.push(e);}
   const ranked=[...grouped.values()].map(g=>({...g,...scoreWallet(g.entries,now)})).sort((a,b)=>a.weighted===b.weighted?a.id-b.id:a.weighted>b.weighted?-1:1);
   const me=ranked.findIndex(r=>r.id===user.id);
-  return {total:ranked.length,own_rank:me<0?null:me+1,offset,limit,as_of:now,data:ranked.slice(offset,offset+limit).map((r,index)=>({rank:offset+index+1,name:r.name,points:r.points,is_self:r.id===user.id}))};
+  return {total:ranked.length,own_rank:me<0?null:me+1,offset,limit,as_of:now,data:ranked.slice(offset,offset+limit).map((r,index)=>({rank:offset+index+1,name:r.name,points:r.points,balance_rial:r.balance_rial,is_self:r.id===user.id}))};
 }

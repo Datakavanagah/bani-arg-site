@@ -147,10 +147,11 @@ test('wallet ledger rejects unverified credit and any mutation or deletion',asyn
   assert.throws(()=>f.sql.prepare('INSERT INTO wallet_ledger(registration_id,invoice_id,payment_transaction_id,amount_rial) VALUES(1,?,?,?)').run(invoice.body.id,f.tx().id,10000000),/wallet_payment_not_verified/);
   f.response(f.paid());await f.route('payment/callback?trackId=123456');assert.throws(()=>f.sql.exec('UPDATE wallet_ledger SET amount_rial=1'),/wallet_immutable/);assert.throws(()=>f.sql.exec('DELETE FROM wallet_ledger'),/wallet_immutable/);
 });
-test('leaderboard paginates exact ranking and exposes names/points without private financial fields',async t=>{
+test('member leaderboard exposes requested confirmed balance without identity, contact or ledger details',async t=>{
   const f=await fixture(t,{required:0});const invoice=await topup(f);await f.route('payment/create',{invoice_id:invoice.body.id});f.response(f.paid());await f.route('payment/callback?trackId=123456');
   const now=Math.floor(Date.now()/1000)+86400;const list=await leaderboard(f.DB,f.user(),{now});assert.equal(list.data.length,1);assert.equal(list.data[0].is_self,true);assert.equal(list.own_rank,1);assert.equal(list.data[0].points,'0.020000');
-  assert.deepEqual(Object.keys(list.data[0]).sort(),['is_self','name','points','rank']);assert.equal((await leaderboard(f.DB,f.user(),{offset:1,now})).data.length,0);
+  assert.equal(list.data[0].balance_rial,10000000);
+  assert.deepEqual(Object.keys(list.data[0]).sort(),['balance_rial','is_self','name','points','rank']);assert.equal((await leaderboard(f.DB,f.user(),{offset:1,now})).data.length,0);
 });
 async function smsFixture(t){const f=await fixture(t);f.sql.prepare('INSERT INTO participation_declarations(registration_id,version,body,signature_object_key) VALUES(1,?,?,?)').run(DECLARATION_VERSION,DECLARATION_BODY,'private/test-signature.png');f.sql.exec('INSERT INTO readiness_sms_outbox(registration_id) VALUES(1)');return f;}
 test('readiness SMS persists pending without approved config and never calls OTP endpoint',async t=>{

@@ -1,109 +1,44 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="robots" content="noindex,nofollow" />
-    <title>پنل کاربری سرمایه‌گذار | مجتمع صنفی سامان</title>
-    <link rel="icon" href="../../assets/bani-arg-logo-small.webp" type="image/png" />
-    <link rel="stylesheet" href="../font/style.css" />
-    <link rel="stylesheet" href="../assets/ui.css?v=20261210-assets-1" />
-    <link rel="stylesheet" href="/assets/trust-seal.css?v=20261204-1" />
-    <link rel="stylesheet" href="../assets/saman-workspace.css?v=20261210-assets-1" />
-    <link rel="stylesheet" href="../assets/saman-polish.css?v=20261210-assets-1" />
-    <link rel="stylesheet" href="../assets/saman-details.css?v=20261208-1" />
-    <link rel="stylesheet" href="../assets/saman-pointer.css?v=20261208-1" />
-    <meta name="referrer" content="origin" />
-    <link rel="stylesheet" href="../assets/saman-payments.css?v=20261212-2" />
-    <link rel="stylesheet" href="../assets/saman-wallet.css?v=20261212-2" />
-  </head>
-  <body class="saman-workspace saman-profile">
-    <div class="aiinv-bg">
-      <div
-        class="aiinv-wrap aiinv-dashboard aiinv-tabbed-dashboard"
-        data-profile-dashboard="1"
-      >
-        <div class="aiinv-top aiinv-dashboard-top">
-          <div class="aiinv-brand">
-            <div class="aiinv-logo" aria-label="لوگوی بانی ارگ"></div>
-            <div>
-              <h1 class="aiinv-title">داشبورد سرمایه‌گذار</h1>
-              <p class="aiinv-sub">
-                اطلاعات حساب، درخواست، فرم اعلام آمادگی و وضعیت بررسی
-              </p>
-            </div>
-          </div>
-          <div class="aiinv-top-actions">
-            <a class="aiinv-btn ghost" href="../">خانه</a
-            ><a class="aiinv-btn" href="../register/">ثبت‌نام جدید</a
-            ><button class="aiinv-btn ghost" id="logout" type="button">
-              خروج
-            </button>
-          </div>
-        </div>
-        <section class="glass aiinv-panel aiinv-dashboard-hero">
-          <div>
-            <div class="aiinv-kicker">پنل من</div>
-            <h2>اطلاعات ثبت‌نام و فرم اعلام آمادگی در یک نمای روشن</h2>
-            <p>
-              وضعیت درخواست شما پس از بررسی مدیریت در همین صفحه به‌روزرسانی
-              می‌شود.
-            </p>
-          </div>
-          <div class="aiinv-dashboard-summary">
-            <span>کد پیگیری <b id="track">—</b></span
-            ><span>کاربر <b id="username">—</b></span
-            ><span>درخواست <b id="property">مشارکت در پروژه سامان</b></span>
-          </div>
-        </section>
-        <section class="aiinv-tab-panel active">
-          <div class="aiinv-dashboard-grid three">
-            <div class="glass aiinv-card aiinv-mini-stat">
-              <div class="aiinv-card-inner">
-                <span>حساب کاربری</span>
-                <h3 id="full-name">—</h3>
-                <p id="phone">—</p>
-              </div>
-            </div>
-            <div class="glass aiinv-card aiinv-mini-stat">
-              <div class="aiinv-card-inner">
-                <span>وضعیت درخواست</span>
-                <h3 id="status">—</h3>
-                <p>آخرین وضعیت ثبت‌شده توسط سامانه</p>
-              </div>
-            </div>
-            <div class="glass aiinv-card aiinv-mini-stat">
-              <div class="aiinv-card-inner">
-                <span>فرم اعلام آمادگی / سابقه پرونده</span>
-                <h3 id="contract">—</h3>
-                <p>کد پیگیری برای مکاتبات معتبر است.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-        <section class="saman-wallet" data-saman-wallet aria-label="کیف پول و رتبه‌بندی مشارکت‌کنندگان"></section>
-        <div class="glass aiinv-panel" style="margin-top: 16px">
-          <h3 class="aiinv-admin-title">راهنمای پیگیری</h3>
-          <div class="aiinv-note">
-            برای پیگیری درخواست، کد رهگیری نمایش‌داده‌شده را هنگام تماس با
-            کارشناسان پروژه اعلام کنید. مدارک بارگذاری‌شده فقط در دسترس مدیریت
-            مجاز قرار دارند.
-          </div>
-        </div>
-        <div class="glass aiinv-panel" style="margin-top: 16px">
-          <h3 class="aiinv-admin-title">اطلاعیه‌های مدیریت</h3>
-          <div class="aiinv-admin-list" id="notifications"><div class="aiinv-admin-item"><b>اطلاعیه‌ای ثبت نشده است.</b></div></div>
-        </div>
-        <section class="glass aiinv-panel saman-payments" data-saman-payments aria-label="صورتحساب‌ها و پرداخت‌ها" style="margin-top:16px"></section>
-        <div class="aiinv-toast" aria-live="polite"></div>
-      </div>
-    </div>
-    <footer class="aiinv-trust-footer"><div class="aiinv-trust-copy"><strong>نماد اعتماد الکترونیکی بانی ارگ</strong><span>برای مشاهده و بررسی اعتبار نماد روی آن کلیک کنید.</span></div><a class="aiinv-enamad-seal" referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=9208864&amp;Code=9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp" aria-label="مشاهده اعتبار نماد اعتماد الکترونیکی بانی ارگ"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=9208864&amp;Code=9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp" alt="نماد اعتماد الکترونیکی بانی ارگ" loading="lazy" code="9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp"></a></footer>
-    <script src="../assets/site-runtime.js?v=20261212-2"></script>
-    <script src="profile.js?v=20261212-2"></script>
-    <script src="../assets/saman-payments.js?v=20261212-2" defer></script>
-    <script src="../assets/saman-wallet.js?v=20261212-2" defer></script>
-    <script src="../assets/saman-polish.js?v=20261210-assets-1" defer></script>
-    <script src="../assets/saman-pointer.js?v=20261208-1" defer></script>
-  </body>
-</html>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="origin">
+<title>داشبورد سرمایه‌گذار | مجتمع صنفی سامان</title>
+<link rel="icon" href="../../assets/bani-arg-logo-small.webp"><link rel="stylesheet" href="../font/style.css">
+<link rel="stylesheet" href="../assets/ui.css?v=20261210-assets-1"><link rel="stylesheet" href="../assets/saman-payments.css?v=20261212-dashboard-3"><link rel="stylesheet" href="../assets/saman-wallet.css?v=20261212-dashboard-3"><link rel="stylesheet" href="dashboard.css?v=20261212-dashboard-3">
+</head>
+<body class="saman-profile">
+<svg class="dash-symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="i-overview" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M20 8V5H5a2 2 0 0 1 0-4h13v4M3 3v16a2 2 0 0 0 2 2h15V8H5a2 2 0 0 1-2-2m17 6h-6v5h6m-3-3h.01"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 3v17h17M8 16v-5m5 5V6m5 10v-8"/></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V4h7l3 3h8v13H3V7Zm5 6h8m-8 3h5"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5l-2 3Zm5 4h4"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/></symbol>
+</defs></svg>
+<div class="dash-layout">
+<aside class="dash-sidebar">
+<a class="dash-brand" href="../"><img src="../../assets/bani-arg-logo-small.webp" width="38" height="42" alt="بانی ارگ"><span><b>سامان</b><small>فضای سرمایه‌گذار</small></span></a>
+<span class="dash-nav-label">مدیریت مشارکت</span>
+<nav class="dash-nav" aria-label="بخش‌های داشبورد">
+<button type="button" data-view="overview" aria-pressed="true"><svg aria-hidden="true"><use href="#i-overview"/></svg>نمای کلی</button>
+<button type="button" data-view="wallet" aria-pressed="false"><svg aria-hidden="true"><use href="#i-wallet"/></svg>کیف پول من</button>
+<button type="button" data-view="rankings" aria-pressed="false"><svg aria-hidden="true"><use href="#i-chart"/></svg>رتبه‌بندی اعضا</button>
+<button type="button" data-view="payments" aria-pressed="false"><svg aria-hidden="true"><use href="#i-receipt"/></svg>صورتحساب و پرداخت</button>
+<button type="button" data-view="application" aria-pressed="false"><svg aria-hidden="true"><use href="#i-folder"/></svg>پرونده و اعلام آمادگی</button>
+<button type="button" data-view="updates" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bell"/></svg>اطلاعیه‌ها</button>
+</nav>
+<div class="dash-side-bottom"><p>مجتمع صنفی سامان</p><span>مسیر روشن مشارکت، در یک نگاه</span><a href="../"><svg aria-hidden="true"><use href="#i-home"/></svg>بازگشت به سایت</a></div>
+</aside>
+<main class="dash-main" id="dashboard-main">
+<header class="dash-topbar"><div><span class="dash-eyebrow">حساب سرمایه‌گذار / سامان</span><h1 id="view-title" tabindex="-1">نمای کلی</h1></div><div class="dash-user"><span class="dash-avatar" aria-hidden="true">س</span><span><b id="full-name">در حال دریافت…</b><small id="username">—</small></span><button type="button" id="logout">خروج</button></div></header>
+<section class="dash-welcome" data-dashboard-view="overview"><div><span class="dash-eyebrow">همراه شما، در مسیر توسعه</span><h2>مشارکت شما، شفاف و قابل پیگیری.</h2><p>موجودی، امتیاز و وضعیت پرونده را از همین‌جا مدیریت کنید.</p><button class="dash-primary" type="button" data-open-view="wallet">مدیریت کیف پول<svg aria-hidden="true"><use href="#i-arrow"/></svg></button></div><div class="dash-tracking"><svg aria-hidden="true"><use href="#i-folder"/></svg><span>کد پیگیری پرونده</span><b id="track">—</b><small>برای مکاتبه با کارشناسان پروژه</small></div></section>
+<div class="saman-wallet" data-saman-wallet></div>
+<section class="dash-overview-bottom" data-dashboard-view="overview"><article class="dash-card"><div class="dash-section-head"><span class="dash-icon"><svg aria-hidden="true"><use href="#i-folder"/></svg></span><h2>وضعیت پرونده</h2></div><dl class="dash-facts"><div><dt>درخواست</dt><dd id="property">مشارکت در پروژه سامان</dd></div><div><dt>وضعیت بررسی</dt><dd id="status">—</dd></div><div><dt>فرم اعلام آمادگی</dt><dd id="contract">—</dd></div><div><dt>شماره همراه</dt><dd id="phone" dir="ltr">—</dd></div></dl><button class="dash-text-button" data-open-view="application" type="button">مشاهده جزئیات پرونده<svg aria-hidden="true"><use href="#i-arrow"/></svg></button></article><article class="dash-card dash-next"><span class="dash-eyebrow">دسترسی سریع</span><h2>قدم بعدی شما</h2><p>وضعیت صورتحساب خدمات مشاوره‌ای و پرداخت‌های خود را بررسی کنید؛ واریزهای کیف پول به‌صورت جداگانه ثبت می‌شوند.</p><button type="button" data-open-view="payments"><svg aria-hidden="true"><use href="#i-receipt"/></svg><span><b>صورتحساب و سوابق</b><small>پیگیری وضعیت پرداخت بانکی</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button><a href="../documents/"><svg aria-hidden="true"><use href="#i-folder"/></svg><span><b>مستندات پروژه</b><small>نقشه و مدارک منتشرشده سامان</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></a></article></section>
+<section class="saman-payments dash-card" data-dashboard-view="payments" hidden data-saman-payments aria-label="صورتحساب‌ها و پرداخت‌ها"></section>
+<section class="dash-card" data-dashboard-view="updates" hidden><div class="dash-section-head"><span class="dash-icon"><svg aria-hidden="true"><use href="#i-bell"/></svg></span><div><h2>اطلاعیه‌های مدیریت</h2><p>خبرها و پیام‌های مرتبط با حساب شما</p></div></div><div id="notifications" class="dash-notifications"><p>در حال دریافت اطلاعیه‌ها…</p></div></section>
+<footer class="dash-footer"><span>مجتمع صنفی سامان · بانی ارگ مشاغل</span><a referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=9208864&amp;Code=9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp" aria-label="مشاهده اعتبار نماد اعتماد"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=9208864&amp;Code=9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp" width="60" height="65" alt="نماد اعتماد الکترونیکی" loading="lazy" code="9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp"></a></footer>
+</main></div>
+<script src="../assets/site-runtime.js?v=20261212-2"></script><script src="profile.js?v=20261212-dashboard-3"></script><script src="dashboard.js?v=20261212-dashboard-3"></script><script src="../assets/saman-payments.js?v=20261212-dashboard-3" defer></script><script src="../assets/saman-wallet.js?v=20261212-dashboard-3" defer></script>
+</body></html>
