@@ -1,3 +1,4 @@
+import {reviewDocuments,resubmitDocuments} from './document-review.js';
 import {handleAdminAccounts} from './admin-accounts.js';
 import {adminReporting} from './admin-reporting.js';
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff", "referrer-policy":"no-referrer", "permissions-policy":"camera=(), microphone=(), geolocation=()", "strict-transport-security":"max-age=31536000; includeSubDomains", "cross-origin-opener-policy":"same-origin", "cross-origin-resource-policy":"same-origin", "x-permitted-cross-domain-policies":"none" };
@@ -16,7 +17,7 @@ const RETIRED_SUPPORT_MODELS = new Set(["@cf/meta/llama-3.1-8b-instruct-fp8"]);
 const BACKUP_TABLES = [
   "projects", "investment_leads", "posts", "contact_messages", "settings",
   "fukatis_property_inventory", "fukatis_registrations", "verification_challenges",
-  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "participation_declarations", "readiness_sms_outbox", "audit_events",
+  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "document_review_events", "document_upload_revisions", "participation_declarations", "readiness_sms_outbox", "audit_events",
   "fukatis_site_config_revisions", "fukatis_license_codes", "fukatis_contracts",
   "fukatis_notifications", "fukatis_capacity_reservations", "external_service_settings", "backup_runs",
 ];
@@ -689,7 +690,7 @@ async function isFukatisAdminAuthenticated(request, env) {
 function fukatisAdminCookie(token,maxAge=SESSION_TTL_SECONDS){return `${FUKATIS_ADMIN_SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;}
 
 function safeFukatisUser(row) {
-  return { id: row.id, tracking_code: row.tracking_code, full_name: row.full_name, phone: row.phone, username: row.username, property_type: row.property_type, property_label: row.property_label, bank_loan: Boolean(row.bank_loan), status: row.status, verified_at: row.verified_at, signed_at: row.signed_at, created_at: row.created_at };
+  return { id: row.id, tracking_code: row.tracking_code, full_name: row.full_name, phone: row.phone, username: row.username, property_type: row.property_type, property_label: row.property_label, bank_loan: Boolean(row.bank_loan), status: row.status, verified_at: row.verified_at, signed_at: row.signed_at, created_at: row.created_at, document_review_status:row.document_review_status, document_rejection_reason:row.document_rejection_reason, document_version:row.document_version };
 }
 
 function safeExtension(file) {
@@ -725,6 +726,7 @@ async function handleFukatisApi(request, env, url) {
       const offset=Math.max(0,Math.min(100000,Number(url.searchParams.get('offset'))||0)),limit=Math.max(1,Math.min(50,Number(url.searchParams.get('limit'))||10));
       return json({ok:true,...await leaderboard(env.DB,user,{offset:Math.floor(offset),limit:Math.floor(limit)})},200,NO_STORE);
     }
+    if(url.pathname.endsWith('/documents')&&request.method==='POST')return resubmitDocuments(request,env,user,{json,consumeNamedRateLimit,upload:(env,file,kind,key)=>putPrivateDocument(env,key,kind,file)});
     if(url.pathname.endsWith('/sms')&&request.method==='POST'){
       if(!await consumeNamedRateLimit(env,'readiness-sms',user.id,3,3600))return json({ok:false,error:'too_many_attempts'},429,NO_STORE);
       return json({ok:true,sms_state:await sendReadinessSms(env,user)},200,NO_STORE);
@@ -790,10 +792,11 @@ async function handleFukatisApi(request, env, url) {
     const input = await bodyJson(request);
     const username = cleanText(input.username, 60);
     const reference = cleanText(input.reference, 120);
-    const amountToman = Math.round(Number(normalizeDigits(input.amount_toman).replace(/[^0-9]/g, "")) || 0);
+    const amountText=normalizeDigits(input.amount_toman).replace(/[,٬\s]/g, "");
+    const amountToman=/^[1-9]\d*$/.test(amountText)?Number(amountText):NaN;
     const status = input.status === "approved" ? "paid" : input.status === "rejected" ? "failed" : "created";
-    if (!username || !reference || amountToman < 1000 || amountToman > 200000000000) return json({ok:false,error:"invalid_transaction"},422);
-    const registration = await env.DB.prepare("SELECT id FROM fukatis_registrations WHERE username=? LIMIT 1").bind(username).first();
+    if (!username || !reference || !Number.isSafeInteger(amountToman) || !["approved","pending","rejected"].includes(input.status) || amountToman < 1000 || amountToman > 200000000000) return json({ok:false,error:"invalid_transaction"},422);
+    const registration = await env.DB.prepare("SELECT id FROM fukatis_registrations WHERE username=? AND archived_at IS NULL LIMIT 1").bind(username).first();
     if (!registration) return json({ok:false,error:"user_not_found"},404);
     await env.DB.prepare("INSERT INTO payment_transactions(registration_id,provider,amount_rial,authority,status,reference_id,verified_at) VALUES(?,?,?,?,?,?,CASE WHEN ?='paid' THEN CURRENT_TIMESTAMP ELSE NULL END)").bind(registration.id,"manual",amountToman*10,`manual-${reference}-${crypto.randomUUID()}`,status,reference,status).run();
     return json({ok:true},201,NO_STORE);
@@ -819,10 +822,17 @@ async function handleFukatisApi(request, env, url) {
     if(!statements.length)return json({ok:false,error:"empty_settings"},422,NO_STORE);await env.DB.batch(statements);return json({ok:true},200,NO_STORE);
   }
 
+  if(url.pathname==="/api/fukatis/admin/notifications"&&request.method==="GET"){
+    const rows=await env.DB.prepare("SELECT id,target_username,title,body,created_at FROM fukatis_notifications ORDER BY id DESC LIMIT 100").all();return json({ok:true,data:rows.results||[]},200,NO_STORE);
+  }
   if(url.pathname==="/api/fukatis/admin/notifications"&&request.method==="POST"){
-    const input=await bodyJson(request),target=cleanText(input.target,60),title=cleanText(input.title,180),message=cleanText(input.message,1500);if(!title||!message)return json({ok:false,error:"required_fields"},422,NO_STORE);
-    if(target&&target!=="all"){const exists=await env.DB.prepare("SELECT 1 ok FROM fukatis_registrations WHERE username=?").bind(target).first();if(!exists)return json({ok:false,error:"user_not_found"},404,NO_STORE);}
-    await env.DB.prepare("INSERT INTO fukatis_notifications(target_username,title,body) VALUES(?,?,?)").bind(target&&target!=="all"?target:null,title,message).run();return json({ok:true},201,NO_STORE);
+    if(!await consumeRateLimit(env,request,'admin-notifications',20,60))return json({ok:false,error:'too_many_attempts'},429,NO_STORE);
+    const input=await bodyJson(request),target=cleanText(input.target,60),title=cleanText(input.title,180),message=typeof input.message==='string'?input.message.trim().replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,'').slice(0,1500):'';
+    if(!target||!title||!message)return json({ok:false,error:'required_fields'},422,NO_STORE);
+    if(target==='all'&&input.confirm_all!==true)return json({ok:false,error:'broadcast_confirmation_required'},422,NO_STORE);
+    if(target!=='all'){const exists=await env.DB.prepare('SELECT 1 ok FROM fukatis_registrations WHERE username=? AND archived_at IS NULL').bind(target).first();if(!exists)return json({ok:false,error:'user_not_found'},404,NO_STORE);}
+    const inserted=await env.DB.prepare('INSERT INTO fukatis_notifications(target_username,title,body) VALUES(?,?,?)').bind(target==='all'?null:target,title,message).run();
+    return json({ok:true,id:Number(inserted.meta?.last_row_id)},201,NO_STORE);
   }
 
   const inventoryAdminMatch = url.pathname.match(/^\/api\/fukatis\/admin\/inventory\/([A-Z0-9_-]{1,12})$/);
@@ -832,7 +842,7 @@ async function handleFukatisApi(request, env, url) {
 
   if (url.pathname === "/api/fukatis/admin-summary" && request.method === "GET") {
     const [registrations, inventory, transactions, events, contracts, licenseCodes, settings, lastBackup, serviceSettings, reporting] = await Promise.all([
-      env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at,archived_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all(),
+      env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at,archived_at,document_version,document_rejection_reason FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all(),
       env.DB.prepare("SELECT code,label,area_m2,deposit_toman,capacity,reserved,(capacity-reserved) available FROM fukatis_property_inventory ORDER BY code").all(),
       env.DB.prepare("SELECT p.id,p.provider,p.amount_rial,p.status,p.reference_id,p.is_test,p.error_code,p.invoice_id,p.created_at,r.full_name,r.username FROM payment_transactions p JOIN fukatis_registrations r ON r.id=p.registration_id ORDER BY p.id DESC LIMIT 100").all(),
       env.DB.prepare("SELECT date(created_at) day,COUNT(*) total FROM fukatis_registrations WHERE created_at>=datetime('now','-13 days') GROUP BY date(created_at) ORDER BY day").all(),
@@ -940,7 +950,7 @@ async function handleFukatisApi(request, env, url) {
     const password = String(input.password || "").slice(0, 128);
     const code = normalizeDigits(input.code).replace(/\D/g, "");
     if (password.length < 10 || !/[A-Za-z]/.test(password) || !/\d/.test(password) || !/^\d{6}$/.test(code)) return json({ ok:false, error:"invalid_password_or_code" }, 422, NO_STORE);
-    const row = await env.DB.prepare("SELECT id FROM fukatis_registrations WHERE username=? LIMIT 1").bind(username).first();
+    const row = await env.DB.prepare("SELECT id FROM fukatis_registrations WHERE username=? AND archived_at IS NULL LIMIT 1").bind(username).first();
     if (row && !await consumeNamedRateLimit(env,"password-reset-account",row.id,8,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
     if (!row || !await consumeChallenge(env, "password_reset", row.id, code)) return json({ ok:false, error:"verification_failed" }, 422, NO_STORE);
     await env.DB.prepare("UPDATE fukatis_registrations SET password_hash=?,session_version=session_version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(await hashPassword(password), row.id).run();
@@ -1058,7 +1068,7 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/registrations" && request.method === "GET") {
-    const result = await env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at,archived_at FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all();
+    const result = await env.DB.prepare("SELECT id,tracking_code,full_name,phone,username,national_id,license_number,property_type,property_label,bank_loan,status,document_review_status,verified_at,signed_at,admin_notes,created_at,archived_at,document_version,document_rejection_reason FROM fukatis_registrations ORDER BY id DESC LIMIT 300").all();
     return json({ ok: true, data: (result.results || []).map(row => ({...row,national_id:`******${String(row.national_id).slice(-4)}`})) });
   }
 
@@ -1066,7 +1076,7 @@ async function handleFukatisApi(request, env, url) {
   if (registrationMatch && request.method === "PATCH") {
     const input = await bodyJson(request);
     const allowedStatuses = ["pending_verification", "verified", "completed", "reviewing", "approved", "rejected"];
-    const allowedDocumentStatuses = ["pending", "approved", "rejected"];
+    const allowedDocumentStatuses = ["approved", "rejected"];
     const hasStatus = Object.prototype.hasOwnProperty.call(input,"status");
     const hasDocumentStatus = Object.prototype.hasOwnProperty.call(input,"document_review_status");
     const hasNotes = Object.prototype.hasOwnProperty.call(input,"admin_notes");
@@ -1074,6 +1084,7 @@ async function handleFukatisApi(request, env, url) {
     if (hasDocumentStatus && !allowedDocumentStatuses.includes(input.document_review_status)) return json({ok:false,error:"invalid_document_review_status"},422,NO_STORE);
     if (!hasStatus && !hasDocumentStatus && !hasNotes) return json({ok:false,error:"empty_update"},422,NO_STORE);
     const id=Number(registrationMatch[1]),notes=hasNotes?cleanText(input.admin_notes,1200):null;
+    if(hasDocumentStatus){if(hasStatus||hasNotes)return json({ok:false,error:'separate_document_review'},422,NO_STORE);const outcome=await reviewDocuments(env.DB,id,input,(await (await isFukatisAdminAuthenticated(request,env)?getFukatisAdminConfig(env):getAuthConfig(env))).username||'admin');return outcome.ok?json(outcome,200,NO_STORE):json({ok:false,error:outcome.error},outcome.status,NO_STORE);}
     if(hasStatus && input.status==='approved'){
       const user=await env.DB.prepare('SELECT * FROM fukatis_registrations WHERE id=?').bind(id).first();
       if(user && !await consultationPaid(env.DB,user))return json({ok:false,error:'consultation_payment_required'},409,NO_STORE);

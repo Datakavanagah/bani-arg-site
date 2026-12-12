@@ -87,6 +87,8 @@ export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
   status: text("status").notNull().default("pending_verification"),
   documentReviewStatus: text("document_review_status").notNull().default("pending"),
   consultationRequired: integer("consultation_required").notNull().default(0),
+  documentVersion: integer('document_version').notNull().default(1),
+  documentRejectionReason:text('document_rejection_reason').notNull().default(''),
   archivedAt: text('archived_at'),
   archiveReason: text('archive_reason').notNull().default(''),
   archiveActor: text('archive_actor').notNull().default(''),
@@ -221,3 +223,11 @@ export const accountAdminEvents=sqliteTable('account_admin_events',{
  id:integer('id').primaryKey({autoIncrement:true}),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),
  action:text('action').notNull(),reason:text('reason').notNull(),actor:text('actor').notNull(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 });
+
+// Version checks and atomic notification/audit triggers live in migration 0016.
+export const documentReviewEvents=sqliteTable('document_review_events',{
+ id:text('id').primaryKey(),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),documentVersion:integer('document_version').notNull(),decision:text('decision').notNull(),reason:text('reason').notNull(),actor:text('actor').notNull(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+export const documentUploadRevisions=sqliteTable('document_upload_revisions',{
+ id:text('id').primaryKey(),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),previousVersion:integer('previous_version').notNull(),oldIdentityKey:text('old_identity_key').notNull(),oldLicenseKey:text('old_license_key').notNull(),newIdentityKey:text('new_identity_key').notNull(),newLicenseKey:text('new_license_key').notNull(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+},table=>[uniqueIndex('idx_document_upload_version').on(table.registrationId,table.previousVersion)]);

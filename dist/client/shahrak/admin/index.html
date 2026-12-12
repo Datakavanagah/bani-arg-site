@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="../assets/saman-details.css?v=20261208-1" />
     <link rel="stylesheet" href="../assets/saman-pointer.css?v=20261208-1" />
     <link rel="stylesheet" href="../assets/saman-payments.css?v=20261211-1" />
-    <link rel="stylesheet" href="management.css?v=20261212-admin-5" />
+    <link rel="stylesheet" href="management.css?v=20261212-complete-3" />
   </head>
   <body class="saman-workspace saman-management">
     <div class="aiinv-bg">
@@ -303,32 +303,16 @@
             </div>
             <div class="glass aiinv-panel aiinv-wide-panel" id="admin-notify">
               <h3 class="aiinv-admin-title">ارسال اطلاعیه</h3>
+              <p class="aiinv-panel-hint">اطلاعیه در پنل کاربر نمایش داده می‌شود؛ پیامک ارسال نمی‌کند.</p>
               <form class="aiinv-form" id="aiinv_admin_notify_form">
-                <div class="aiinv-field">
-                  <span class="aiinv-label">گیرنده</span
-                  ><input
-                    class="aiinv-input"
-                    id="aiinv_notify_target"
-                    placeholder="all یا نام کاربری"
-                  />
-                </div>
-                <div class="aiinv-field">
-                  <span class="aiinv-label">عنوان</span
-                  ><input class="aiinv-input" id="aiinv_notify_title" />
-                </div>
-                <div class="aiinv-field col-span-2">
-                  <span class="aiinv-label">پیام</span
-                  ><textarea
-                    class="aiinv-textarea"
-                    id="aiinv_notify_body"
-                  ></textarea>
-                </div>
-                <div class="col-span-2">
-                  <button class="aiinv-btn primary" type="submit">
-                    ارسال اطلاعیه
-                  </button>
-                </div>
+                <label class="aiinv-field"><span class="aiinv-label">نوع گیرنده</span><select class="aiinv-input" id="aiinv_notify_scope"><option value="user">یک کاربر مشخص</option><option value="all">همهٔ کاربران</option></select></label>
+                <label class="aiinv-field" id="notify-user-field"><span class="aiinv-label">نام کاربری گیرنده</span><input class="aiinv-input" id="aiinv_notify_target" required maxlength="60" dir="ltr" placeholder="نام کاربری دقیق"></label>
+                <label class="aiinv-field col-span-2"><span class="aiinv-label">عنوان</span><input class="aiinv-input" id="aiinv_notify_title" required maxlength="180"></label>
+                <label class="aiinv-field col-span-2"><span class="aiinv-label">متن اطلاعیه</span><textarea class="aiinv-textarea" id="aiinv_notify_body" required maxlength="1500" rows="5"></textarea></label>
+                <label class="notify-confirm col-span-2" id="notify-all-field" hidden><input type="checkbox" id="aiinv_notify_confirm">نمایش این اطلاعیه برای همهٔ کاربران را تأیید می‌کنم.</label>
+                <div class="col-span-2"><button class="aiinv-btn primary" type="submit">ثبت اطلاعیه در پنل</button><p id="notify-result" role="status" aria-live="polite"></p></div>
               </form>
+              <div class="aiinv-panel-headline notice-history-heading"><h3 class="aiinv-admin-title">اطلاعیه‌های ثبت‌شده · ۱۰۰ مورد اخیر</h3><button class="aiinv-btn ghost" type="button" id="notify-refresh">تازه‌سازی</button></div><div id="notify-history" aria-live="polite"></div>
             </div>
           </div>
         </section>
@@ -478,8 +462,8 @@
                   <span class="aiinv-label">نوع محتوا</span
                   ><select class="aiinv-input" id="post_type">
                     <option value="article">مقاله</option>
-                    <option value="blog">وبلاگ</option>
-                    <option value="gallery">گالری تصویر</option>
+                    <option value="news">خبر پروژه</option>
+
                   </select>
                 </div>
                 <div class="aiinv-field">
@@ -501,11 +485,11 @@
                   <span class="aiinv-label">تصویر شاخص</span
                   ><input
                     class="aiinv-input"
-                    id="post_image"
-                    placeholder="https://..."
+                    id="post_image" disabled
+                    placeholder="تصویر شاخص در این فرم پشتیبانی نمی‌شود"
                   /><input
                     class="aiinv-file"
-                    id="post_image_file"
+                    id="post_image_file" disabled
                     type="file"
                     accept=".jpg,.jpeg,.png,.webp"
                   />
@@ -535,10 +519,10 @@
       </div>
     </div>
     <script src="../assets/site-runtime.js?v=20261212-2"></script>
-    <script src="management-shell.js?v=20261212-admin-5"></script>
-    <script type="module" src="admin.js?v=20261212-admin-5"></script>
-    <script src="../assets/saman-payments-admin.js?v=20261211-1" defer></script>
+    <script src="management-shell.js?v=20261212-notices-1"></script>
+    <script type="module" src="admin.js?v=20261212-complete-3"></script>
+    <script src="../assets/saman-payments-admin.js?v=20261212-complete-3" defer></script>
     <script src="../assets/saman-polish.js?v=20261210-assets-1" defer></script>
     <script src="../assets/saman-pointer.js?v=20261208-1" defer></script>
-  <script src="account-controls.js?v=20261212-admin-5" defer></script></body>
+  <script src="account-controls.js?v=20261212-notices-1" defer></script></body>
 </html>

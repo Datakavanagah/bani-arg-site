@@ -130,7 +130,7 @@ test('wallet funding requires completed participation and paid consultation, val
   const first=await topup(f,'۱٬۰۰۰٬۰۰۰');assert.equal(first.response.status,201);
   const same=await topup(f,'۱٬۰۰۰٬۰۰۰',first.key);assert.equal(same.body.id,first.body.id);
   assert.equal((await topup(f,2000000,first.key)).response.status,409);
-  for(const amount of [1,999999,-1,1.5,'1e6',9000000000000])assert.equal((await topup(f,amount)).response.status,422);
+  for(const amount of [1,9999,-1,1.5,'1e6',9000000000000])assert.equal((await topup(f,amount)).response.status,422);
   assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM payment_invoices WHERE purpose='wallet_topup'").get().n,1);
 });
 test('only authoritative live payment credits wallet exactly once; failed/test/consultation do not credit it',async t=>{
@@ -184,14 +184,15 @@ test('open wallet quotes reserve the balance ceiling atomically until cancellati
   assert.equal((await f.route('admin/invoices/'+a.body.id,{}, {method:'PATCH'})).status,200);assert.equal((await topup(f)).response.status,201);
 });
 
-test('wallet funding enforces one to four hundred million Toman at both invoice and gateway creation',async t=>{
+test('wallet funding enforces ten thousand to four hundred million Toman at both invoice and gateway creation',async t=>{
   const f=await fixture(t,{required:0});f.env.PAYMENT_MAX_AMOUNT_RIAL='10000000000';
-  assert.equal((await topup(f,999999)).response.status,422);
+  assert.equal((await topup(f,9999)).response.status,422);
+  const minimum=await topup(f,'۱۰٬۰۰۰');assert.equal(minimum.response.status,201);
   const maximum=await topup(f,400000000);assert.equal(maximum.response.status,201);
   assert.equal((await topup(f,400000001)).response.status,422);
   f.sql.prepare('UPDATE payment_invoices SET amount_rial=4000000010 WHERE id=?').run(maximum.body.id);
   assert.equal((await f.route('payment/create',{invoice_id:maximum.body.id})).status,422);assert.equal(f.calls.length,0);
-  f.sql.prepare('UPDATE payment_invoices SET amount_rial=9999990 WHERE id=?').run(maximum.body.id);
+  f.sql.prepare('UPDATE payment_invoices SET amount_rial=99990 WHERE id=?').run(maximum.body.id);
   assert.equal((await f.route('payment/create',{invoice_id:maximum.body.id})).status,422);assert.equal(f.calls.length,0);
 });
 test('interrupted SMS sender becomes unknown rather than sending the same notification again',async t=>{
@@ -253,3 +254,5 @@ test('account archive cannot race an in-flight payment claim and stale user snap
  assert.equal((await f.route('payment/create',{invoice_id:i.body.id})).status,409);assert.equal(f.calls.length,0);
  const quote=await topup(f);assert.notEqual(quote.response.status,201);
 });
+
+test('ten-thousand Toman wallet charge reaches gateway as one hundred thousand Rial',async t=>{const f=await fixture(t,{required:0});const q=await topup(f,10000);assert.equal(q.response.status,201);await f.route('payment/create',{invoice_id:q.body.id});assert.equal(f.calls[0].body.amount,100000);assert.equal(f.tx().amount_rial,100000);});

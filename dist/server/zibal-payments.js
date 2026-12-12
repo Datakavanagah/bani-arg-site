@@ -8,7 +8,7 @@ const integer=value=>/^\d+$/.test(String(value)) && Number.isSafeInteger(Number(
 const money=value=>integer(digits(value).replace(/[,٬\s]/g,''));
 const eligible=user=>!user?.archived_at && user?.status==='approved' && user?.document_review_status==='approved' && Boolean(user?.signed_at);
 export const CONSULTATION_PRODUCT=Object.freeze({title:'خدمات مشاوره‌ای',amount_rial:10000000});
-export const WALLET_TOPUP_MIN_RIAL=10000000;
+export const WALLET_TOPUP_MIN_RIAL=100000;
 export const WALLET_TOPUP_MAX_RIAL=4000000000;
 const consultationEligible=user=>Boolean(user?.signed_at && user?.verified_at) && ['completed','reviewing','approved'].includes(user.status);
 export async function consultationPaid(db,user){

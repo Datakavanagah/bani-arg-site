@@ -253,6 +253,52 @@ test("Node production runtime completes registration, OTP, finalization, login a
     await expectStatus(await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'UserPass1234'})}),403);
     await expectStatus(await request(accountPath+'/restore',{method:'POST',headers:{cookie:cityAdminCookie,'content-type':'application/json'},body:JSON.stringify(accountBody)}),200);
     assert.equal((await (await request('/api/fukatis/session',{headers:{cookie:consultationCookie}})).json()).authenticated,false,'restoration must not revive old sessions');
+    // Start the next login scenario in a fresh rate-limit window in this disposable database only.
+    const rateClock=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));try{rateClock.exec('UPDATE request_limits SET window_started=0');}finally{rateClock.close();}
+    const cityHeaders={cookie:cityAdminCookie,'content-type':'application/json'};
+    const newLogin=await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'UserPass1234'})});const userCookie=newLogin.headers.get('set-cookie')?.split(';')[0];assert.ok(userCookie);
+    const notificationsPath='/api/fukatis/admin/notifications';
+    const notify=body=>request(notificationsPath,{method:'POST',headers:cityHeaders,body:JSON.stringify(body)});
+    await expectStatus(await request(notificationsPath),401);await expectStatus(await request(notificationsPath,{headers:{cookie:userCookie}}),401);
+    await expectStatus(await notify({target:'',title:'عنوان',message:'متن'}),422);
+    await expectStatus(await notify({target:'all',title:'عنوان',message:'متن'}),422);
+    await expectStatus(await notify({target:'missing-user',title:'عنوان',message:'متن'}),404);
+    await expectStatus(await notify({target:'integration_user',title:'',message:'متن'}),422);
+    const targeted=await notify({target:'integration_user',title:'اطلاعیه خصوصی <script>',message:'خط اول\nخط دوم'});await expectStatus(targeted,201);const targetedId=(await targeted.json()).id;assert.ok(targetedId);
+    await expectStatus(await notify({target:'all',confirm_all:true,title:'اطلاعیه عمومی آزمون',message:'عمومی'}),201);
+    const records2=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));try{records2.exec("INSERT INTO fukatis_registrations(tracking_code,full_name,phone,username,password_hash,national_id,license_number,property_type,property_label,status,verified_at,signed_at) SELECT 'OTHER-TEST','کاربر دوم','09120000002','other_user',password_hash,'0000000000','TEST-2','PARTICIPATION','مشارکت','completed',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP FROM fukatis_registrations WHERE username='integration_user'");}finally{records2.close();}
+    await expectStatus(await notify({target:'other_user',title:'اطلاعیه مخصوص نفر دوم',message:'خصوصی نفر دوم'}),201);
+    const notices=(await (await request('/api/fukatis/profile',{headers:{cookie:userCookie}})).json()).notifications;assert.equal(notices.length,2);assert.ok(notices.some(n=>n.id===targetedId&&n.body==='خط اول\nخط دوم'));assert.ok(!notices.some(n=>n.title==='اطلاعیه مخصوص نفر دوم'));
+    const otherLogin=await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'other_user',password:'UserPass1234'})});const otherCookie=otherLogin.headers.get('set-cookie')?.split(';')[0];assert.ok(otherCookie);const otherNotices=(await (await request('/api/fukatis/profile',{headers:{cookie:otherCookie}})).json()).notifications;assert.equal(otherNotices.length,2);assert.ok(!otherNotices.some(n=>n.id===targetedId));
+    const history=await request(notificationsPath,{headers:cityHeaders});await expectStatus(history,200);assert.equal((await history.json()).data.length,3);
+    const review=(version,decision,reason)=>request('/api/fukatis/registrations/'+pendingReview.id,{method:'PATCH',headers:cityHeaders,body:JSON.stringify({document_review_status:decision,document_version:version,rejection_reason:reason})});
+    await expectStatus(await request('/api/fukatis/registrations/'+pendingReview.id,{method:'PATCH',headers:{cookie:userCookie,'content-type':'application/json'},body:JSON.stringify({document_review_status:'rejected',document_version:1,rejection_reason:'تلاش غیرمجاز کاربر'})}),401);
+    await expectStatus(await review(1,'rejected',''),422);
+    await expectStatus(await review(1,'rejected','تصویر جواز خوانا نیست؛ تصویر واضح ارسال کنید.'),200);
+    const rejectedProfile=(await (await request('/api/fukatis/profile',{headers:{cookie:userCookie}})).json());assert.equal(rejectedProfile.user.document_review_status,'rejected');assert.match(rejectedProfile.user.document_rejection_reason,/خوانا نیست/);assert.ok(rejectedProfile.notifications.some(n=>n.title==='مدارک شما نیاز به اصلاح دارد'&&n.body.includes('خوانا نیست')));
+    const replacements=(file)=>{const f=new FormData();f.set('document_version','1');f.set('request_id',crypto.randomUUID());if(file)f.set('license_file',file);return f;};
+    const uploadDocs=(f,cookie=userCookie)=>request('/api/fukatis/participation/documents',{method:'POST',headers:{cookie},body:f});
+    await expectStatus(await request('/api/fukatis/participation/documents',{method:'POST',body:replacements(pngFile('license.png'))}),401);
+    await expectStatus(await uploadDocs(replacements()),422);
+    await expectStatus(await uploadDocs(replacements(new File(['fake-image'], 'fake.png',{type:'image/png'}))),422);
+    await expectStatus(await uploadDocs(replacements(pngFile('other-account.png')),otherCookie),409);
+    const rejectedBefore=await (await request('/api/fukatis/profile',{headers:{cookie:userCookie}})).json();assert.equal(rejectedBefore.user.document_review_status,'rejected');
+    const originalDocuments=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));const oldDocuments=originalDocuments.prepare('SELECT identity_object_key,license_object_key,signature_object_key FROM fukatis_registrations WHERE id=?').get(pendingReview.id);originalDocuments.close();
+    const corrected=replacements(pngFile('correct-license.png'));const concurrentUploads=await Promise.all([uploadDocs(corrected),uploadDocs(corrected)]);assert.ok(concurrentUploads.some(r=>r.status===200));assert.ok(concurrentUploads.every(r=>[200,409].includes(r.status)));await expectStatus(await uploadDocs(corrected),200);
+    const afterResubmission=(await (await request('/api/fukatis/profile',{headers:{cookie:userCookie}})).json()).user;assert.equal(afterResubmission.document_review_status,'pending');assert.equal(afterResubmission.document_version,2);assert.equal(afterResubmission.document_rejection_reason,'');
+    const revisionRecords=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));try{const current=revisionRecords.prepare('SELECT identity_object_key,license_object_key,signature_object_key FROM fukatis_registrations WHERE id=?').get(pendingReview.id);assert.equal(current.identity_object_key,oldDocuments.identity_object_key);assert.notEqual(current.license_object_key,oldDocuments.license_object_key);assert.equal(current.signature_object_key,oldDocuments.signature_object_key);assert.equal(revisionRecords.prepare('SELECT COUNT(*) n FROM document_upload_revisions').get().n,1);assert.throws(()=>revisionRecords.exec('DELETE FROM document_upload_revisions'),/document_history_immutable/);}finally{revisionRecords.close();}
+    await expectStatus(await review(1,'approved',''),409);await expectStatus(await review(2,'approved',''),200);await expectStatus(await review(2,'approved',''),409);
+    assert.equal((await (await request('/api/fukatis/profile',{headers:{cookie:userCookie}})).json()).user.document_review_status,'approved');
+    await expectStatus(await uploadDocs(replacements(pngFile('another.png'))),409);
+
+    await expectStatus(await request(accountPath+'/archive',{method:'POST',headers:cityHeaders,body:JSON.stringify(accountBody)}),200);await expectStatus(await notify({target:'integration_user',title:'عنوان',message:'متن'}),404);await expectStatus(await request(accountPath+'/restore',{method:'POST',headers:cityHeaders,body:JSON.stringify(accountBody)}),200);
+    for(const amount of ['-1000','1.5','abc1000','1e6'])await expectStatus(await request('/api/fukatis/admin/transactions',{method:'POST',headers:cityHeaders,body:JSON.stringify({username:'integration_user',reference:'manual-test',amount_toman:amount,status:'approved'})}),422);
+    await expectStatus(await request('/api/fukatis/admin/transactions',{method:'POST',headers:cityHeaders,body:JSON.stringify({username:'integration_user',reference:'manual-test',amount_toman:'۱٬۰۰۰',status:'approved'})}),201);
+    await expectStatus(await request('/api/fukatis/admin/license-codes',{method:'POST',headers:cityHeaders,body:JSON.stringify({license_code:'TEST-LICENSE',title:'تست کد جواز',status:'active'})}),200);
+    await expectStatus(await request('/api/fukatis/admin/license-codes',{method:'POST',headers:cityHeaders,body:JSON.stringify({license_code:'!',title:'نامعتبر'})}),422);
+    await expectStatus(await request('/api/fukatis/admin/settings',{method:'PUT',headers:cityHeaders,body:JSON.stringify({support_phone:'08600000000',project_status:'تست محلی'})}),200);
+    const citySummary=(await (await request('/api/fukatis/admin-summary',{headers:cityHeaders})).json()).data;assert.ok(citySummary.licenseCodes.some(r=>r.license_code==='TEST-LICENSE'));assert.equal(citySummary.settings.support_phone,'08600000000');assert.equal(citySummary.reporting.wallet.balance_rial,0,'manual receipt is not a wallet credit');
+    await expectStatus(await request('/api/posts',{method:'POST',headers:cityHeaders,body:JSON.stringify({title:'خبر پیش‌نویس تست مدیریت شهرک',excerpt:'آزمون',body:'متن آزمون',content_type:'news',status:'draft'})}),201);
     lastSms=null;
     const resetRequest=await request("/api/fukatis/reset-password/request",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",phone:"09120000001",national_id:"0012345678"})});
     await expectStatus(resetRequest,200);
