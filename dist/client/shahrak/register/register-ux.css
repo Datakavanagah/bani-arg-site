@@ -37,3 +37,20 @@
 .saman-register .saman-consultation{padding:16px!important}.saman-register .aiinv-drop{padding:16px!important;gap:14px}
 .saman-register #aiinv_step1_submit{width:100%;margin-top:8px;min-height:49px}.saman-register .aiinv-note{font-size:11px;line-height:2}
 }
+/* Account inputs: aligned controls and short, subordinate guidance. */
+.saman-register .aiinv-form{align-items:start}
+.saman-register .aiinv-field{justify-content:flex-start;align-self:start;gap:8px;min-width:0}
+.saman-register .aiinv-field:has(#aiinv_username),.saman-register .aiinv-field:has(#aiinv_password){padding:0;margin:0}
+.saman-register #aiinv_username{height:52px;text-align:left;direction:ltr}
+.saman-register #aiinv_username::placeholder{direction:rtl;text-align:right;font-size:11px}
+.saman-register .signup-field-hint{margin:0;font-size:10px;line-height:1.9}
+.saman-register .saman-field-shell{display:block;position:relative;direction:ltr;min-height:52px}
+.saman-register .saman-field-shell>.aiinv-input{width:100%;height:52px;min-height:52px;padding:13px 50px 13px 15px!important;direction:ltr;text-align:left}
+.saman-register .saman-password-toggle{position:absolute!important;inset:auto 6px auto auto!important;top:6px!important;transform:none!important;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;border:0!important;border-radius:8px!important;background:transparent!important;display:grid;place-items:center;align-self:auto}
+.saman-register .saman-password-toggle:hover{background:#edf4fc!important}
+.saman-register .password-feedback{padding:0;border:0;border-radius:0;background:transparent;margin:0}
+.saman-register .password-feedback p{margin:0!important;font-size:10px;line-height:1.9;min-height:20px}
+.saman-register .password-feedback ul{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:7px}
+.saman-register .password-feedback li{font-size:9px;white-space:nowrap}
+.saman-register .signup-field-error{margin:0!important}
+@media(max-width:720px){.saman-register .password-feedback{padding:0}.saman-register .aiinv-form{row-gap:20px!important}.saman-register .aiinv-field .aiinv-input{min-height:52px}.saman-register .signup-field-hint{font-size:9px}.saman-register .password-feedback ul{display:flex}}

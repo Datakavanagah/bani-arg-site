@@ -26,7 +26,8 @@ function check(id){
 function passwordFeedback(){
   const rules=passwordRules(password.value),ok=Object.values(rules).every(Boolean),started=password.value.length>0;
   document.querySelectorAll('[data-rule]').forEach(li=>{li.dataset.valid=String(rules[li.dataset.rule]);});
-  verdict.textContent=!started?'رمز را وارد کنید؛ شرایط همین‌جا بررسی می‌شوند.':ok?'✓ رمز عبور شرایط لازم را دارد.':'رمز هنوز کامل نیست؛ موارد باقی‌مانده را رعایت کنید.';
+  verdict.textContent=!started?'حداقل ۱۰ کاراکتر، شامل حرف انگلیسی و عدد':ok?'✓ رمز قابل قبول است':'شرایط باقی‌مانده را کامل کنید';
+  document.querySelector('.password-feedback ul').hidden=!started||ok;
   verdict.dataset.accepted=String(started&&ok);
   password.setAttribute('aria-invalid',String(started&&!ok));
 }
