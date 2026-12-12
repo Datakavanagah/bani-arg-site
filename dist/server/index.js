@@ -1389,6 +1389,10 @@ async function handleApi(request, env, url) {
   return json({ ok: false, error: "not_found" }, 404);
 }
 
+function siteFoundation(html){
+  if(html.includes('data-bani-foundation'))return html;
+  return html.replace('</head>','<link rel="stylesheet" href="/assets/site-foundation.css?v=20261212-zibal-1" data-bani-foundation><script src="/assets/site-foundation.js?v=20261212-zibal-1" defer></script></head>');
+}
 async function staticResponse(request, env, url, authenticated, fukatisAdminAuthenticated) {
   if (!env.ASSETS) return new Response("Assets binding unavailable", { status: 503 });
   if (url.pathname === "/admin" || url.pathname === "/admin/") {
@@ -1442,6 +1446,10 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
   const isVideo = /\.mp4$/i.test(url.pathname);
   if (isVideo && request.method === "GET" && response.status === 200 && request.headers.has("range")) {
     response = await createRangedAssetResponse(request, response);
+  }
+  if(response.ok&&request.method==='GET'&&(response.headers.get('content-type')||'').includes('text/html')){
+    const foundationHeaders=new Headers(response.headers);foundationHeaders.delete('content-length');foundationHeaders.delete('etag');
+    response=new Response(siteFoundation(await response.text()),{status:response.status,headers:foundationHeaders});
   }
   const headers = new Headers(response.headers);
   headers.set("x-content-type-options", "nosniff");
@@ -1515,7 +1523,7 @@ async function publicContentResponse(env, id, bySource=false) {
     const videoMarkup=`<div class="news-article-videos" aria-label="ویدیوهای خبر">${videoPaths.map((path,index)=>`<figure class="news-article-video-card"><video class="news-article-video" controls playsinline preload="none" poster="${postVideoPoster(post)}" width="640" height="360" aria-label="${title}${videoPaths.length>1?` - بخش ${index+1}`:''}"><source src="${path}" type="video/mp4">مرورگر شما امکان پخش این ویدئو را ندارد.</video>${videoPaths.length>1?`<figcaption>ویدیوی بخش ${index===0?'اول':'دوم'}</figcaption>`:''}</figure>`).join('')}</div>`;
     renderedHtml=renderedHtml.replace('</head>',`<meta property="og:image" content="${socialImageUrl}"><meta property="og:video" content="${videoUrl}"><meta property="og:video:type" content="video/mp4"></head>`).replace('<div class="news-article">',`<div class="news-article">${videoMarkup}`);
   }
-  return new Response(renderedHtml,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","content-security-policy":"default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"}});
+  return new Response(siteFoundation(renderedHtml),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","content-security-policy":"default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"}});
 }
 
 async function contentSitemapResponse(env) {

@@ -25,7 +25,8 @@
     $$('[data-tab-target]').forEach((button)=>button.classList.toggle('active',button.dataset.tabTarget===name));
     $$('[data-tab-panel]').forEach((panel)=>panel.classList.toggle('active',panel.dataset.tabPanel===name));
     history.replaceState(null,'',`#${name}`);
-    window.scrollTo({top:Math.max(0,$('[data-tabs="admin"]').offsetTop-18),behavior:'smooth'});
+    window.scrollTo({top:0,behavior:'instant'});
+    $('.management-current h2')?.focus({preventScroll:true});
   }
 
   function renderChart() {

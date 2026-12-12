@@ -127,8 +127,8 @@ test('wallet funding requires completed participation and paid consultation, val
   f.sql.exec('UPDATE fukatis_registrations SET consultation_required=0');
   const first=await topup(f,'۱٬۰۰۰٬۰۰۰');assert.equal(first.response.status,201);
   const same=await topup(f,'۱٬۰۰۰٬۰۰۰',first.key);assert.equal(same.body.id,first.body.id);
-  assert.equal((await topup(f,1000,first.key)).response.status,409);
-  for(const amount of [1,-1,1.5,'1e6',9000000000000])assert.equal((await topup(f,amount)).response.status,422);
+  assert.equal((await topup(f,2000000,first.key)).response.status,409);
+  for(const amount of [1,999999,-1,1.5,'1e6',9000000000000])assert.equal((await topup(f,amount)).response.status,422);
   assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM payment_invoices WHERE purpose='wallet_topup'").get().n,1);
 });
 test('only authoritative live payment credits wallet exactly once; failed/test/consultation do not credit it',async t=>{
@@ -171,13 +171,26 @@ test('SMS rejection can retry; uncertain delivery is not blindly resent; declara
 });
 
 test('concurrent wallet quotes with the same request key cannot silently change the amount',async t=>{
-  const f=await fixture(t,{required:0}),key=crypto.randomUUID();const results=await Promise.all([topup(f,1000,key),topup(f,2000,key)]);
+  const f=await fixture(t,{required:0}),key=crypto.randomUUID();const results=await Promise.all([topup(f,1000000,key),topup(f,2000000,key)]);
   assert.deepEqual(results.map(r=>r.response.status).sort(),[201,409]);assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM payment_invoices WHERE purpose='wallet_topup'").get().n,1);
 });
 test('open wallet quotes reserve the balance ceiling atomically until cancellation',async t=>{
-  const f=await fixture(t,{required:0});f.env.PAYMENT_MAX_AMOUNT_RIAL='100000000000000';
-  const a=await topup(f,5000000000000),b=await topup(f,5000000000000);assert.equal(a.response.status,201);assert.equal(b.response.status,201);assert.equal((await topup(f,1000)).response.status,422);
-  assert.equal((await f.route('admin/invoices/'+a.body.id,{}, {method:'PATCH'})).status,200);assert.equal((await topup(f,1000)).response.status,201);
+  const f=await fixture(t,{required:0});
+  const a=await topup(f),b=await topup(f);assert.equal(a.response.status,201);assert.equal(b.response.status,201);
+  f.sql.exec("UPDATE payment_invoices SET amount_rial=50000000000000 WHERE purpose='wallet_topup'");
+  assert.equal((await topup(f)).response.status,422);
+  assert.equal((await f.route('admin/invoices/'+a.body.id,{}, {method:'PATCH'})).status,200);assert.equal((await topup(f)).response.status,201);
+});
+
+test('wallet funding enforces one to four hundred million Toman at both invoice and gateway creation',async t=>{
+  const f=await fixture(t,{required:0});f.env.PAYMENT_MAX_AMOUNT_RIAL='10000000000';
+  assert.equal((await topup(f,999999)).response.status,422);
+  const maximum=await topup(f,400000000);assert.equal(maximum.response.status,201);
+  assert.equal((await topup(f,400000001)).response.status,422);
+  f.sql.prepare('UPDATE payment_invoices SET amount_rial=4000000010 WHERE id=?').run(maximum.body.id);
+  assert.equal((await f.route('payment/create',{invoice_id:maximum.body.id})).status,422);assert.equal(f.calls.length,0);
+  f.sql.prepare('UPDATE payment_invoices SET amount_rial=9999990 WHERE id=?').run(maximum.body.id);
+  assert.equal((await f.route('payment/create',{invoice_id:maximum.body.id})).status,422);assert.equal(f.calls.length,0);
 });
 test('interrupted SMS sender becomes unknown rather than sending the same notification again',async t=>{
   const f=await smsFixture(t);f.sql.exec("UPDATE readiness_sms_outbox SET state='sending',lock_until=1,lock_token='old-process'");

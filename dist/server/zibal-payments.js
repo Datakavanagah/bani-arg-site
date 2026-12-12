@@ -8,6 +8,8 @@ const integer=value=>/^\d+$/.test(String(value)) && Number.isSafeInteger(Number(
 const money=value=>integer(digits(value).replace(/[,٬\s]/g,''));
 const eligible=user=>user?.status==='approved' && user?.document_review_status==='approved' && Boolean(user?.signed_at);
 export const CONSULTATION_PRODUCT=Object.freeze({title:'خدمات مشاوره‌ای',amount_rial:10000000});
+export const WALLET_TOPUP_MIN_RIAL=10000000;
+export const WALLET_TOPUP_MAX_RIAL=4000000000;
 const consultationEligible=user=>Boolean(user?.signed_at && user?.verified_at) && ['completed','reviewing','approved'].includes(user.status);
 export async function consultationPaid(db,user){
   if(!user?.consultation_required)return true;
@@ -34,7 +36,7 @@ export function zibalConfiguration(env) {
 export function publicPaymentConfig(env) {
   const c=zibalConfiguration(env);
   return {provider:'zibal',ready:Boolean(c.ready),configured:Boolean(c.configured),mode:['test','live'].includes(c.mode)?c.mode:'disabled',
-    max_amount_rial:c.maxAmount,prepayment_amount_rial:null,
+    max_amount_rial:c.maxAmount,wallet_min_amount_rial:WALLET_TOPUP_MIN_RIAL,wallet_max_amount_rial:Math.min(c.maxAmount||WALLET_TOPUP_MAX_RIAL,WALLET_TOPUP_MAX_RIAL),prepayment_amount_rial:null,
     prepayment_available:false};
 }
 async function fingerprint(secret){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret)))).map(b=>b.toString(16).padStart(2,'0')).join('');}
@@ -166,7 +168,7 @@ export async function handleZibalPayments(request,env,url,h){
     if(!c.ready)return fail('payment_not_configured',503);
     if(!await h.consumeNamedRateLimit(env,'wallet-invoice',user.id,8,900))return fail('too_many_attempts',429);
     const input=await h.bodyJson(request),amount=money(input.amount_toman),key=String(input.request_id||'');
-    if(!/^[a-f0-9-]{36}$/.test(key)||!amount||!Number.isSafeInteger(amount*10)||amount<1000||amount*10>c.maxAmount)return fail('invalid_topup_amount');
+    if(!/^[a-f0-9-]{36}$/.test(key)||!amount||!Number.isSafeInteger(amount*10)||amount*10<WALLET_TOPUP_MIN_RIAL||amount*10>Math.min(c.maxAmount,WALLET_TOPUP_MAX_RIAL))return fail('invalid_topup_amount');
     const old=await db.prepare('SELECT id,amount_rial,purpose FROM payment_invoices WHERE registration_id=? AND request_key=?').bind(user.id,key).first();
     if(old)return old.amount_rial===amount*10&&old.purpose==='wallet_topup'?json({ok:true,id:old.id},200,NO_STORE):fail('request_amount_changed',409);
     const balance=await db.prepare('SELECT COALESCE(SUM(amount_rial),0) total FROM wallet_ledger WHERE registration_id=?').bind(user.id).first();
@@ -186,6 +188,7 @@ export async function handleZibalPayments(request,env,url,h){
     if(invoice.kind==='consultation' ? !user.consultation_required || !consultationEligible(user) || invoice.amount_rial!==CONSULTATION_PRODUCT.amount_rial : invoice.purpose==='wallet_topup' ? !walletEligible(user)||!await consultationPaid(db,user) : !eligible(user) || !await consultationPaid(db,user))return fail('payment_account_not_approved',409);
     if(invoice.status!=='open')return fail('invoice_not_open',409);
     if(invoice.amount_rial>c.maxAmount)return fail('payment_amount_exceeds_limit',422);
+    if(invoice.purpose==='wallet_topup'&&(invoice.amount_rial<WALLET_TOPUP_MIN_RIAL||invoice.amount_rial>WALLET_TOPUP_MAX_RIAL))return fail('payment_wallet_amount_out_of_range',422);
     const now=Math.floor(Date.now()/1000),lock=crypto.randomUUID();
     const claimed=await db.prepare("UPDATE payment_invoices SET request_lock_token=?,request_lock_until=? WHERE id=? AND status='open' AND request_lock_until<?").bind(lock,now+90,invoice.id,now).run();
     if(!Number(claimed.meta?.changes))return fail('payment_in_progress',409);

@@ -126,6 +126,13 @@ test("Node production runtime completes registration, OTP, finalization, login a
   const request=(path,options={})=>fetch(`${base}${path}`,{...options,headers:{origin:base,...options.headers}});
   try {
     await waitFor(`${base}/api/health`,child);
+    for(const page of ['/','/shahrak/','/shahrak/register/']){
+      const response=await request(page),html=await response.text();
+      assert.equal(response.status,200);
+      assert.equal((html.match(/data-bani-foundation/g)||[]).length,1);
+      assert.match(html,/\/assets\/site-foundation\.js/);
+      assert.ok(!html.includes('zibal-trust-v4.js')); // No remote executable in account pages.
+    }
     await expectStatus(await request("/api/internal/daily-backup",{method:"POST"}),401);
 
     const videoRange = await request("/assets/project-news-01.mp4", { headers: { range:"bytes=0-1023" } });

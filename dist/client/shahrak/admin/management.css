@@ -1,0 +1,61 @@
+body.saman-management.admin-studio{background:#f3f6fb;color:#213e57;font-family:var(--bani-interface-font,IRANYekanX,Tahoma,sans-serif)}
+.admin-studio .aiinv-bg{padding:0!important;background:#f3f6fb!important}
+.admin-studio .aiinv-wrap{max-width:1600px!important;width:100%!important;padding:0!important;margin:0 auto!important}
+.management-layout{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.management-sidebar{position:sticky;top:0;height:100dvh;background:#fff;border-inline-end:1px solid #e0e8f1;padding:32px 18px;display:flex;flex-direction:column;min-width:0}
+.management-brand{display:flex;align-items:center;gap:12px;padding:0 12px 32px;text-decoration:none;color:#183852}
+.management-brand img{object-fit:contain}.management-brand strong{display:block;font-size:27px;line-height:1.6}.management-brand small{display:block;font-size:10px;color:#8a9eb0}
+.management-caption{font-size:10px;color:#91a1b2;padding:0 14px 12px}
+.admin-studio .management-sidebar .aiinv-dash-tabs{display:grid;grid-template-columns:1fr;gap:8px;position:static;border:0;background:transparent;padding:0;margin:0;box-shadow:none;border-radius:0}
+.admin-studio .management-sidebar .aiinv-dash-tabs button{display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:15px 13px;border:1px solid transparent;border-radius:11px;color:#71869a;font:600 12px/1.8 var(--bani-interface-font,IRANYekanX);background:transparent;min-height:52px;box-shadow:none;text-align:right;white-space:normal}
+.management-sidebar svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.admin-studio .management-sidebar .aiinv-dash-tabs button.active{background:#eaf3ff;color:#2069ad;border-color:#dbe9fa;box-shadow:none}
+.management-back{margin-top:auto;border-top:1px solid #e6edf5;padding:20px 14px 0;color:#8195a8;font-size:11px;text-decoration:none}
+.management-main{min-width:0;padding:28px clamp(20px,3vw,42px)}
+.admin-studio .aiinv-dashboard-top{background:transparent!important;border:0!important;box-shadow:none!important;padding:0 0 22px!important;border-radius:0;margin-bottom:20px!important;border-bottom:1px solid #e0e8f1!important;gap:16px;flex-wrap:wrap}
+.admin-studio .aiinv-dashboard-top .aiinv-logo{display:none}
+.admin-studio .aiinv-dashboard-top .aiinv-title{font-size:21px!important;line-height:1.8}
+.admin-studio .aiinv-dashboard-top .aiinv-sub{font-size:10px!important;max-width:440px;line-height:2;color:#8a9aad}
+.admin-studio .aiinv-top-actions{gap:7px;flex-wrap:wrap;justify-content:flex-start}
+.admin-studio .aiinv-top-actions .aiinv-btn{font-size:10px!important;min-height:37px!important;padding:8px 11px!important;border-radius:9px;box-shadow:none}
+.management-current{margin-bottom:20px}.management-current>span{font-size:10px;color:#869aaf}.management-current h2{font-size:23px;margin:6px 0;color:#173b57}
+.admin-studio .aiinv-dashboard-hero{padding:24px 28px!important;border-radius:18px!important;margin-bottom:24px;background:#102f48!important;border-color:#23465f!important;box-shadow:none}
+.admin-studio .aiinv-dashboard-hero h2{font-size:22px!important;line-height:1.9;max-width:650px;color:#fff}
+.admin-studio .aiinv-dashboard-hero p{font-size:11px!important;color:#a8c1d5;line-height:2;max-width:640px}
+.admin-studio .aiinv-dashboard-hero .aiinv-kicker{font-size:10px;color:#81c5cf;border:0;background:none;padding:0}
+.admin-studio .aiinv-admin-quick-actions{display:none!important}
+.admin-studio:not([data-management-view="admin-overview"]) .aiinv-dashboard-hero{display:none}
+.admin-studio .aiinv-panel{padding:24px!important;border:1px solid #e0e8f1!important;border-radius:17px!important;background:#fff;box-shadow:none}
+.admin-studio .aiinv-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.admin-studio .aiinv-kpi{padding:22px!important;border:1px solid #dfe9f3!important;border-radius:14px!important;background:#f9fbfe;box-shadow:none}
+.admin-studio .aiinv-kpi:first-child{background:#edf6ff;border-color:#d4e7fa!important}
+.admin-studio .kpi-title{font-size:11px;color:#7990a4}.admin-studio .kpi-value{font-size:29px;font-weight:800;color:#235a87;margin:12px 0 4px;line-height:1.5}.admin-studio .kpi-sub{font-size:10px;color:#94a5b5}
+.admin-studio .aiinv-admin-title{font-size:16px!important;margin:0 0 22px;color:#264e6b;line-height:1.9}
+.admin-studio .aiinv-helper,.admin-studio .aiinv-panel-headline p{font-size:11px;line-height:2;color:#8198ac}
+.admin-studio .aiinv-dashboard-grid{gap:20px!important}.admin-studio .aiinv-admin-item{padding:18px;border:1px solid #e6edf5;background:#fbfcff;border-radius:12px;box-shadow:none;margin-top:10px}
+.admin-studio .aiinv-admin-item b{font-size:12px}.admin-studio .aiinv-admin-item p,.admin-studio .aiinv-admin-item .meta{font-size:10px;line-height:2;color:#8195a9}
+.admin-studio .aiinv-input,.admin-studio .aiinv-textarea{background:#fbfdff;color:#274d6a;border:1px solid #d6e3ef;border-radius:10px;min-height:45px;padding:12px;font-size:12px}
+.admin-studio .aiinv-label{font-size:11px!important;color:#607e97}
+.admin-studio .aiinv-btn{border-radius:10px;box-shadow:none;font-size:11px;min-height:42px}
+.admin-studio .aiinv-table-wrap{border:1px solid #e4ecf4;border-radius:12px}
+.admin-studio table{font-size:11px}.admin-studio th{padding:14px;color:#7790a7;background:#f4f8fc}.admin-studio td{padding:15px;border-bottom:1px solid #eaf0f6;color:#4d6c86}
+.admin-studio .saman-payments{margin-bottom:24px;padding:24px;background:#fff;border:1px solid #dfe8f3;border-radius:17px}
+.admin-studio .saman-payments>h3{font-size:18px}
+.admin-studio .saman-payments>p{font-size:11px;line-height:2;color:#7a90a4}
+.admin-studio .saman-invoice-form label{font-size:11px;color:#577690}
+.admin-studio .aiinv-chart-filters button{font-size:10px;padding:8px 12px;min-height:36px;border-radius:8px}
+.admin-studio [data-tab-panel]:not(.active){display:none!important}
+@media(max-width:1100px){.management-layout{grid-template-columns:200px minmax(0,1fr)}.management-main{padding:24px}.admin-studio .aiinv-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){
+.management-layout{display:block}.management-sidebar{height:auto;position:sticky;top:0;z-index:25;padding:12px 14px;border:0;border-bottom:1px solid #dee8f2;gap:10px}
+.management-brand{padding:0;gap:8px}.management-brand strong{font-size:20px}.management-brand img{width:26px;height:30px}.management-brand small{font-size:9px}.management-caption,.management-back{display:none}
+.admin-studio .management-sidebar .aiinv-dash-tabs{display:flex;overflow-x:auto;gap:6px;max-width:100%;padding-bottom:2px;scrollbar-width:thin}
+.admin-studio .management-sidebar .aiinv-dash-tabs button{flex:0 0 auto;min-height:40px;padding:9px 10px;font-size:10px;gap:7px;white-space:nowrap}.management-sidebar svg{width:17px;height:17px}
+.management-main{padding:20px 16px}.admin-studio .aiinv-dashboard-top .aiinv-sub{display:none}.admin-studio .aiinv-dashboard-top .aiinv-title{font-size:18px!important}
+.admin-studio .aiinv-top-actions{border:0!important;padding:0!important;gap:6px}.admin-studio .aiinv-top-actions .aiinv-btn{flex:0 1 auto!important;min-width:0!important;font-size:9px!important;min-height:35px!important}
+.admin-studio .management-main .aiinv-dashboard-top .aiinv-top-actions{flex-wrap:nowrap!important;overflow-x:auto!important;max-width:100%;padding-bottom:3px!important}
+.admin-studio .management-main .aiinv-dashboard-top .aiinv-top-actions>.aiinv-btn{flex:0 0 auto!important;width:auto!important;min-height:36px!important;font-size:10px!important;padding:8px 10px!important;white-space:nowrap}
+.admin-studio .aiinv-panel{padding:20px!important}.admin-studio .aiinv-dashboard-hero h2{font-size:20px!important}.admin-studio .aiinv-dashboard-hero{padding:22px!important}
+.admin-studio .aiinv-kpi-grid{gap:10px}.admin-studio .aiinv-kpi{padding:17px!important}.admin-studio .kpi-value{font-size:25px}.admin-studio .kpi-title{font-size:10px}
+.admin-studio .aiinv-dashboard-grid.split{grid-template-columns:1fr!important}.admin-studio .aiinv-invoice-form{grid-template-columns:1fr}.admin-studio .aiinv-user-card{padding:16px}.admin-studio .aiinv-table-wrap{overflow:auto}
+}
