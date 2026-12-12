@@ -87,6 +87,7 @@ export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
   status: text("status").notNull().default("pending_verification"),
   documentReviewStatus: text("document_review_status").notNull().default("pending"),
   consultationRequired: integer("consultation_required").notNull().default(0),
+  registrationFlow: text('registration_flow').notNull().default('legacy'),
   identityObjectKey: text("identity_object_key").notNull().default(""),
   licenseObjectKey: text("license_object_key").notNull().default(""),
   signatureObjectKey: text("signature_object_key").notNull().default(""),
@@ -109,6 +110,8 @@ export const paymentInvoices = sqliteTable('payment_invoices', {
   id: text('id').primaryKey(),
   registrationId: integer('registration_id').notNull().references(()=>fukatisRegistrations.id),
   kind: text('kind').notNull().default('installment'),
+  purpose: text('purpose').notNull().default(''),
+  requestKey: text('request_key').notNull().default(''),
   title: text('title').notNull(),
   amountRial: integer('amount_rial').notNull(),
   status: text('status').notNull().default('open'),
@@ -118,6 +121,7 @@ export const paymentInvoices = sqliteTable('payment_invoices', {
   ...timestamps,
 }, table=>[
   index('idx_invoice_user').on(table.registrationId,table.createdAt),
+  uniqueIndex('idx_invoice_request_key').on(table.registrationId,table.requestKey).where(sql`${table.requestKey}<>''`),
   uniqueIndex('idx_registration_prepayment').on(table.registrationId).where(sql`${table.kind}='registration_prepayment'`),
   uniqueIndex('idx_consultation_invoice').on(table.registrationId).where(sql`${table.kind}='consultation'`),
   check('invoice_kind',sql`${table.kind} IN ('installment','registration_prepayment','consultation')`),
@@ -150,6 +154,26 @@ export const paymentTransactions = sqliteTable('payment_transactions', {
   check('payment_amount',sql`${table.amountRial}>0`),
   check('payment_status',sql`${table.status} IN ('created','redirected','paid','failed','cancelled')`),
 ]);
+
+export const participationDeclarations=sqliteTable('participation_declarations',{
+  registrationId:integer('registration_id').primaryKey().references(()=>fukatisRegistrations.id),
+  version:text('version').notNull(),body:text('body').notNull(),signatureObjectKey:text('signature_object_key').notNull(),
+  acceptedAt:text('accepted_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+export const readinessSmsOutbox=sqliteTable('readiness_sms_outbox',{
+  registrationId:integer('registration_id').primaryKey().references(()=>participationDeclarations.registrationId),
+  state:text('state').notNull().default('pending'),attempts:integer('attempts').notNull().default(0),
+  lockUntil:integer('lock_until').notNull().default(0),lockToken:text('lock_token').notNull().default(''),
+  errorCode:text('error_code').notNull().default(''),providerReference:text('provider_reference').notNull().default(''),
+  sentAt:text('sent_at'),updatedAt:text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+export const walletLedger=sqliteTable('wallet_ledger',{
+  id:integer('id').primaryKey({autoIncrement:true}),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),
+  invoiceId:text('invoice_id').notNull().unique().references(()=>paymentInvoices.id),
+  paymentTransactionId:integer('payment_transaction_id').notNull().unique().references(()=>paymentTransactions.id),
+  amountRial:integer('amount_rial').notNull(),createdAtEpoch:integer('created_at_epoch').notNull().default(sql`(unixepoch())`),
+  createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+},table=>[index('idx_wallet_owner').on(table.registrationId,table.createdAtEpoch),check('wallet_credit_amount',sql`${table.amountRial}>0 AND ${table.amountRial}<=100000000000000`)]);
 
 export const externalServiceSettings = sqliteTable("external_service_settings", {
   id: integer("id").primaryKey(),

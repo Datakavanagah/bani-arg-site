@@ -1,5 +1,6 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff", "referrer-policy":"no-referrer", "permissions-policy":"camera=(), microphone=(), geolocation=()", "strict-transport-security":"max-age=31536000; includeSubDomains", "cross-origin-opener-policy":"same-origin", "cross-origin-resource-policy":"same-origin", "x-permitted-cross-domain-policies":"none" };
 import {handleZibalPayments,publicPaymentConfig,ensureConsultationInvoice,consultationPaid} from './zibal-payments.js';
+import {PROJECT_UNITS,DECLARATION_VERSION,DECLARATION_BODY,sendReadinessSms,participationSummary,leaderboard,walletEligible} from './saman-participation.js';
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const SESSION_COOKIE = "bani_arg_admin";
 const FUKATIS_SESSION_COOKIE = "fukatis_user";
@@ -13,7 +14,7 @@ const RETIRED_SUPPORT_MODELS = new Set(["@cf/meta/llama-3.1-8b-instruct-fp8"]);
 const BACKUP_TABLES = [
   "projects", "investment_leads", "posts", "contact_messages", "settings",
   "fukatis_property_inventory", "fukatis_registrations", "verification_challenges",
-  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "audit_events",
+  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "participation_declarations", "readiness_sms_outbox", "audit_events",
   "fukatis_site_config_revisions", "fukatis_license_codes", "fukatis_contracts",
   "fukatis_notifications", "fukatis_capacity_reservations", "external_service_settings", "backup_runs",
 ];
@@ -32,8 +33,8 @@ const SUPPORT_KNOWLEDGE = `
 بانی ارگ مشاغل یک مجموعه توسعه زیرساخت های صنفی، سرمایه گذاری و راهکارهای هوشمند شهری است.
 پروژه محوری فعلی، مجتمع صنفی سامان در اراک و در کیلومتر ۷ جاده اراک–فراهان است. فاز نخست پروژه حدود ۳۰ هکتار وسعت دارد و برای ساماندهی و انتقال برخی واحدهای صنفی به محیطی ایمن و حرفه ای، توسعه فضای کار مناسب و ایجاد مسیر شفاف ثبت نام و تخصیص طراحی شده است.
 پیشرفت فعلی اعلام شده پروژه سامان: مطالعات صد درصد، اخذ مجوز صد درصد و پیشرفت اجرایی ده درصد.
-مسیر سرمایه گذار سامان شامل مطالعه پروژه، ثبت نام، تکمیل اطلاعات و مدارک، تایید شماره همراه، بررسی قرارداد، ثبت نهایی و دریافت کد پیگیری است.
-ظرفیت واحدها هنگام ثبت نهایی کنترل می شود و رزرو نهایی به شکل اتمی و غیرتکراری انجام می گیرد.
+مسیر سرمایه گذار سامان شامل مطالعه پروژه، ثبت نام، تکمیل اطلاعات و مدارک، تایید شماره همراه، امضای فرم اعلام آمادگی، ثبت نهایی و دریافت کد پیگیری است.
+پروژه سامان ۲۰۰ واحد دارد. ثبت‌نام فعلی پیش‌ثبت‌نام مشارکت است؛ نوع ملک انتخاب و واحدی رزرو نمی‌شود. متقاضی پس از تأیید شماره، فرم اعلام آمادگی را امضا و کد پیگیری دریافت می‌کند. بانک مطرح‌شده برای وام، بانک کارآفرین است. هر ۵۰ میلیون تومان موجودی تأییدشدهٔ کیف پول برای ۲۴ ساعت یک امتیاز مشارکت دارد؛ مبلغ و مدت کمتر متناسب و اعشاری محاسبه می‌شوند. امتیاز سود نقدی یا تضمین تخصیص واحد نیست.
 ورود سرمایه گذاران، بازیابی رمز و پیگیری پرونده از سامانه سامان انجام می شود. در صورت فعال نبودن پیامک یا پرداخت، کاربر باید با پشتیبانی تماس بگیرد و نباید وعده فعال بودن سرویس داده شود.
 حوزه های بانی ارگ شامل توسعه زیرساخت صنفی، سرمایه گذاری و املاک، فناوری و هوشمندسازی، خدمات بیمه ای، زنجیره سازی مجتمع ها و راهکارهای داده محور است.
 چارت سازمانی بانی ارگ شامل مدیرعامل، تیم مشاوران و پنج معاونت فنی، حقوقی، فناوری، بازرگانی و اداری–مالی است. زیرواحدهای تخصصی هر معاونت و پروژه‌های راهبردی در چارت تعاملی صفحه اصلی نمایش داده می‌شوند. نام اشخاص و اعضای هر واحد هنوز به‌صورت عمومی منتشر نشده است.
@@ -69,7 +70,7 @@ function supportFallbackAnswer(message, siteContext = {}) {
 async function supportChatReply(message, history, env, siteContext = {}) {
   const normalizedMessage=String(message||"").replace(/ي/g,"ی").replace(/ك/g,"ک");
   if(/(?:مراحل|روند|چطور).{0,24}(?:ثبت.?نام|پیش.?خرید)|(?:ثبت.?نام|پیش.?خرید).{0,24}(?:مراحل|روند|چطور)/.test(normalizedMessage)){
-    return {answer:"مراحل ثبت‌نام مجتمع صنفی سامان:\n۱. مطالعه معرفی و شرایط پروژه\n۲. ورود به فرم ثبت‌نام\n۳. تکمیل اطلاعات و بارگذاری مدارک خواسته‌شده\n۴. تأیید شماره همراه\n۵. بررسی و تأیید قرارداد\n۶. ثبت نهایی درخواست\n۷. دریافت کد پیگیری و مشاهده وضعیت از پنل سرمایه‌گذار",mode:"grounded"};
+    return {answer:"مراحل ثبت‌نام مجتمع صنفی سامان:\n۱. مطالعه معرفی و شرایط پروژه\n۲. ورود به فرم ثبت‌نام\n۳. تکمیل اطلاعات و بارگذاری مدارک خواسته‌شده\n۴. تأیید شماره همراه\n۵. مطالعه و امضای اعلام آمادگی\n۶. ثبت نهایی درخواست\n۷. دریافت کد پیگیری و مشاهده وضعیت از پنل سرمایه‌گذار",mode:"grounded"};
   }
   const configuredModel=cleanText(env.CLOUDFLARE_AI_MODEL,160);
   const model=!configuredModel||RETIRED_SUPPORT_MODELS.has(configuredModel)?SUPPORT_AI_MODEL:configuredModel;
@@ -118,7 +119,7 @@ async function supportChatReply(message, history, env, siteContext = {}) {
 
 const DEFAULT_FUKATIS_SITE_CONFIG = {
   appearance:{primary:"#1479e8",primary_dark:"#075fbd",accent:"#35b9e9",navy:"#061b33",canvas:"#edf4fb",surface:"#ffffff",text:"#061b33",muted:"#587089",radius:18,container:1180,font_scale:100,logo_url:"/assets/bani-arg-logo-small.webp"},
-  content:{brand_title:"مجتمع صنفی سامان",nav_login:"ورود کاربران",nav_project:"معرفی پروژه",nav_signup:"شروع ثبت‌نام",hero_kicker:"مجتمع صنفی سامان",hero_title:"مسیر شفاف سرمایه‌گذاری تا تخصیص بهترین موقعیت",hero_subtitle:"مدل امتیازدهی روزانه، پرداخت مرحله‌ای و قرارداد قابل رهگیری؛ مناسب سرمایه‌گذاران حقیقی و حقوقی.",hero_primary:"شروع سریع سرمایه‌گذاری",hero_secondary:"دیدن مسیر کاربر",guide_title:"از کجا شروع کنم؟",guide_1_title:"۱) مطالعه پروژه",guide_1_body:"اول صفحه معرفی پروژه را ببینید تا نوع ملک، ظرفیت‌ها و شرایط اولیه را کامل بدانید.",guide_2_title:"۲) ثبت‌نام و قرارداد",guide_2_body:"فرم را مرحله‌به‌مرحله کامل کنید، احراز هویت انجام دهید و قرارداد را تأیید کنید.",guide_3_title:"۳) پیگیری مدیریت",guide_3_body:"پس از ثبت‌نام، کد پیگیری دریافت می‌کنید و کارشناسان پروژه مدارک و تخصیص را بررسی می‌کنند.",trust_1_title:"شفافیت مالی",trust_1_body:"هر واریزی با شماره پیگیری ثبت می‌شود و وضعیت تأیید آن قابل مشاهده است.",trust_2_title:"قرارداد قابل رهگیری",trust_2_body:"بعد از امضای دیجیتال، کد پیگیری یکتا برای سرمایه‌گذار صادر می‌شود.",trust_3_title:"کنترل ظرفیت",trust_3_body:"نوع ملک و ظرفیت باقی‌مانده در زمان ثبت نهایی کنترل می‌شود.",trust_4_title:"پشتیبانی مرحله‌ای",trust_4_body:"کاربر از معرفی پروژه تا ثبت مدارک و بررسی قرارداد مسیر مشخص دارد.",project_title:"معرفی پروژه سرمایه‌گذاری",project_subtitle:"مرور مزایا، اسناد، پلن‌ها و ظرفیت باقی‌مانده واحدها",signup_title:"ثبت‌نام سرمایه‌گذار",signup_subtitle:"انتخاب ملک، تأیید هویت، قرارداد و امضای نهایی",login_title:"ورود به سامانه مجتمع سامان",login_subtitle:"مدیر سامانه و سرمایه‌گذاران از همین صفحه وارد حساب خود می‌شوند.",documents_title:"مستندات پروژه",documents_subtitle:"دیتاروم سرمایه‌گذاری: فایل‌ها، تصاویر، ویدیوها و گزارش‌ها",experience_title:"فضای ۳۶۰ درجه و نقشه پروژه",experience_subtitle:"بازدید آنلاین موقعیت، محیط و جزئیات اجرایی پروژه"},
+  content:{brand_title:"مجتمع صنفی سامان",nav_login:"ورود کاربران",nav_project:"معرفی پروژه",nav_signup:"شروع ثبت‌نام",hero_kicker:"مجتمع صنفی سامان",hero_title:"مسیر شفاف سرمایه‌گذاری تا تخصیص بهترین موقعیت",hero_subtitle:"پیش‌ثبت‌نام مشارکت، کیف پول اختصاصی و امتیازدهی متناسب با مبلغ و مدت نگهداری.",hero_primary:"شروع سریع سرمایه‌گذاری",hero_secondary:"دیدن مسیر کاربر",guide_title:"از کجا شروع کنم؟",guide_1_title:"۱) مطالعه پروژه",guide_1_body:"اطلاعات پروژه ۲۰۰ واحدی، نقشه جدید و مسیر مشارکت را بررسی کنید.",guide_2_title:"۲) اعلام آمادگی مشارکت",guide_2_body:"اطلاعات را ثبت، شماره همراه را تأیید و فرم اعلام آمادگی را امضا کنید.",guide_3_title:"۳) پیگیری مدیریت",guide_3_body:"پس از ثبت‌نام، کد پیگیری دریافت می‌کنید و کارشناسان پروژه مدارک و تخصیص را بررسی می‌کنند.",trust_1_title:"شفافیت مالی",trust_1_body:"هر واریزی با شماره پیگیری ثبت می‌شود و وضعیت تأیید آن قابل مشاهده است.",trust_2_title:"اعلام آمادگی قابل رهگیری",trust_2_body:"بعد از امضای دیجیتال، کد پیگیری یکتا برای سرمایه‌گذار صادر می‌شود.",trust_3_title:"امتیاز مشارکت",trust_3_body:"هر ۵۰ میلیون تومان موجودی در ۲۴ ساعت، یک امتیاز؛ باقی‌مانده متناسب محاسبه می‌شود.",trust_4_title:"پشتیبانی مرحله‌ای",trust_4_body:"از پیش‌ثبت‌نام تا امضای اعلام آمادگی و پیگیری واریزی‌ها، مسیر مشخص دارید.",project_title:"معرفی پروژه سرمایه‌گذاری",project_subtitle:"معرفی پروژه ۲۰۰ واحدی، نقشه و مسیر مشارکت",signup_title:"ثبت‌نام سرمایه‌گذار",signup_subtitle:"پیش‌ثبت‌نام، تأیید شماره همراه و امضای اعلام آمادگی",login_title:"ورود به سامانه مجتمع سامان",login_subtitle:"مدیر سامانه و سرمایه‌گذاران از همین صفحه وارد حساب خود می‌شوند.",documents_title:"مستندات پروژه",documents_subtitle:"دیتاروم سرمایه‌گذاری: فایل‌ها، تصاویر، ویدیوها و گزارش‌ها",experience_title:"فضای ۳۶۰ درجه و نقشه پروژه",experience_subtitle:"بازدید آنلاین موقعیت، محیط و جزئیات اجرایی پروژه"},
   links:{footer_credit:"https://baniarg.com"},visibility:{guide:true,trust:true,workflow:true,support:true},home_order:["guide","trust","workflow"]
 };
 
@@ -131,6 +132,7 @@ function sanitizeFukatisSiteConfig(input){
   safe.appearance.radius=cleanInteger(appearance.radius,6,30);safe.appearance.container=cleanInteger(appearance.container,960,1440);safe.appearance.font_scale=cleanInteger(appearance.font_scale,90,115);
   const logo=String(appearance.logo_url||"").trim();if(/^\/api\/fukatis\/site-logo(?:\?|$)/.test(logo)||/^\/assets\/bani-arg-logo\.png$/.test(logo)||/^https:\/\/[a-z0-9.-]+\/[\w./?%=&-]+$/i.test(logo))safe.appearance.logo_url=logo.slice(0,1000);
   const content=source.content&&typeof source.content==="object"?source.content:{};for(const key of Object.keys(safe.content)){const value=cleanText(content[key],key.endsWith("_body")||key.endsWith("_subtitle")?600:180);if(value)safe.content[key]=value.replace(/شهرک صنفی(?: استاندارد)? سامان/g,"مجتمع صنفی سامان").replace(/استاندارد/g,"حرفه‌ای");}
+  for(const key of ['guide_1_body','guide_2_title','guide_2_body','trust_2_title','trust_3_title','trust_3_body','trust_4_body','project_subtitle','signup_subtitle','hero_subtitle'])if(/نوع ملک|ظرفیت|قرارداد|انتخاب ملک/.test(safe.content[key]))safe.content[key]=DEFAULT_FUKATIS_SITE_CONFIG.content[key];
   const links=source.links&&typeof source.links==="object"?source.links:{};try{const credit=new URL(String(links.footer_credit||""));if(credit.protocol==="https:")safe.links.footer_credit=credit.href.slice(0,500);}catch{}
   const visibility=source.visibility&&typeof source.visibility==="object"?source.visibility:{};for(const key of Object.keys(safe.visibility))safe.visibility[key]=visibility[key]!==false;
   const allowed=["guide","trust","workflow"],order=Array.isArray(source.home_order)?source.home_order.filter((item,index,list)=>allowed.includes(item)&&list.indexOf(item)===index):[];safe.home_order=[...order,...allowed.filter((item)=>!order.includes(item))];
@@ -647,8 +649,9 @@ function fukatisUserCookie(token, maxAge = SESSION_TTL_SECONDS) {
 
 async function finalizedRegistrationResponse(registration,env){
   await ensureConsultationInvoice(env.DB,registration);
+  const sms=await sendReadinessSms(env,registration).catch(()=> 'pending');
   const session=await createFukatisUserSession(registration,env);
-  return json({ok:true,step:4,tracking_code:registration.tracking_code,username:registration.username,phone:registration.phone,property_label:registration.property_label,consultation_required:Boolean(registration.consultation_required)},200,{...NO_STORE,'set-cookie':fukatisUserCookie(session)});
+  return json({ok:true,step:4,tracking_code:registration.tracking_code,username:registration.username,phone:registration.phone,property_label:registration.property_label,consultation_required:Boolean(registration.consultation_required),sms_state:sms},200,{...NO_STORE,'set-cookie':fukatisUserCookie(session)});
 }
 
 async function getFukatisAdminConfig(env) {
@@ -710,6 +713,21 @@ async function putPrivateDocument(env, prefix, kind, file, maxSize = 5_000_000) 
 }
 
 async function handleFukatisApi(request, env, url) {
+  if(url.pathname==='/api/fukatis/participation/config'&&request.method==='GET')return json({ok:true,project_units:PROJECT_UNITS,loan_bank:'بانک کارآفرین',declaration_version:DECLARATION_VERSION,declaration_body:DECLARATION_BODY},200,NO_STORE);
+  if(url.pathname.startsWith('/api/fukatis/participation/')){
+    const user=await currentFukatisUser(request,env);if(!user)return json({ok:false,error:'authentication_required'},401,NO_STORE);
+    if(url.pathname.endsWith('/summary')&&request.method==='GET')return json({ok:true,...await participationSummary(env.DB,user),payment:publicPaymentConfig(env),wallet_eligible:walletEligible(user)&&await consultationPaid(env.DB,user)},200,NO_STORE);
+    if(url.pathname.endsWith('/leaderboard')&&request.method==='GET'){
+      if(!user.signed_at)return json({ok:false,error:'registration_not_verified'},409,NO_STORE);
+      if(!await consumeNamedRateLimit(env,'participation-leaderboard',user.id,30,60))return json({ok:false,error:'too_many_attempts'},429,NO_STORE);
+      const offset=Math.max(0,Math.min(100000,Number(url.searchParams.get('offset'))||0)),limit=Math.max(1,Math.min(50,Number(url.searchParams.get('limit'))||10));
+      return json({ok:true,...await leaderboard(env.DB,user,{offset:Math.floor(offset),limit:Math.floor(limit)})},200,NO_STORE);
+    }
+    if(url.pathname.endsWith('/sms')&&request.method==='POST'){
+      if(!await consumeNamedRateLimit(env,'readiness-sms',user.id,3,3600))return json({ok:false,error:'too_many_attempts'},429,NO_STORE);
+      return json({ok:true,sms_state:await sendReadinessSms(env,user)},200,NO_STORE);
+    }
+  }
   if(url.pathname.startsWith('/api/fukatis/payment/') || url.pathname.startsWith('/api/fukatis/admin/invoices') || url.pathname.startsWith('/api/fukatis/admin/payments/')){
     const response=await handleZibalPayments(request,env,url,{json,bodyJson,currentFukatisUser,consumeRateLimit,consumeNamedRateLimit});
     if(response)return response;
@@ -781,7 +799,8 @@ async function handleFukatisApi(request, env, url) {
   if(url.pathname==="/api/fukatis/admin/contracts"&&request.method==="POST"){
     const input=await bodyJson(request),username=cleanText(input.username,60),tracking=cleanText(input.tracking_code,80).toUpperCase();
     if(!username||!/^SAMAN-[A-Z0-9-]{4,64}$/.test(tracking))return json({ok:false,error:"invalid_contract"},422,NO_STORE);
-    const registration=await env.DB.prepare("SELECT id FROM fukatis_registrations WHERE username=? LIMIT 1").bind(username).first();if(!registration)return json({ok:false,error:"user_not_found"},404,NO_STORE);
+    const registration=await env.DB.prepare("SELECT id,registration_flow FROM fukatis_registrations WHERE username=? LIMIT 1").bind(username).first();if(!registration)return json({ok:false,error:"user_not_found"},404,NO_STORE);
+    if(registration.registration_flow==='participation')return json({ok:false,error:'legacy_contracts_only'},410,NO_STORE);
     await env.DB.prepare("INSERT INTO fukatis_contracts(tracking_code,registration_id) VALUES(?,?) ON CONFLICT(tracking_code) DO UPDATE SET registration_id=excluded.registration_id,updated_at=CURRENT_TIMESTAMP").bind(tracking,registration.id).run();
     return json({ok:true},200,NO_STORE);
   }
@@ -805,13 +824,7 @@ async function handleFukatisApi(request, env, url) {
 
   const inventoryAdminMatch = url.pathname.match(/^\/api\/fukatis\/admin\/inventory\/([A-Z0-9_-]{1,12})$/);
   if (inventoryAdminMatch && request.method === "PATCH") {
-    const input = await bodyJson(request);
-    const existing = await env.DB.prepare("SELECT * FROM fukatis_property_inventory WHERE code=?").bind(inventoryAdminMatch[1]).first();
-    if (!existing) return json({ok:false,error:"not_found"},404);
-    const available = cleanInteger(input.available,0,100000);
-    const deposit = Math.max(0,Math.min(900000000000,Math.round(Number(normalizeDigits(input.deposit_toman).replace(/[^0-9]/g,""))||existing.deposit_toman)));
-    await env.DB.prepare("UPDATE fukatis_property_inventory SET label=?,deposit_toman=?,capacity=reserved+?,updated_at=CURRENT_TIMESTAMP WHERE code=?").bind(cleanText(input.label,160)||existing.label,deposit,available,inventoryAdminMatch[1]).run();
-    return json({ok:true},200,NO_STORE);
+    return json({ok:false,error:'unit_reservation_retired'},410,NO_STORE);
   }
 
   if (url.pathname === "/api/fukatis/admin-summary" && request.method === "GET") {
@@ -830,9 +843,9 @@ async function handleFukatisApi(request, env, url) {
     const inventoryRows = inventory.results || [];
     const transactionRows = transactions.results || [];
     return json({ ok:true, data:{
-      kpis:{ registrations:registrationRows.length, pending:registrationRows.filter((row)=>["pending_verification","verified","reviewing"].includes(row.status)).length, remaining:inventoryRows.reduce((sum,row)=>sum+Number(row.available||0),0), paid:transactionRows.filter((row)=>row.status==="paid" && !row.is_test).length },
+      kpis:{ registrations:registrationRows.length, pending:registrationRows.filter((row)=>["pending_verification","verified","reviewing"].includes(row.status)).length, remaining:PROJECT_UNITS, paid:transactionRows.filter((row)=>row.status==="paid" && !row.is_test).length },
       registrations:registrationRows.map((row)=>({...row,national_id:`******${String(row.national_id).slice(-4)}`})),
-      inventory:inventoryRows,
+      inventory:[],
       transactions:transactionRows,
       events:events.results || [],
       backup:{daily_enabled:Boolean(serviceSettings?.backup_daily_enabled),last_run:lastBackup||null,includes_uploaded_files:false},
@@ -841,8 +854,7 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/properties" && request.method === "GET") {
-    const result = await env.DB.prepare("SELECT code,label,area_m2,deposit_toman,capacity,reserved,(capacity-reserved) available FROM fukatis_property_inventory ORDER BY code").all();
-    return json({ ok: true, data: result.results || [] });
+    return json({ok:true,data:[],project_units:PROJECT_UNITS,registration_mode:'participation'});
   }
 
   if (url.pathname === "/api/fukatis/admin-session" && request.method === "GET") {
@@ -943,15 +955,14 @@ async function handleFukatisApi(request, env, url) {
     const password = String(form.get("password") || "").slice(0, 128);
     const nationalId = normalizeDigits(form.get("national_id")).replace(/\D/g, "");
     const licenseNumber = cleanText(normalizeDigits(form.get("license_number")), 64);
-    const propertyType = cleanText(form.get("property_type"), 2).toUpperCase();
+    const propertyType = 'PARTICIPATION';
     const bankLoan = form.get("bank_loan") === "1" ? 1 : 0;
     if (fullName.length < 3 || !/^09\d{9}$/.test(phone) || !/^[A-Za-z0-9@._-]{4,60}$/.test(username) || password.length < 10 || !/[A-Za-z]/.test(password) || !/\d/.test(password) || !/^\d{10}$/.test(nationalId) || !licenseNumber) {
       return json({ ok: false, error: "invalid_registration_fields" }, 422);
     }
     const licensePolicy=await env.DB.prepare("SELECT COUNT(*) total,SUM(CASE WHEN license_code=? AND status='active' THEN 1 ELSE 0 END) matched FROM fukatis_license_codes").bind(licenseNumber.replace(/\s+/g,"")).first();
     if(Number(licensePolicy?.total||0)>0&&!Number(licensePolicy?.matched||0))return json({ok:false,error:"invalid_license_code"},422,NO_STORE);
-    const property = await env.DB.prepare("SELECT *,capacity-reserved available FROM fukatis_property_inventory WHERE code=?").bind(propertyType).first();
-    if (!property || Number(property.available) < 1) return json({ ok: false, error: "property_unavailable" }, 409);
+    const property = {label:'پیش‌ثبت‌نام مشارکت'};
     const duplicate = await env.DB.prepare("SELECT username,phone,national_id FROM fukatis_registrations WHERE username=? OR phone=? OR national_id=? LIMIT 1").bind(username, phone, nationalId).first();
     if (duplicate) return json({ ok: false, error: "registration_exists" }, 409);
     const identityFile = form.get("identity_file");
@@ -963,7 +974,7 @@ async function handleFukatisApi(request, env, url) {
       licenseKey = await putPrivateDocument(env, objectPrefix, "license", licenseFile);
       const tracking = `FUK-${new Date().getUTCFullYear()}-${randomToken(5).toUpperCase()}`;
       const passwordHash = await hashPassword(password);
-      const result = await env.DB.prepare("INSERT INTO fukatis_registrations (tracking_code,full_name,phone,username,password_hash,national_id,license_number,property_type,property_label,bank_loan,identity_object_key,license_object_key,consultation_required) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)")
+      const result = await env.DB.prepare("INSERT INTO fukatis_registrations (tracking_code,full_name,phone,username,password_hash,national_id,license_number,property_type,property_label,bank_loan,identity_object_key,license_object_key,consultation_required,registration_flow) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,'participation')")
         .bind(tracking, fullName, phone, username, passwordHash, nationalId, licenseNumber, propertyType, property.label, bankLoan, identityKey, licenseKey).run();
       registrationId = Number(result.meta?.last_row_id || 0);
       const registration = { id: registrationId, tracking_code: tracking };
@@ -1013,7 +1024,7 @@ async function handleFukatisApi(request, env, url) {
     const registration = await registrationFromToken(form.get("token"), env);
     if (!registration) return json({ ok: false, error: "invalid_registration_token" }, 401);
     if (registration.status === "completed") return finalizedRegistrationResponse(registration,env);
-    if (!["verified", "finalizing"].includes(registration.status) || form.get("accept_contract") !== "1" || form.get("confirm_identity") !== "1") return json({ ok: false, error: "registration_not_verified" }, 409);
+    if (!["verified", "finalizing"].includes(registration.status) || form.get("accept_readiness") !== "1" || form.get("declaration_version")!==DECLARATION_VERSION || form.get("confirm_identity") !== "1") return json({ ok: false, error: "declaration_acceptance_required" }, 409);
     let signatureKey = "";
     try {
       signatureKey = await putPrivateDocument(env, crypto.randomUUID(), "signature", form.get("signature_file"), 2_000_000);
@@ -1022,9 +1033,12 @@ async function handleFukatisApi(request, env, url) {
         if (!Number(claim.meta?.changes)) { await env.FUKATIS_DOCUMENTS.delete(signatureKey); return json({ ok:false, error:"registration_already_finalizing" },409); }
       }
       try {
-        await env.DB.prepare("INSERT OR IGNORE INTO fukatis_capacity_reservations(registration_id,property_code) VALUES(?,?)").bind(registration.id,registration.property_type).run();
-        const completed = await env.DB.prepare("UPDATE fukatis_registrations SET status='completed',signature_object_key=?,signed_at=COALESCE(signed_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='finalizing'").bind(signatureKey, registration.id).run();
-        if (!Number(completed.meta?.changes)) throw new Error("registration_already_finalizing");
+        const results=await env.DB.batch([
+          env.DB.prepare("INSERT INTO participation_declarations(registration_id,version,body,signature_object_key) SELECT id,?,?,? FROM fukatis_registrations WHERE id=? AND status='finalizing' ON CONFLICT DO NOTHING").bind(DECLARATION_VERSION,DECLARATION_BODY,signatureKey,registration.id),
+          env.DB.prepare("UPDATE fukatis_registrations SET status='completed',registration_flow='participation',signature_object_key=(SELECT signature_object_key FROM participation_declarations WHERE registration_id=?),signed_at=COALESCE(signed_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='finalizing'").bind(registration.id,registration.id),
+          env.DB.prepare("INSERT INTO readiness_sms_outbox(registration_id) SELECT registration_id FROM participation_declarations WHERE registration_id=? ON CONFLICT DO NOTHING").bind(registration.id)
+        ]);
+        if (!Number(results[1].meta?.changes)) throw new Error("registration_already_finalizing");
       } catch (error) {
         await env.FUKATIS_DOCUMENTS.delete(signatureKey);
         if (String(error?.message || "").includes("property_unavailable")) return json({ ok:false, error:"property_unavailable" },409);

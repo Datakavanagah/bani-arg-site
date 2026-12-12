@@ -18,6 +18,9 @@ ZIBAL_MERCHANT_ID=zibal
 PAYMENT_CALLBACK_URL=https://bamarak.com/api/fukatis/payment/callback
 PAYMENT_MAX_AMOUNT_RIAL=10000000
 PAYMENT_REGISTRATION_PREPAY_TOMAN=
+SMS_READINESS_ENABLED=false
+SMS_READINESS_API_URL=
+SMS_READINESS_TEMPLATE_ID=
 
 # eNamad public badge configuration
 ENAMAD_LOGO_URL=https://trustseal.enamad.ir/logo.aspx?id=YOUR_ID&Code=YOUR_CODE

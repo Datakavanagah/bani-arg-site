@@ -125,8 +125,8 @@ test("daily backup uses a Cron Trigger, encrypted envelope and a database lock",
   assert.match(server, /INSERT OR IGNORE INTO backup_locks/);
 });
 
-test("capacity reservation is idempotent and enforced by a database trigger", () => {
-  assert.match(server, /INSERT OR IGNORE INTO fukatis_capacity_reservations/);
+test("legacy reservation history is preserved while new registrations do not reserve units", () => {
+  assert.doesNotMatch(server, /INSERT OR IGNORE INTO fukatis_capacity_reservations/);
   assert.match(capacityMigration, /registration_id INTEGER PRIMARY KEY/);
   assert.match(capacityMigration, /WHERE registration_id = NEW\.registration_id/);
   assert.match(capacityMigration, /RAISE\(ABORT, 'property_unavailable'\)/);

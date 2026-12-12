@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="../assets/saman-pointer.css?v=20261208-1" />
     <link rel="stylesheet" href="registration-ui.css?v=20261210-assets-1" />
     <meta name="referrer" content="origin" />
-    <link rel="stylesheet" href="../assets/saman-payments.css?v=20261211-1" />
+    <link rel="stylesheet" href="../assets/saman-payments.css?v=20261212-2" />
   </head>
   <body class="registration-page saman-workspace saman-register">
     <div class="aiinv-bg">
@@ -27,7 +27,7 @@
               <div>
                 <h1 class="aiinv-title" data-site-key="signup_title">ثبت‌نام سرمایه‌گذار</h1>
                 <p class="aiinv-sub" data-site-key="signup_subtitle">
-                  انتخاب ملک، تایید هویت، قرارداد و امضای نهایی
+                  پیش‌ثبت‌نام، تأیید هویت، فرم اعلام آمادگی و امضای نهایی
                 </p>
               </div>
             </div>
@@ -45,20 +45,20 @@
           </div>
           <div class="aiinv-stepper">
             <div class="aiinv-step active" data-step="1">
-              <span class="dot"></span> اطلاعات، نوع ملک و مدارک
+              <span class="dot"></span> اطلاعات و مدارک مشارکت
             </div>
             <div class="aiinv-step" data-step="2">
               <span class="dot"></span> احراز هویت ساده و کد یکتا
             </div>
             <div class="aiinv-step" data-step="3">
-              <span class="dot"></span> قرارداد و امضا
+              <span class="dot"></span> فرم اعلام آمادگی و امضا
             </div>
             <div class="aiinv-step" data-step="4">
               <span class="dot"></span> نتیجه و پیگیری
             </div>
           </div>
           <div class="neon-line"></div>
-          <div class="saman-form-intro"><span class="saman-section-label">سرمایه‌گذاری در سامان</span><h2>شروع یک مسیر روشن</h2><p>اطلاعات و مدارک را آماده کنید؛ در مراحل بعد شماره همراه را تأیید و قرارداد را بررسی خواهید کرد.</p><div class="saman-form-checklist"><span>شماره همراه در دسترس</span><span>تصویر کارت ملی و جواز</span><span>مطالعه و تأیید قرارداد</span></div></div>
+          <div class="saman-form-intro"><span class="saman-section-label">سرمایه‌گذاری در سامان</span><h2>شروع یک مسیر روشن</h2><p>اطلاعات و مدارک را آماده کنید؛ در مراحل بعد شماره همراه را تأیید و فرم اعلام آمادگی را بررسی خواهید کرد.</p><div class="saman-form-checklist"><span>شماره همراه در دسترس</span><span>تصویر کارت ملی و جواز</span><span>مطالعه و تأیید فرم اعلام آمادگی</span></div></div>
           <div class="aiinv-step-pane" data-step="1">
             <p class="saman-resume-note">قبلاً اطلاعات و مدارک را ثبت کرده‌اید؟ <a href="../login/">ورود و ادامهٔ ثبت‌نام قبلی</a></p>
             <div class="glass-soft aiinv-panel" style="padding: 16px">
@@ -120,15 +120,7 @@
                     placeholder="مثال: 123456789"
                   />
                 </div>
-                <div class="aiinv-field col-span-2">
-                  <span class="aiinv-label">انتخاب نوع ملک</span
-                  ><select id="aiinv_property_type" class="aiinv-input">
-                    <option value="">در حال دریافت ظرفیت‌ها...</option>
-                  </select>
-                </div>
-                <div class="aiinv-note col-span-2" id="aiinv_property_status">
-                  ظرفیت هر لوکیشن در لحظه ثبت‌نام کنترل می‌شود.
-                </div>
+                <div class="aiinv-note col-span-2">پیش‌ثبت‌نام مشارکت در پروژهٔ ۲۰۰ واحدی سامان؛ در این مرحله واحدی انتخاب یا رزرو نمی‌شود.</div>
                 <div class="aiinv-drop col-span-2">
                   <div>
                     <b>تصویر کارت ملی</b
@@ -171,7 +163,7 @@
                 >
                   <div class="saman-consultation">
                     <strong>خدمات مشاوره‌ای <span>۱٬۰۰۰٬۰۰۰ تومان</span></strong>
-                    <p>خرید این خدمت برای ثبت‌نام جدید الزامی است؛ پس از تأیید شماره و ثبت قرارداد پرداخت می‌شود. این مبلغ مستقل از پیش‌پرداخت یا اقساط ملک است.</p>
+                    <p>خرید این خدمت برای ثبت‌نام جدید الزامی است؛ پس از تأیید شماره و ثبت فرم اعلام آمادگی پرداخت می‌شود. این مبلغ مستقل از پیش‌پرداخت یا اقساط ملک است.</p>
                     <label><input type="checkbox" id="aiinv_consultation" /> خرید خدمات مشاوره‌ای به مبلغ ۱٬۰۰۰٬۰۰۰ تومان را می‌پذیرم.</label>
                   </div>
                   <label class="aiinv-note" style="cursor: pointer"
@@ -180,7 +172,7 @@
                       id="aiinv_bank_loan"
                       style="margin-left: 8px; vertical-align: middle"
                     />
-                    متقاضی مشمول پرداخت مرحله‌ای از محل وام بانک مسکن
+                    متقاضی مشمول پرداخت مرحله‌ای از محل وام بانک کارآفرین
                     هستم.</label
                   ><button
                     type="button"
@@ -236,9 +228,9 @@
           <div class="aiinv-step-pane" data-step="3" style="display: none">
             <div class="glass-soft aiinv-panel" style="padding: 16px">
               <div class="aiinv-note">
-                <b>قرارداد سرمایه‌گذاری (نسخه خام)</b><br />حداکثر ظرف 44 ساعت
-                نسخه قرارداد آماده می‌شود. متن نهایی پس از بررسی مدیریت پروژه
-                صادر خواهد شد.
+                <b>فرم اعلام آمادگی مشارکت در پروژه صنفی سامان</b>
+                <p id="saman-declaration-body" role="status">در حال دریافت متن فرم…</p>
+                <small id="saman-declaration-version"></small>
               </div>
               <div class="neon-line"></div>
               <div class="aiinv-sign" data-signed="0">
@@ -287,7 +279,7 @@
                       id="aiinv_accept"
                       style="margin-left: 8px; vertical-align: middle"
                     />
-                    شرایط و قوانین قرارداد را مطالعه کردم و می‌پذیرم.</label
+                    متن فرم اعلام آمادگی بالا را مطالعه کرده‌ام و آن را امضا و تأیید می‌کنم.</label
                   ><label
                     class="aiinv-note"
                     style="display: block; cursor: pointer; margin-top: 8px"
@@ -326,7 +318,7 @@
               <div class="aiinv-success-card">
                 <div class="aiinv-success-mark">✓</div>
                 <div>
-                  <b>پرونده و قرارداد ثبت شد</b
+                  <b>پرونده و فرم اعلام آمادگی ثبت شد</b
                   ><span>برای تکمیل فرایند، وضعیت خرید خدمات مشاوره‌ای را در ادامه بررسی کنید.</span>
                 </div>
               </div>
@@ -346,7 +338,7 @@
                   </div>
                 </div>
                 <div class="aiinv-note col-span-2">
-                  نوع ملک انتخابی: <b id="aiinv_result_property">—</b><br />نام
+                  نوع درخواست: <b id="aiinv_result_property">اعلام آمادگی مشارکت</b><br />نام
                   کاربری: <b id="aiinv_result_user">—</b><br />شماره تماس:
                   <b id="aiinv_result_phone">—</b><br />وضعیت رمز عبور:
                   <b id="aiinv_result_pass">برای امنیت نمایش داده نمی‌شود</b>
@@ -372,10 +364,10 @@
       </div>
     </div>
     <footer class="aiinv-trust-footer"><div class="aiinv-trust-copy"><strong>نماد اعتماد الکترونیکی بانی ارگ</strong><span>برای مشاهده و بررسی اعتبار نماد روی آن کلیک کنید.</span></div><a class="aiinv-enamad-seal" referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=9208864&amp;Code=9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp" aria-label="مشاهده اعتبار نماد اعتماد الکترونیکی بانی ارگ"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=9208864&amp;Code=9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp" alt="نماد اعتماد الکترونیکی بانی ارگ" loading="lazy" code="9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp"></a></footer>
-    <script src="../assets/site-runtime.js?v=20261208-1"></script>
+    <script src="../assets/site-runtime.js?v=20261212-2"></script>
     <script src="registration-ui.js?v=20261207-2"></script>
-    <script src="register.js?v=20261211-payments-1"></script>
-    <script src="../assets/saman-payments.js?v=20261211-1" defer></script>
+    <script src="register.js?v=20261212-participation-2"></script>
+    <script src="../assets/saman-payments.js?v=20261212-2" defer></script>
     <script src="../assets/saman-polish.js?v=20261210-assets-1" defer></script>
     <script src="../assets/saman-pointer.js?v=20261208-1" defer></script>
   </body>

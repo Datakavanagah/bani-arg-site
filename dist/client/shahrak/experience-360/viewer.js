@@ -11,7 +11,7 @@
   const message = document.querySelector('.saman-map-message');
   let scale = 1, x = 0, y = 0, dragging = null;
   const sources = {
-    plan: { src: '/assets/saman-access-road-thumbnail.jpg', alt: 'نقشه جانمایی و بخش‌بندی مجتمع صنفی سامان', caption: 'نقشه جانمایی مجتمع سامان' },
+    plan: { src: '/assets/saman-masterplan-20261212.webp', alt: 'نقشه جانمایی و بخش‌بندی مجتمع صنفی سامان', caption: 'نقشه جانمایی مجتمع سامان' },
     road: { src: '/assets/saman-access-road-plan.jpg', alt: 'نقشه مسیر راه دسترسی مجتمع صنفی سامان', caption: 'نقشه راه دسترسی مجتمع سامان' },
   };
   function render() {

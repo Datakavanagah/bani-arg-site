@@ -1,4 +1,5 @@
 // Standard IPG only. No refunds, transfers, card storage or automatic allocations.
+import {walletEligible,WALLET_LIMIT_RIAL} from './saman-participation.js';
 const GATEWAY='https://gateway.zibal.ir';
 const CALLBACK='/api/fukatis/payment/callback';
 const NO_STORE={'cache-control':'no-store, max-age=0','x-content-type-options':'nosniff'};
@@ -33,8 +34,8 @@ export function zibalConfiguration(env) {
 export function publicPaymentConfig(env) {
   const c=zibalConfiguration(env);
   return {provider:'zibal',ready:Boolean(c.ready),configured:Boolean(c.configured),mode:['test','live'].includes(c.mode)?c.mode:'disabled',
-    max_amount_rial:c.maxAmount,prepayment_amount_rial:c.prepayRial,
-    prepayment_available:Boolean(c.prepayRial>1000 && c.prepayRial<=c.maxAmount)};
+    max_amount_rial:c.maxAmount,prepayment_amount_rial:null,
+    prepayment_available:false};
 }
 async function fingerprint(secret){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret)))).map(b=>b.toString(16).padStart(2,'0')).join('');}
 const safeTransaction=tx=>({id:tx.id,invoice_id:tx.invoice_id,provider:tx.provider,amount_rial:tx.amount_rial,status:tx.status,
@@ -79,7 +80,8 @@ export async function reconcilePayment(env,tx,{fetcher=fetch}={}){
     await db.batch([
       db.prepare("INSERT INTO audit_events(actor_type,action,target_type,target_id) SELECT 'system','payment_verified','payment_transaction',CAST(id AS TEXT) FROM payment_transactions WHERE id=? AND status<>'paid' AND verification_lock_token=?").bind(tx.id,lock),
       db.prepare("UPDATE payment_transactions SET status='paid',reference_id=?,error_code='',verified_at=COALESCE(verified_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status<>'paid' AND verification_lock_token=?").bind(ref,tx.id,lock),
-      db.prepare("UPDATE payment_invoices SET status='paid',paid_transaction_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='open' AND EXISTS(SELECT 1 FROM payment_transactions WHERE id=? AND status='paid' AND is_test=0 AND invoice_id=payment_invoices.id AND registration_id=payment_invoices.registration_id AND amount_rial=payment_invoices.amount_rial)").bind(tx.id,tx.invoice_id,tx.id)
+      db.prepare("UPDATE payment_invoices SET status='paid',paid_transaction_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='open' AND EXISTS(SELECT 1 FROM payment_transactions WHERE id=? AND status='paid' AND is_test=0 AND invoice_id=payment_invoices.id AND registration_id=payment_invoices.registration_id AND amount_rial=payment_invoices.amount_rial)").bind(tx.id,tx.invoice_id,tx.id),
+      db.prepare("INSERT OR IGNORE INTO wallet_ledger(registration_id,invoice_id,payment_transaction_id,amount_rial) SELECT i.registration_id,i.id,t.id,t.amount_rial FROM payment_invoices i JOIN payment_transactions t ON t.id=i.paid_transaction_id WHERE i.id=? AND t.id=? AND i.purpose='wallet_topup' AND i.status='paid' AND t.status='paid' AND t.is_test=0 AND t.registration_id=i.registration_id AND t.amount_rial=i.amount_rial").bind(tx.invoice_id,tx.id)
     ]);
     if(!tx.is_test){
       const invoice=await db.prepare('SELECT paid_transaction_id FROM payment_invoices WHERE id=?').bind(tx.invoice_id).first();
@@ -111,7 +113,7 @@ export async function handleZibalPayments(request,env,url,h){
     return resultPage(tx);
   }
   if(isAdmin && url.pathname==='/api/fukatis/admin/invoices' && request.method==='GET'){
-    const rows=await db.prepare('SELECT i.id,i.registration_id,i.kind,i.title,i.amount_rial,i.status,i.paid_transaction_id,i.created_at,r.username,r.full_name FROM payment_invoices i JOIN fukatis_registrations r ON r.id=i.registration_id ORDER BY i.created_at DESC LIMIT 100').all();
+    const rows=await db.prepare('SELECT i.id,i.registration_id,i.kind,i.purpose,i.title,i.amount_rial,i.status,i.paid_transaction_id,i.created_at,r.username,r.full_name FROM payment_invoices i JOIN fukatis_registrations r ON r.id=i.registration_id ORDER BY i.created_at DESC LIMIT 100').all();
     const tx=await db.prepare("SELECT p.*,r.username FROM payment_transactions p JOIN fukatis_registrations r ON r.id=p.registration_id WHERE p.provider='zibal' ORDER BY p.id DESC LIMIT 100").all();
     return json({ok:true,data:rows.results||[],transactions:(tx.results||[]).map(t=>({...safeTransaction(t),username:t.username})),payment:publicPaymentConfig(env)},200,NO_STORE);
   }
@@ -145,9 +147,9 @@ export async function handleZibalPayments(request,env,url,h){
   if(!user)return fail('authentication_required',401);
   if(url.pathname==='/api/fukatis/payment/summary' && request.method==='GET'){
     await ensureConsultationInvoice(db,user);
-    const invoices=await db.prepare('SELECT id,kind,title,amount_rial,status,paid_transaction_id,created_at FROM payment_invoices WHERE registration_id=? ORDER BY created_at DESC LIMIT 100').bind(user.id).all();
+    const invoices=await db.prepare('SELECT id,kind,purpose,title,amount_rial,status,paid_transaction_id,created_at FROM payment_invoices WHERE registration_id=? ORDER BY created_at DESC LIMIT 100').bind(user.id).all();
     const transactions=await db.prepare('SELECT * FROM payment_transactions WHERE registration_id=? ORDER BY created_at DESC,id DESC LIMIT 100').bind(user.id).all();
-    return json({ok:true,payment:publicPaymentConfig(env),eligible:eligible(user) && await consultationPaid(db,user),consultation_required:Boolean(user.consultation_required),consultation_paid:await consultationPaid(db,user),invoices:invoices.results||[],transactions:(transactions.results||[]).map(safeTransaction)},200,NO_STORE);
+    return json({ok:true,payment:publicPaymentConfig(env),eligible:eligible(user) && await consultationPaid(db,user),wallet_eligible:walletEligible(user)&&await consultationPaid(db,user),consultation_required:Boolean(user.consultation_required),consultation_paid:await consultationPaid(db,user),invoices:invoices.results||[],transactions:(transactions.results||[]).map(safeTransaction)},200,NO_STORE);
   }
   if(url.pathname==='/api/fukatis/payment/reconcile' && request.method==='POST'){
     const input=await h.bodyJson(request);
@@ -157,18 +159,31 @@ export async function handleZibalPayments(request,env,url,h){
     return json({ok:true,transaction:safeTransaction(await reconcilePayment(env,tx,{fetcher:h.fetcher||fetch}))},200,NO_STORE);
   }
   if(url.pathname==='/api/fukatis/payment/prepayment' && request.method==='POST'){
-    if(!eligible(user) || !await consultationPaid(db,user))return fail('payment_account_not_approved',409);
-    if(!(c.prepayRial>1000 && c.prepayRial<=c.maxAmount))return fail('prepayment_not_configured',503);
-    await db.prepare("INSERT INTO payment_invoices(id,registration_id,kind,title,amount_rial) VALUES(?,?,'registration_prepayment','پیش‌پرداخت ثبت‌نام مجتمع سامان',?) ON CONFLICT DO NOTHING").bind(crypto.randomUUID(),user.id,c.prepayRial).run();
-    const invoice=await db.prepare("SELECT id FROM payment_invoices WHERE registration_id=? AND kind='registration_prepayment'").bind(user.id).first();
-    return json({ok:true,id:invoice.id},200,NO_STORE);
+    return fail('prepayment_retired',410);
+  }
+  if(url.pathname==='/api/fukatis/payment/wallet-topup'&&request.method==='POST'){
+    if(!walletEligible(user)||!await consultationPaid(db,user))return fail('consultation_payment_required',409);
+    if(!c.ready)return fail('payment_not_configured',503);
+    if(!await h.consumeNamedRateLimit(env,'wallet-invoice',user.id,8,900))return fail('too_many_attempts',429);
+    const input=await h.bodyJson(request),amount=money(input.amount_toman),key=String(input.request_id||'');
+    if(!/^[a-f0-9-]{36}$/.test(key)||!amount||!Number.isSafeInteger(amount*10)||amount<1000||amount*10>c.maxAmount)return fail('invalid_topup_amount');
+    const old=await db.prepare('SELECT id,amount_rial,purpose FROM payment_invoices WHERE registration_id=? AND request_key=?').bind(user.id,key).first();
+    if(old)return old.amount_rial===amount*10&&old.purpose==='wallet_topup'?json({ok:true,id:old.id},200,NO_STORE):fail('request_amount_changed',409);
+    const balance=await db.prepare('SELECT COALESCE(SUM(amount_rial),0) total FROM wallet_ledger WHERE registration_id=?').bind(user.id).first();
+    if(Number(balance.total)+amount*10>WALLET_LIMIT_RIAL)return fail('wallet_balance_limit',422);
+    const id=crypto.randomUUID();
+    await db.prepare("INSERT INTO payment_invoices(id,registration_id,title,amount_rial,purpose,request_key) SELECT ?,?,'افزایش موجودی کیف پول مشارکت',?,'wallet_topup',? WHERE COALESCE((SELECT SUM(amount_rial) FROM wallet_ledger WHERE registration_id=?),0)+COALESCE((SELECT SUM(amount_rial) FROM payment_invoices WHERE registration_id=? AND purpose='wallet_topup' AND status='open'),0)+?<=? ON CONFLICT DO NOTHING").bind(id,user.id,amount*10,key,user.id,user.id,amount*10,WALLET_LIMIT_RIAL).run();
+    const row=await db.prepare('SELECT id,amount_rial FROM payment_invoices WHERE registration_id=? AND request_key=?').bind(user.id,key).first();
+    if(!row)return fail('wallet_balance_limit',422);
+    if(row.amount_rial!==amount*10)return fail('request_amount_changed',409);
+    return json({ok:true,id:row.id},201,NO_STORE);
   }
   if(url.pathname==='/api/fukatis/payment/create' && request.method==='POST'){
     if(!c.ready)return fail('payment_not_configured',503);
     if(!await h.consumeRateLimit(env,request,'payment-create',8,900) || !await h.consumeNamedRateLimit(env,'payment-create-user',user.id,6,900))return fail('too_many_attempts',429);
     const input=await h.bodyJson(request),invoice=await db.prepare('SELECT * FROM payment_invoices WHERE id=? AND registration_id=?').bind(String(input.invoice_id||''),user.id).first();
     if(!invoice)return fail('invoice_not_found',404);
-    if(invoice.kind==='consultation' ? !user.consultation_required || !consultationEligible(user) || invoice.amount_rial!==CONSULTATION_PRODUCT.amount_rial : !eligible(user) || !await consultationPaid(db,user))return fail('payment_account_not_approved',409);
+    if(invoice.kind==='consultation' ? !user.consultation_required || !consultationEligible(user) || invoice.amount_rial!==CONSULTATION_PRODUCT.amount_rial : invoice.purpose==='wallet_topup' ? !walletEligible(user)||!await consultationPaid(db,user) : !eligible(user) || !await consultationPaid(db,user))return fail('payment_account_not_approved',409);
     if(invoice.status!=='open')return fail('invoice_not_open',409);
     if(invoice.amount_rial>c.maxAmount)return fail('payment_amount_exceeds_limit',422);
     const now=Math.floor(Date.now()/1000),lock=crypto.randomUUID();

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile,readdir} from 'node:fs/promises';
 import {handleZibalPayments,reconcilePayment,zibalConfiguration,ensureConsultationInvoice,consultationPaid} from '../dist/server/zibal-payments.js';
+import {scoreWallet,leaderboard,sendReadinessSms,readinessSmsConfigured,participationSummary,DECLARATION_VERSION,DECLARATION_BODY} from '../dist/server/saman-participation.js';
 
 const migrations=await Promise.all((await readdir(new URL('../drizzle/',import.meta.url))).filter(n=>/^\d+.*\.sql$/.test(n)).sort().map(n=>readFile(new URL('../drizzle/'+n,import.meta.url),'utf8')));
 test('payment migration preserves existing accounts and payment history without retroactive consultation',()=>{
@@ -89,13 +90,13 @@ test('user reconcile rejects another registration transaction; admin can reconci
   f.response(f.paid());assert.equal((await f.route('admin/payments/'+f.tx().id+'/reconcile',{})).status,200);assert.equal(f.invoice().status,'paid');
 });
 test('installment and fixed prepayment require approval and real consultation settlement',async t=>{
-  const f=await fixture(t);assert.equal((await f.route('payment/prepayment',{})).status,409);
+  const f=await fixture(t);assert.equal((await f.route('payment/prepayment',{})).status,410);
   f.sql.exec("UPDATE fukatis_registrations SET status='approved',document_review_status='approved'");assert.equal((await f.route('admin/invoices',{username:'test-user',title:'Installment',amount_toman:'۱٬۰۰۰'})).status,409);
   await f.create();f.response(f.paid());await f.route('payment/callback?trackId=123456');
   assert.equal((await f.route('admin/invoices',{username:'test-user',title:'Installment',amount_toman:'۱٬۰۰۰'})).status,201);
   assert.equal(f.sql.prepare("SELECT amount_rial FROM payment_invoices WHERE kind='installment'").get().amount_rial,10000);
-  await f.route('payment/prepayment',{amount:1});await f.route('payment/prepayment',{amount:2});assert.equal(f.sql.prepare("SELECT amount_rial FROM payment_invoices WHERE kind='registration_prepayment'").get().amount_rial,5000000);
-  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM payment_invoices WHERE kind='registration_prepayment'").get().n,1);
+  assert.equal((await f.route('payment/prepayment',{amount:1})).status,410);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM payment_invoices WHERE kind='registration_prepayment'").get().n,0);
 });
 test('consultation cannot be cancelled; installment without attempts can be cancelled',async t=>{
   const f=await fixture(t);assert.equal((await f.route('admin/invoices/'+f.invoice().id,{}, {method:'PATCH'})).status,409);
@@ -107,4 +108,79 @@ test('merchant changes, disabled new payments and rate limits cannot bypass reco
   f.env.ZIBAL_MERCHANT_ID='different-merchant';f.setFetch(()=>{throw Error('wrong merchant must not be used');});await f.route('payment/callback?trackId=123456');assert.equal(f.tx().status,'redirected');
   f.env.ZIBAL_MERCHANT_ID=previous;f.env.PAYMENT_ENABLED='false';f.response(f.paid());await f.route('payment/callback?trackId=123456');assert.equal(f.invoice().status,'paid','disabling new requests must allow existing verification');
   f.h.consumeRateLimit=async()=>false;assert.match(await (await f.route('payment/callback?trackId=123456')).text(),/پیدا نشد/);
+});
+
+test('fractional wallet points use exact amount and holding time with no daily rounding loss',()=>{
+  const now=2000000000;
+  assert.equal(scoreWallet([{amount_rial:500000000,created_at_epoch:now-86400}],now).points,'1.000000');
+  assert.equal(scoreWallet([{amount_rial:250000000,created_at_epoch:now-86400}],now).points,'0.500000');
+  assert.equal(scoreWallet([{amount_rial:750000000,created_at_epoch:now-43200}],now).points,'0.750000');
+  assert.equal(scoreWallet([{amount_rial:500000000,created_at_epoch:now+1}],now).points,'0.000000');
+  const entries=[{amount_rial:500000000,created_at_epoch:now-172800},{amount_rial:250000000,created_at_epoch:now-86400}];assert.equal(scoreWallet(entries,now).points,'2.500000');
+});
+
+async function topup(f,amount=1000000,key=crypto.randomUUID()){
+  const r=await f.route('payment/wallet-topup',{amount_toman:amount,request_id:key});return {response:r,body:await r.json(),key};
+}
+test('wallet funding requires completed participation and paid consultation, validates amounts and idempotency',async t=>{
+  const f=await fixture(t);assert.equal((await topup(f)).response.status,409);
+  f.sql.exec('UPDATE fukatis_registrations SET consultation_required=0');
+  const first=await topup(f,'۱٬۰۰۰٬۰۰۰');assert.equal(first.response.status,201);
+  const same=await topup(f,'۱٬۰۰۰٬۰۰۰',first.key);assert.equal(same.body.id,first.body.id);
+  assert.equal((await topup(f,1000,first.key)).response.status,409);
+  for(const amount of [1,-1,1.5,'1e6',9000000000000])assert.equal((await topup(f,amount)).response.status,422);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM payment_invoices WHERE purpose='wallet_topup'").get().n,1);
+});
+test('only authoritative live payment credits wallet exactly once; failed/test/consultation do not credit it',async t=>{
+  for(const mode of ['live','test']){
+    const f=await fixture(t,{mode,required:0});const invoice=await topup(f);assert.equal(invoice.response.status,201);
+    assert.equal((await f.route('payment/create',{invoice_id:invoice.body.id,amount:1})).status,201);assert.equal(f.tx().amount_rial,10000000);
+    f.response(f.paid({amount:1}));await f.route('payment/callback?trackId=123456');assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM wallet_ledger').get().n,0);
+    f.response(f.paid());await Promise.all([f.route('payment/callback?trackId=123456'),f.route('payment/callback?trackId=123456')]);await f.route('payment/callback?trackId=123456');
+    assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM wallet_ledger').get().n,mode==='live'?1:0);
+    if(mode==='live')assert.equal(f.sql.prepare('SELECT amount_rial FROM wallet_ledger').get().amount_rial,10000000);
+  }
+  const consultation=await fixture(t);await consultation.create();consultation.response(consultation.paid());await consultation.route('payment/callback?trackId=123456');assert.equal(consultation.sql.prepare('SELECT COUNT(*) n FROM wallet_ledger').get().n,0);
+});
+test('wallet ledger rejects unverified credit and any mutation or deletion',async t=>{
+  const f=await fixture(t,{required:0});const invoice=await topup(f);await f.route('payment/create',{invoice_id:invoice.body.id});
+  assert.throws(()=>f.sql.prepare('INSERT INTO wallet_ledger(registration_id,invoice_id,payment_transaction_id,amount_rial) VALUES(1,?,?,?)').run(invoice.body.id,f.tx().id,10000000),/wallet_payment_not_verified/);
+  f.response(f.paid());await f.route('payment/callback?trackId=123456');assert.throws(()=>f.sql.exec('UPDATE wallet_ledger SET amount_rial=1'),/wallet_immutable/);assert.throws(()=>f.sql.exec('DELETE FROM wallet_ledger'),/wallet_immutable/);
+});
+test('leaderboard paginates exact ranking and exposes names/points without private financial fields',async t=>{
+  const f=await fixture(t,{required:0});const invoice=await topup(f);await f.route('payment/create',{invoice_id:invoice.body.id});f.response(f.paid());await f.route('payment/callback?trackId=123456');
+  const now=Math.floor(Date.now()/1000)+86400;const list=await leaderboard(f.DB,f.user(),{now});assert.equal(list.data.length,1);assert.equal(list.data[0].is_self,true);assert.equal(list.own_rank,1);assert.equal(list.data[0].points,'0.020000');
+  assert.deepEqual(Object.keys(list.data[0]).sort(),['is_self','name','points','rank']);assert.equal((await leaderboard(f.DB,f.user(),{offset:1,now})).data.length,0);
+});
+async function smsFixture(t){const f=await fixture(t);f.sql.prepare('INSERT INTO participation_declarations(registration_id,version,body,signature_object_key) VALUES(1,?,?,?)').run(DECLARATION_VERSION,DECLARATION_BODY,'private/test-signature.png');f.sql.exec('INSERT INTO readiness_sms_outbox(registration_id) VALUES(1)');return f;}
+test('readiness SMS persists pending without approved config and never calls OTP endpoint',async t=>{
+  const f=await smsFixture(t);let calls=0;assert.equal(await sendReadinessSms(f.env,f.user(),{fetcher:()=>{calls++;}}),'pending');assert.equal(calls,0);
+  assert.equal(readinessSmsConfigured({...f.env,SMS_READINESS_ENABLED:'true',SMS_READINESS_API_URL:'https://console.melipayamak.com/api/send/otp/test',SMS_READINESS_TEMPLATE_ID:'1'}),false);
+});
+test('readiness SMS sends the tracking parameter once under concurrent finalize/retry and persists its receipt',async t=>{
+  const f=await smsFixture(t);const env={...f.env,SMS_READINESS_ENABLED:'true',SMS_READINESS_API_URL:'https://console.melipayamak.com/api/send/shared/testonly',SMS_READINESS_TEMPLATE_ID:'123'};let calls=0;
+  const fetcher=async(url,o)=>{calls++;assert.equal(url,env.SMS_READINESS_API_URL);assert.deepEqual(JSON.parse(o.body),{to:f.user().phone,bodyId:123,args:[f.user().tracking_code]});return Response.json({recId:'89545112',status:null});};
+  await Promise.all([sendReadinessSms(env,f.user(),{fetcher}),sendReadinessSms(env,f.user(),{fetcher})]);assert.equal(calls,1);assert.equal(await sendReadinessSms(env,f.user(),{fetcher}),'sent');assert.equal(calls,1);assert.equal(f.sql.prepare('SELECT state FROM readiness_sms_outbox').get().state,'sent');
+});
+test('SMS rejection can retry; uncertain delivery is not blindly resent; declaration is immutable',async t=>{
+  const f=await smsFixture(t);const env={...f.env,SMS_READINESS_ENABLED:'true',SMS_READINESS_API_URL:'https://console.melipayamak.com/api/send/shared/testonly',SMS_READINESS_TEMPLATE_ID:'123'};
+  assert.equal(await sendReadinessSms(env,f.user(),{fetcher:async()=>Response.json({status:'rejected'},{status:400})}),'failed');
+  assert.equal(await sendReadinessSms(env,f.user(),{fetcher:async()=>{throw Error('timeout');}}),'unknown');let calls=0;assert.equal(await sendReadinessSms(env,f.user(),{fetcher:()=>{calls++;}}),'unknown');assert.equal(calls,0);
+  assert.throws(()=>f.sql.exec("UPDATE participation_declarations SET body='changed'"),/declaration_immutable/);
+});
+
+test('concurrent wallet quotes with the same request key cannot silently change the amount',async t=>{
+  const f=await fixture(t,{required:0}),key=crypto.randomUUID();const results=await Promise.all([topup(f,1000,key),topup(f,2000,key)]);
+  assert.deepEqual(results.map(r=>r.response.status).sort(),[201,409]);assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM payment_invoices WHERE purpose='wallet_topup'").get().n,1);
+});
+test('open wallet quotes reserve the balance ceiling atomically until cancellation',async t=>{
+  const f=await fixture(t,{required:0});f.env.PAYMENT_MAX_AMOUNT_RIAL='100000000000000';
+  const a=await topup(f,5000000000000),b=await topup(f,5000000000000);assert.equal(a.response.status,201);assert.equal(b.response.status,201);assert.equal((await topup(f,1000)).response.status,422);
+  assert.equal((await f.route('admin/invoices/'+a.body.id,{}, {method:'PATCH'})).status,200);assert.equal((await topup(f,1000)).response.status,201);
+});
+test('interrupted SMS sender becomes unknown rather than sending the same notification again',async t=>{
+  const f=await smsFixture(t);f.sql.exec("UPDATE readiness_sms_outbox SET state='sending',lock_until=1,lock_token='old-process'");
+  assert.equal((await participationSummary(f.DB,f.user())).sms.state,'unknown');
+  const env={...f.env,SMS_READINESS_ENABLED:'true',SMS_READINESS_API_URL:'https://console.melipayamak.com/api/send/shared/testonly',SMS_READINESS_TEMPLATE_ID:'123'};let calls=0;
+  assert.equal(await sendReadinessSms(env,f.user(),{fetcher:()=>{calls++;}}),'unknown');assert.equal(calls,0);
 });

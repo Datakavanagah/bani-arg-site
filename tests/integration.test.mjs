@@ -6,6 +6,7 @@ import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {DECLARATION_VERSION} from '../dist/server/saman-participation.js';
 
 const projectRoot = new URL("../", import.meta.url);
 
@@ -201,7 +202,8 @@ test("Node production runtime completes registration, OTP, finalization, login a
     assert.equal(afterOtp.data.backup.last_run,null);
     assert.equal(afterOtp.data.backup.includes_uploaded_files,false);
 
-    const finalForm=new FormData();finalForm.set("token",registration.token);finalForm.set("accept_contract","1");finalForm.set("confirm_identity","1");finalForm.set("signature_file",pngFile("signature.png"));
+    const finalForm=new FormData();finalForm.set("token",registration.token);finalForm.set("accept_readiness","1");finalForm.set('declaration_version',DECLARATION_VERSION);finalForm.set("confirm_identity","1");finalForm.set("signature_file",pngFile("signature.png"));
+    finalForm.set('declaration_version','stale-version');await expectStatus(await request('/api/fukatis/finalize',{method:'POST',body:finalForm}),409);finalForm.set('declaration_version',DECLARATION_VERSION);
     const finalizeResponse=await request("/api/fukatis/finalize",{method:"POST",body:finalForm});
     await expectStatus(finalizeResponse,200);
     const consultationCookie=finalizeResponse.headers.get('set-cookie')?.split(';')[0];assert.ok(consultationCookie);
@@ -217,7 +219,13 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const secondFinalize=await request("/api/fukatis/finalize",{method:"POST",body:secondFinalForm});
     await expectStatus(secondFinalize,200);
     const properties=await (await request("/api/fukatis/properties")).json();
-    assert.equal(Number(properties.data.find((item)=>item.code==="A").reserved),1,"capacity must be reserved exactly once");
+    assert.equal(properties.project_units,200);assert.deepEqual(properties.data,[],"property selection is retired");
+    const participation=await (await request('/api/fukatis/participation/summary',{headers:{cookie:consultationCookie}})).json();
+    await expectStatus(await request('/api/fukatis/participation/summary'),401);
+    await expectStatus(await request('/api/fukatis/participation/leaderboard'),401);
+    assert.equal(participation.declaration.version,DECLARATION_VERSION);assert.equal(participation.sms.state,'pending');assert.equal(participation.wallet.balance_rial,0);
+    const records=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));
+    try {assert.equal(records.prepare('SELECT COUNT(*) n FROM participation_declarations').get().n,1);assert.equal(records.prepare('SELECT COUNT(*) n FROM readiness_sms_outbox').get().n,1);assert.equal(records.prepare('SELECT COUNT(*) n FROM fukatis_capacity_reservations').get().n,0);}finally{records.close();}
 
     const login=await request("/api/fukatis/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",password:"UserPass1234"})});
     await expectStatus(login,200);

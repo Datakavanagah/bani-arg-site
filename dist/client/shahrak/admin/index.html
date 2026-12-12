@@ -56,7 +56,7 @@
           </div>
           <div class="aiinv-admin-quick-actions">
             <a href="#" data-tab-jump="admin-overview">گزارش کلی</a
-            ><a href="#" data-tab-jump="admin-finance">مالی و قرارداد</a
+            ><a href="#" data-tab-jump="admin-finance">مالی و سوابق</a
             ><a href="#" data-tab-jump="admin-users-panel">کاربران و تیکت‌ها</a
             ><a href="#" data-tab-jump="admin-content">محتوا و گالری</a>
           </div>
@@ -65,11 +65,11 @@
           <button class="active" type="button" data-tab-target="admin-overview">
             گزارش کلی</button
           ><button type="button" data-tab-target="admin-finance">
-            مالی و قرارداد</button
+            مالی و سوابق</button
           ><button type="button" data-tab-target="admin-users-panel">
             کاربران، مدارک و تیکت</button
           ><button type="button" data-tab-target="admin-inventory-panel">
-            واحدها و جوازها</button
+            جوازها و سوابق</button
           ><button type="button" data-tab-target="admin-content">
             محتوا و گالری
           </button>
@@ -78,12 +78,12 @@
           <div class="glass aiinv-panel">
             <div class="aiinv-kpi-grid">
               <div class="glass aiinv-kpi">
-                <div class="kpi-title">سرمایه‌گذار فعال</div>
+                <div class="kpi-title">پیش‌ثبت‌نام‌ها</div>
                 <div class="kpi-value" data-kpi="active_investors">۰</div>
                 <div class="kpi-sub">نفر</div>
               </div>
               <div class="glass aiinv-kpi">
-                <div class="kpi-title">واحدهای باقی‌مانده</div>
+                <div class="kpi-title">تعداد واحدهای پروژه</div>
                 <div class="kpi-value" data-kpi="remaining_units">۰</div>
                 <div class="kpi-sub">واحد</div>
               </div>
@@ -103,7 +103,7 @@
             <div class="glass aiinv-panel aiinv-wide-panel">
               <div class="aiinv-panel-headline">
                 <div>
-                  <h3 class="aiinv-admin-title">روند جذب سرمایه</h3>
+                  <h3 class="aiinv-admin-title">روند پیش‌ثبت‌نام</h3>
                   <p>
                     نمودار خطی پرداخت‌های ثبت‌شده را در بازه‌های زمانی بررسی
                     کنید.
@@ -177,6 +177,7 @@
           <div class="aiinv-dashboard-grid split">
             <div class="glass aiinv-panel">
               <h3 class="aiinv-admin-title">ثبت دستی تراکنش</h3>
+              <p class="aiinv-helper">این بخش فقط سابقهٔ پرداخت دستی را ثبت می‌کند؛ موجودی کیف پول و امتیاز فقط با شارژ تأییدشدهٔ زیبال افزایش می‌یابد.</p>
               <form class="aiinv-form" id="aiinv_admin_tx_form">
                 <div class="aiinv-field">
                   <span class="aiinv-label">نام کاربری</span
@@ -211,7 +212,7 @@
               </form>
             </div>
             <div class="glass aiinv-panel">
-              <h3 class="aiinv-admin-title">اتصال یا اصلاح قرارداد کاربر</h3>
+              <h3 class="aiinv-admin-title">اتصال یا اصلاح سوابق قرارداد قدیمی</h3>
               <p class="aiinv-helper">
                 برای ساخت یا اصلاح لینک قرارداد، نام کاربری و کد قرارداد را وارد
                 کنید.
@@ -255,7 +256,7 @@
               </div>
             </div>
             <div class="glass aiinv-panel">
-              <h3 class="aiinv-admin-title">قراردادهای ثبت‌شده</h3>
+              <h3 class="aiinv-admin-title">سوابق قراردادهای قدیمی</h3>
               <div class="aiinv-table-wrap">
                 <table class="aiinv-table">
                   <thead>
@@ -333,7 +334,7 @@
         </section>
         <section class="aiinv-tab-panel" data-tab-panel="admin-inventory-panel">
           <div class="aiinv-dashboard-grid split">
-            <div class="glass aiinv-panel" id="admin-units">
+            <div class="glass aiinv-panel" id="admin-units" style="display:none" aria-hidden="true">
               <h3 class="aiinv-admin-title">واحدهای پیش‌فروش</h3>
               <form class="aiinv-form" id="aiinv_inventory_form">
                 <div class="aiinv-field">
@@ -533,7 +534,7 @@
         <div class="aiinv-toast" aria-live="polite"></div>
       </div>
     </div>
-    <script src="../assets/site-runtime.js?v=20261208-1"></script>
+    <script src="../assets/site-runtime.js?v=20261212-2"></script>
     <script src="admin.js?v=20261211-payments-1"></script>
     <script src="../assets/saman-payments-admin.js?v=20261211-1" defer></script>
     <script src="../assets/saman-polish.js?v=20261210-assets-1" defer></script>
