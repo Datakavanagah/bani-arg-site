@@ -1,3 +1,4 @@
+import {formatAmountInput} from './form-helpers.js?v=20261212-ux-4';
 (function(){
 'use strict';
 const host=document.querySelector('[data-saman-wallet]');if(!host)return;
@@ -51,6 +52,8 @@ async function load(){
   }catch(e){host.innerHTML='<section class="dash-card"><p role="status">'+esc(e.message)+'</p><button type="button" data-action="refresh">تلاش دوباره</button></section>';}
   finally{host.setAttribute('aria-busy','false');}
 }
+host.addEventListener('input',e=>{if(e.target.matches('[name=amount]')&&!e.isComposing)formatAmountInput(e.target);});
+host.addEventListener('compositionend',e=>{if(e.target.matches('[name=amount]'))formatAmountInput(e.target);});
 host.addEventListener('submit',async e=>{
   if(!e.target.matches('.saman-wallet-topup'))return;e.preventDefault();if(busy||e.target.dataset.prepared==='1')return;
   busy=true;const button=e.target.querySelector('button');button.disabled=true;status('در حال آماده‌سازی پرداخت…');

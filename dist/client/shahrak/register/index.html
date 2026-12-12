@@ -17,6 +17,7 @@
     <meta name="referrer" content="origin" />
     <link rel="stylesheet" href="../assets/saman-payments.css?v=20261212-2" />
     <link rel="stylesheet" href="../assets/saman-consultation.css?v=20261212-dashboard-3" />
+    <link rel="stylesheet" href="register-ux.css?v=20261212-ux-4" />
   </head>
   <body class="registration-page saman-workspace saman-register">
     <div class="aiinv-bg">
@@ -41,7 +42,7 @@
               "
             >
               <a class="aiinv-btn ghost" href="../">بازگشت</a
-              ><a class="aiinv-btn" href="../">صفحه پروژه</a>
+              ><a class="aiinv-btn" href="../project/">معرفی پروژه</a>
             </div>
           </div>
           <div class="aiinv-stepper">
@@ -64,6 +65,7 @@
             <p class="saman-resume-note">قبلاً اطلاعات و مدارک را ثبت کرده‌اید؟ <a href="../login/">ورود و ادامهٔ ثبت‌نام قبلی</a></p>
             <div class="glass-soft aiinv-panel" style="padding: 16px">
               <div class="aiinv-form">
+                <div class="signup-group-heading col-span-2"><span>۰۱</span><div><h3>اطلاعات حساب</h3><p>برای ورود و پیگیری درخواست به این اطلاعات نیاز دارید.</p></div></div>
                 <div class="aiinv-field">
                   <span class="aiinv-label">نام و نام خانوادگی</span
                   ><input
@@ -92,6 +94,7 @@
                     autocomplete="username"
                     dir="ltr"
                   />
+                  <small class="signup-field-hint">اختیاری؛ اگر خالی بماند، سامانه برای شما می‌سازد. در صورت انتخاب، ۴ تا ۶۰ حرف انگلیسی، عدد یا @ . _ - وارد کنید.</small>
                 </div>
                 <div class="aiinv-field">
                   <span class="aiinv-label">رمز عبور</span
@@ -103,7 +106,9 @@
                     autocomplete="new-password"
                     dir="ltr"
                   />
+                  <div class="password-feedback" id="password-feedback"><p data-password-verdict role="status" aria-live="polite">رمز را وارد کنید؛ شرایط همین‌جا بررسی می‌شوند.</p><ul><li data-rule="length">حداقل ۱۰ کاراکتر</li><li data-rule="letter">حداقل یک حرف انگلیسی</li><li data-rule="number">حداقل یک عدد انگلیسی</li></ul></div>
                 </div>
+                <div class="signup-group-heading col-span-2"><span>۰۲</span><div><h3>هویت و مدارک</h3><p>کد ملی و شماره جواز را مطابق مدارک وارد کنید.</p></div></div>
                 <div class="aiinv-field">
                   <span class="aiinv-label">کد ملی</span
                   ><input
@@ -111,6 +116,7 @@
                     class="aiinv-input"
                     inputmode="numeric"
                     placeholder="10 رقم"
+                    maxlength="10"
                   />
                 </div>
                 <div class="aiinv-field">
@@ -120,6 +126,7 @@
                     class="aiinv-input"
                     placeholder="مثال: 123456789"
                   />
+                  <small class="signup-field-hint">شماره جواز ثبت‌شده در فهرست مجاز پروژه را وارد کنید.</small>
                 </div>
                 <div class="aiinv-note col-span-2">پیش‌ثبت‌نام مشارکت در پروژهٔ ۲۰۰ واحدی سامان؛ در این مرحله واحدی انتخاب یا رزرو نمی‌شود.</div>
                 <div class="aiinv-drop col-span-2">
@@ -368,7 +375,8 @@
     <footer class="aiinv-trust-footer"><div class="aiinv-trust-copy"><strong>نماد اعتماد الکترونیکی بانی ارگ</strong><span>برای مشاهده و بررسی اعتبار نماد روی آن کلیک کنید.</span></div><a class="aiinv-enamad-seal" referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=9208864&amp;Code=9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp" aria-label="مشاهده اعتبار نماد اعتماد الکترونیکی بانی ارگ"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=9208864&amp;Code=9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp" alt="نماد اعتماد الکترونیکی بانی ارگ" loading="lazy" code="9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp"></a></footer>
     <script src="../assets/site-runtime.js?v=20261212-2"></script>
     <script src="registration-ui.js?v=20261207-2"></script>
-    <script src="register.js?v=20261212-participation-2"></script>
+    <script src="register.js?v=20261212-ux-4"></script>
+    <script type="module" src="register-ux.js?v=20261212-ux-4"></script>
     <script src="../assets/saman-payments.js?v=20261212-2" defer></script>
     <script src="../assets/saman-polish.js?v=20261210-assets-1" defer></script>
     <script src="../assets/saman-pointer.js?v=20261208-1" defer></script>

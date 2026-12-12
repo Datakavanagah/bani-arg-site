@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="origin">
 <title>داشبورد سرمایه‌گذار | مجتمع صنفی سامان</title>
 <link rel="icon" href="../../assets/bani-arg-logo-small.webp"><link rel="stylesheet" href="../font/style.css">
-<link rel="stylesheet" href="../assets/ui.css?v=20261210-assets-1"><link rel="stylesheet" href="../assets/saman-payments.css?v=20261212-dashboard-3"><link rel="stylesheet" href="../assets/saman-wallet.css?v=20261212-dashboard-3"><link rel="stylesheet" href="dashboard.css?v=20261212-dashboard-3">
+<link rel="stylesheet" href="../assets/ui.css?v=20261210-assets-1"><link rel="stylesheet" href="../assets/saman-payments.css?v=20261212-ux-4"><link rel="stylesheet" href="../assets/saman-wallet.css?v=20261212-ux-4"><link rel="stylesheet" href="dashboard.css?v=20261212-ux-4">
 </head>
 <body class="saman-profile">
 <svg class="dash-symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -21,7 +21,8 @@
 <aside class="dash-sidebar">
 <a class="dash-brand" href="../"><img src="../../assets/bani-arg-logo-small.webp" width="38" height="42" alt="بانی ارگ"><span><b>سامان</b><small>فضای سرمایه‌گذار</small></span></a>
 <span class="dash-nav-label">مدیریت مشارکت</span>
-<nav class="dash-nav" aria-label="بخش‌های داشبورد">
+<button type="button" class="dash-menu-toggle" id="dash-menu-toggle" aria-expanded="false" aria-controls="dash-navigation"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-mobile-view>نمای کلی</span><span class="dash-menu-hint">منوی حساب</span></button>
+<nav class="dash-nav" id="dash-navigation" aria-label="بخش‌های داشبورد">
 <button type="button" data-view="overview" aria-pressed="true"><svg aria-hidden="true"><use href="#i-overview"/></svg>نمای کلی</button>
 <button type="button" data-view="wallet" aria-pressed="false"><svg aria-hidden="true"><use href="#i-wallet"/></svg>کیف پول من</button>
 <button type="button" data-view="rankings" aria-pressed="false"><svg aria-hidden="true"><use href="#i-chart"/></svg>رتبه‌بندی اعضا</button>
@@ -40,5 +41,5 @@
 <section class="dash-card" data-dashboard-view="updates" hidden><div class="dash-section-head"><span class="dash-icon"><svg aria-hidden="true"><use href="#i-bell"/></svg></span><div><h2>اطلاعیه‌های مدیریت</h2><p>خبرها و پیام‌های مرتبط با حساب شما</p></div></div><div id="notifications" class="dash-notifications"><p>در حال دریافت اطلاعیه‌ها…</p></div></section>
 <footer class="dash-footer"><span>مجتمع صنفی سامان · بانی ارگ مشاغل</span><a referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=9208864&amp;Code=9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp" aria-label="مشاهده اعتبار نماد اعتماد"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=9208864&amp;Code=9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp" width="60" height="65" alt="نماد اعتماد الکترونیکی" loading="lazy" code="9BzjDmpCb1Cs2CbWFFKLmxX6tBukwHnp"></a></footer>
 </main></div>
-<script src="../assets/site-runtime.js?v=20261212-2"></script><script src="profile.js?v=20261212-dashboard-3"></script><script src="dashboard.js?v=20261212-dashboard-3"></script><script src="../assets/saman-payments.js?v=20261212-dashboard-3" defer></script><script src="../assets/saman-wallet.js?v=20261212-dashboard-3" defer></script>
+<script src="../assets/site-runtime.js?v=20261212-2"></script><script src="profile.js?v=20261212-ux-4"></script><script src="dashboard.js?v=20261212-ux-4"></script><script src="../assets/saman-payments.js?v=20261212-ux-4" defer></script><script type="module" src="../assets/saman-wallet.js?v=20261212-ux-4" defer></script>
 </body></html>

@@ -1,0 +1,39 @@
+/* Registration guidance: compact groups, inline feedback and mobile breathing room. */
+.saman-register .signup-group-heading{display:flex;align-items:center;gap:12px;border-bottom:1px solid #e3ebf4;padding:8px 0 18px;margin:12px 0 4px;grid-column:1/-1}
+.signup-group-heading>span{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;border-radius:11px;background:#eaf3ff;color:#397eb8;font-size:12px;font-weight:700}
+.saman-register .signup-group-heading h3{margin:0;color:#224660;font-size:15px}.saman-register .signup-group-heading p{margin:4px 0 0!important;font-size:10px;color:#8195a9!important;line-height:2}
+.saman-register .signup-field-hint{display:block;color:#8094a8;font-size:10px;line-height:2;margin-top:8px}
+.saman-register .signup-field-error{color:#b44757!important;font-size:11px;margin:8px 0 0!important;line-height:1.9}
+.saman-register .aiinv-input[aria-invalid=true]{border-color:#d4939c;background:#fffafb;box-shadow:none}
+.saman-register .password-feedback{margin-top:12px;padding:14px 16px;border:1px solid #e1eaf4;border-radius:12px;background:#f8fbff}
+.password-feedback p{font-size:10px;color:#748a9e!important;line-height:2;margin:0 0 10px!important}
+.password-feedback p[data-accepted=true]{color:#26836a!important}
+.password-feedback ul{padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none}
+.password-feedback li{display:flex;align-items:center;gap:6px;color:#8a9db0;font-size:10px;line-height:2}
+.password-feedback li::before{content:'○';color:#99adbf;font:14px/1 sans-serif}
+.password-feedback li[data-valid=true]{color:#26836a}.password-feedback li[data-valid=true]::before{content:'✓';color:#26836a}
+.saman-register .saman-resume-note{padding:16px 18px;border:1px solid #dfeaf6;background:#f6faff;border-radius:12px;font-size:11px!important;line-height:2.2}
+.saman-register .saman-resume-note a{font-weight:700;color:#2678ba;text-underline-offset:4px}
+.saman-register .aiinv-drop{border:1px dashed #cbdced;border-radius:14px;background:#f9fbfe;box-shadow:none}
+.saman-register .aiinv-stepper{counter-reset:signup-step}
+.saman-register .aiinv-step{counter-increment:signup-step;gap:8px;font-size:11px;line-height:1.9}
+.saman-register .aiinv-step .dot{display:grid;place-items:center;width:25px;height:25px;border:1px solid #ccdbec;border-radius:8px;flex-shrink:0;background:#f5f8fc;box-shadow:none}
+.saman-register .aiinv-step .dot::after{content:counter(signup-step);font:600 11px/1 inherit;color:#7992aa}
+.saman-register .aiinv-step.active .dot{background:#e2f0ff;border-color:#94bce5}.saman-register .aiinv-step.active .dot::after{color:#2676b9}
+.saman-register [hidden]{display:none!important}
+@media(max-width:720px){
+.saman-register .aiinv-flow{padding:16px!important}.saman-register .aiinv-step-pane>.glass-soft{padding:16px!important}
+.saman-register .aiinv-top{gap:10px!important}.saman-register .aiinv-title{font-size:18px!important}.saman-register .aiinv-sub{font-size:10px!important;line-height:1.9}
+.saman-register .aiinv-top>div:last-child{border-top:0!important;padding-top:6px!important}
+.saman-register .aiinv-top>div:last-child .aiinv-btn{min-height:38px!important;flex:0 1 auto!important;padding:7px 12px!important;font-size:10px!important}
+.saman-register .saman-page-context{font-size:9px;padding-bottom:12px}
+.saman-register .aiinv-stepper{grid-template-columns:repeat(4,minmax(0,1fr))!important;padding:6px;gap:4px}
+.saman-register .aiinv-step{flex-direction:column;text-align:center;font-size:9px!important;gap:8px;min-width:0;padding:10px 3px!important}
+.saman-register .saman-form-intro{padding-bottom:10px}.saman-register .saman-form-intro h2{font-size:23px}.saman-register .saman-form-checklist{display:none}
+.saman-register .aiinv-form{gap:22px!important}.saman-register .aiinv-field{min-width:0}
+.saman-register .aiinv-label{font-size:12px}.saman-register .aiinv-input{padding:13px;font-size:16px!important}
+.saman-register .signup-group-heading{padding-top:6px;margin-top:2px}.signup-group-heading h3{font-size:14px!important}
+.password-feedback ul{display:grid;gap:5px}.saman-register .password-feedback{padding:13px}.password-feedback li{font-size:10px}
+.saman-register .saman-consultation{padding:16px!important}.saman-register .aiinv-drop{padding:16px!important;gap:14px}
+.saman-register #aiinv_step1_submit{width:100%;margin-top:8px;min-height:49px}.saman-register .aiinv-note{font-size:11px;line-height:2}
+}

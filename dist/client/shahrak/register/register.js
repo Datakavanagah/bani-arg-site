@@ -69,6 +69,7 @@
 
   $('#aiinv_step1_submit').addEventListener('click', async function () {
     var button = this;
+    if(window.SamanSignupUX&&!window.SamanSignupUX.validate())return;
     signup = {
       full_name: $('#aiinv_fullname').value.trim(), phone: digits($('#aiinv_phone').value).replace(/\D/g,''), username: $('#aiinv_username').value.trim() || ('user_' + Date.now()), password: $('#aiinv_password').value, national_id: digits($('#aiinv_nid').value).replace(/\D/g,''), license_number: digits($('#aiinv_license').value).trim()
     };

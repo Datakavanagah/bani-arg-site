@@ -15,6 +15,7 @@ body.saman-profile{margin:0;background:#f3f6fb;color:#18324b;font-family:IRANYek
 .dash-brand b{font-size:27px;line-height:1.5;display:block}
 .dash-brand small{color:#7c8b9b;font-size:11px}
 .dash-nav-label{font-size:10px;color:#8a99a9;padding:0 15px 12px;letter-spacing:.03em}
+.dash-menu-toggle{display:none}
 .dash-nav{display:grid;gap:8px}
 .dash-nav button{display:flex;align-items:center;gap:12px;min-height:49px;padding:12px 14px;text-align:right;border:1px solid transparent;border-radius:12px;background:transparent;color:#60758a;font-size:12px;transition:background .18s,color .18s}
 .dash-nav button:hover{background:#f4f7fb;color:#173b5b}
@@ -58,7 +59,20 @@ body.saman-profile{margin:0;background:#f3f6fb;color:#18324b;font-family:IRANYek
 .saman-profile .saman-payments .saman-payment-row{padding:20px 0}
 .saman-profile .saman-payments .saman-payment-row strong{font-size:13px}
 .saman-profile .saman-payments .saman-payment-row small{font-size:11px;margin:7px 0}
+.saman-profile .wallet-how{background:#102e47;color:#adc6d9;border-color:#21445e}
+.saman-profile .wallet-how h2{color:#fff}
 @media(min-width:1500px){.dash-layout{border-inline:1px solid #e1e8f1}}
 @media(max-width:1100px){.dash-layout{grid-template-columns:205px minmax(0,1fr)}.dash-sidebar{padding-inline:12px}.dash-main{padding:26px 24px}.dash-welcome{grid-template-columns:minmax(0,1fr) 190px;padding:26px;gap:22px}.dash-tracking{padding:16px}.dash-tracking b{font-size:15px}.dash-overview-bottom{grid-template-columns:1fr}}
 @media(max-width:800px){.dash-layout{display:block}.dash-sidebar{position:static;height:auto;padding:18px 20px;border-inline-end:0;border-bottom:1px solid #dfe7f1}.dash-brand{padding:0 0 18px}.dash-brand b{font-size:22px}.dash-brand img{width:29px;height:34px}.dash-brand small{font-size:10px}.dash-nav-label,.dash-side-bottom{display:none}.dash-nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.dash-nav button{justify-content:center;flex-direction:column;gap:7px;padding:10px 3px;min-height:72px;font-size:10px;line-height:1.7;white-space:normal}.dash-nav button[aria-pressed=true]::after{display:none}.dash-nav svg{width:20px;height:20px}.dash-main{padding:22px 18px}.dash-topbar{gap:12px;margin-bottom:22px}.dash-topbar h1{font-size:21px}.dash-topbar .dash-eyebrow{font-size:9px}.dash-user{gap:8px}.dash-user b{font-size:10px}.dash-avatar{display:none}.dash-user small{max-width:100px;overflow:hidden;text-overflow:ellipsis}.dash-user button{padding:5px 9px}.dash-welcome{grid-template-columns:1fr;padding:24px;gap:22px}.dash-welcome h2{font-size:23px}.dash-welcome p{font-size:11px;line-height:2}.dash-tracking{grid-template-columns:1fr auto;align-items:center;gap:6px 16px}.dash-tracking>svg{display:none}.dash-tracking small{grid-column:1/-1}.dash-tracking b{font-size:15px}.dash-card{padding:22px}.dash-overview-bottom{gap:16px}.dash-facts>div{font-size:11px}.dash-footer{font-size:9px}}
+@media(max-width:800px){
+.dash-sidebar{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 18px;background:#fff;box-shadow:0 5px 20px #1c3e6206}
+.dash-brand{padding:0;gap:9px}.dash-brand b{font-size:21px}.dash-brand small{font-size:9px}.dash-brand img{width:27px;height:32px}
+.dashboard-ready .dash-menu-toggle{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 12px;border:1px solid #dce7f3;border-radius:11px;background:#f3f8ff;color:#3e719c;font-size:11px}
+.dash-menu-toggle svg{width:18px;height:18px}.dash-menu-hint{display:none}
+.dash-nav{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid #edf2f7;padding-top:12px}
+.dashboard-ready .dash-sidebar:not(.menu-open) .dash-nav{display:none}
+.dash-nav button{flex-direction:row;justify-content:flex-start;min-height:49px;padding:12px 10px;gap:10px;font-size:10px}
+.dash-topbar{align-items:flex-start;margin-bottom:20px}.dash-user>span:not(.dash-avatar){display:block;max-width:95px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash-user small{display:none}.dash-user b{font-size:10px}
+.dash-user button{min-height:34px;background:transparent}.dash-main{padding-top:20px}
+}
 @media(prefers-reduced-motion:reduce){.saman-profile *, .saman-profile *::before,.saman-profile *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
