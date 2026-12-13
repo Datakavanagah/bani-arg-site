@@ -89,6 +89,8 @@ export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
   consultationRequired: integer("consultation_required").notNull().default(0),
   documentVersion: integer('document_version').notNull().default(1),
   documentRejectionReason:text('document_rejection_reason').notNull().default(''),
+  termsVersion:text('terms_version'),
+  termsAcceptedAt:text('terms_accepted_at'),
   archivedAt: text('archived_at'),
   archiveReason: text('archive_reason').notNull().default(''),
   archiveActor: text('archive_actor').notNull().default(''),
@@ -231,3 +233,7 @@ export const documentReviewEvents=sqliteTable('document_review_events',{
 export const documentUploadRevisions=sqliteTable('document_upload_revisions',{
  id:text('id').primaryKey(),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),previousVersion:integer('previous_version').notNull(),oldIdentityKey:text('old_identity_key').notNull(),oldLicenseKey:text('old_license_key').notNull(),newIdentityKey:text('new_identity_key').notNull(),newLicenseKey:text('new_license_key').notNull(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 },table=>[uniqueIndex('idx_document_upload_version').on(table.registrationId,table.previousVersion)]);
+
+export const supportMessages=sqliteTable('support_messages',{
+ id:integer('id').primaryKey({autoIncrement:true}),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),sender:text('sender').notNull(),body:text('body').notNull(),requestKey:text('request_key').notNull().unique(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+},table=>[index('idx_support_owner').on(table.registrationId,table.id)]);

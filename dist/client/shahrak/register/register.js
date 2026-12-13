@@ -83,6 +83,8 @@
     var fileIds = ['aiinv_file_nid','aiinv_file_license'];
     if (uploadUI && !uploadUI.validate(fileIds)) return toast('خطای فایل‌ها را زیر هر مدرک بررسی کنید.','error');
     var data = new FormData(); Object.keys(signup).forEach(function (key) { data.set(key, signup[key]); });
+    if(!document.querySelector('#aiinv_terms').checked)return toast('پذیرش قوانین برای ثبت‌نام الزامی است','error');
+    data.set('accept_terms','1');data.set('terms_version','saman-2026-12-13-v1');
     data.set('accept_consultation','1');
     data.set('bank_loan', $('#aiinv_bank_loan').checked ? '1' : '0'); data.set('identity_file', $('#aiinv_file_nid').files[0]); data.set('license_file', $('#aiinv_file_license').files[0]);
     setLoading(button,true,'در حال بارگذاری مدارک...');

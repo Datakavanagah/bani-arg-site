@@ -283,6 +283,7 @@ async function applyMigrations(database) {
   migrations.push("0014_saman_participation_wallet.sql");
   migrations.push("0015_admin_account_controls.sql");
   migrations.push("0016_document_resubmission.sql");
+  migrations.push("0017_support_and_terms.sql");
   for (const name of migrations) {
     if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;
     const sql = await readFile(join(migrationDirectory, name), "utf8");

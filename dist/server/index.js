@@ -1,3 +1,4 @@
+import {supportRoute,TERMS_VERSION} from './saman-support.js';
 import {reviewDocuments,resubmitDocuments} from './document-review.js';
 import {handleAdminAccounts} from './admin-accounts.js';
 import {adminReporting} from './admin-reporting.js';
@@ -17,7 +18,7 @@ const RETIRED_SUPPORT_MODELS = new Set(["@cf/meta/llama-3.1-8b-instruct-fp8"]);
 const BACKUP_TABLES = [
   "projects", "investment_leads", "posts", "contact_messages", "settings",
   "fukatis_property_inventory", "fukatis_registrations", "verification_challenges",
-  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "document_review_events", "document_upload_revisions", "participation_declarations", "readiness_sms_outbox", "audit_events",
+  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "support_messages", "document_review_events", "document_upload_revisions", "participation_declarations", "readiness_sms_outbox", "audit_events",
   "fukatis_site_config_revisions", "fukatis_license_codes", "fukatis_contracts",
   "fukatis_notifications", "fukatis_capacity_reservations", "external_service_settings", "backup_runs",
 ];
@@ -716,6 +717,18 @@ async function putPrivateDocument(env, prefix, kind, file, maxSize = 5_000_000) 
 }
 
 async function handleFukatisApi(request, env, url) {
+  if(['/api/fukatis/support','/api/fukatis/admin/support'].includes(url.pathname))return supportRoute(request,env,url,{json,bodyJson,currentFukatisUser,consumeRateLimit});
+  if(url.pathname==='/api/fukatis/assistant'&&request.method==='POST'){
+    if(!await consumeRateLimit(env,request,'saman-assistant',12,600))return json({ok:false,error:'too_many_attempts'},429,NO_STORE);
+    const input=await bodyJson(request),message=cleanText(input.message,700);if(message.length<2||input.ai_consent!==true)return json({ok:false,error:'assistant_consent_required'},422,NO_STORE);
+    let answer;if(/مبلغ|حداقل|سقف|شارژ/.test(message))answer='حداقل شارژ کیف پول ۱۰ هزار تومان و حداکثر هر پرداخت ۴۰۰ میلیون تومان است. خدمات مشاوره‌ای یک میلیون تومان است و از موجودی کیف پول جداست.';
+    else if(/امتیاز|رتبه/.test(message))answer='هر ۵۰ میلیون تومان موجودی در ۲۴ ساعت یک امتیاز ایجاد می‌کند؛ مبلغ و زمان کمتر به نسبت و با اعشار حساب می‌شوند. تخصیص واحد خودکار یا سود تضمینی نیست.';
+    else if(/استرداد|بازگشت وجه|بازپرداخت/.test(message))answer='درخواست استرداد را از پشتیبانی با کد تراکنش و شرح درخواست ثبت کنید. نتیجه به نوع پرداخت، خدمت ارائه‌شده و مقررات مربوط بستگی دارد. دستیار امکان بازپرداخت یا تأیید پرداخت ندارد. صفحهٔ قوانین را مطالعه کنید.';
+    else if(/مدارک|جواز/.test(message))answer='نتیجهٔ بررسی مدارک در پنل اعلام می‌شود. در صورت رد، دلیل و بخش بررسی و اصلاح مدارک را ببینید و فایل صحیح را مجدداً بارگذاری کنید.';
+    if(answer)return json({ok:true,data:{answer,mode:'grounded'}});
+    const context=await buildSupportSiteContext(env);context.text+='\nاطلاعات شهرک: ۲۰۰ واحد؛ پیش‌ثبت‌نام و اعلام آمادگی، بدون رزرو خودکار. بانک کارآفرین. حداقل شارژ ۱۰ هزار تومان، سقف ۴۰۰ میلیون تومان، مشاوره یک میلیون تومان. قوانین در /shahrak/policies/ . اطلاعات حساب یا نتیجهٔ بانکی را حدس نزن.';
+    return json({ok:true,data:await supportChatReply(message,[],env,context)});
+  }
   if(url.pathname==='/api/fukatis/participation/config'&&request.method==='GET')return json({ok:true,project_units:PROJECT_UNITS,loan_bank:'بانک کارآفرین',declaration_version:DECLARATION_VERSION,declaration_body:DECLARATION_BODY},200,NO_STORE);
   if(url.pathname.startsWith('/api/fukatis/participation/')){
     const user=await currentFukatisUser(request,env);if(!user)return json({ok:false,error:'authentication_required'},401,NO_STORE);
@@ -964,6 +977,7 @@ async function handleFukatisApi(request, env, url) {
     const size = Number(request.headers.get("content-length") || 0);
     if (size > 11_000_000) return json({ ok: false, error: "payload_too_large" }, 413);
     const form = await request.formData();
+    if(form.get('accept_terms')!=='1'||form.get('terms_version')!==TERMS_VERSION)return json({ok:false,error:'terms_acceptance_required'},422,NO_STORE);
     if(form.get('accept_consultation')!=='1')return json({ok:false,error:'consultation_consent_required'},422,NO_STORE);
     const fullName = cleanText(form.get("full_name"), 100);
     const phone = normalizeDigits(form.get("phone")).replace(/\D/g, "");
@@ -990,8 +1004,8 @@ async function handleFukatisApi(request, env, url) {
       licenseKey = await putPrivateDocument(env, objectPrefix, "license", licenseFile);
       const tracking = `FUK-${new Date().getUTCFullYear()}-${randomToken(5).toUpperCase()}`;
       const passwordHash = await hashPassword(password);
-      const result = await env.DB.prepare("INSERT INTO fukatis_registrations (tracking_code,full_name,phone,username,password_hash,national_id,license_number,property_type,property_label,bank_loan,identity_object_key,license_object_key,consultation_required,registration_flow) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,'participation')")
-        .bind(tracking, fullName, phone, username, passwordHash, nationalId, licenseNumber, propertyType, property.label, bankLoan, identityKey, licenseKey).run();
+      const result = await env.DB.prepare("INSERT INTO fukatis_registrations (tracking_code,full_name,phone,username,password_hash,national_id,license_number,property_type,property_label,bank_loan,identity_object_key,license_object_key,consultation_required,registration_flow,terms_version,terms_accepted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,'participation',?,CURRENT_TIMESTAMP)")
+        .bind(tracking, fullName, phone, username, passwordHash, nationalId, licenseNumber, propertyType, property.label, bankLoan, identityKey, licenseKey,TERMS_VERSION).run();
       registrationId = Number(result.meta?.last_row_id || 0);
       const registration = { id: registrationId, tracking_code: tracking };
       const continuationToken = await createFukatisToken(registration, env);
