@@ -7,7 +7,7 @@ import {handleAdminAccounts} from './admin-accounts.js';
 import {adminReporting} from './admin-reporting.js';
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff", "referrer-policy":"no-referrer", "permissions-policy":"camera=(), microphone=(), geolocation=()", "strict-transport-security":"max-age=31536000; includeSubDomains", "cross-origin-opener-policy":"same-origin", "cross-origin-resource-policy":"same-origin", "x-permitted-cross-domain-policies":"none" };
 import {handleZibalPayments,publicPaymentConfig,ensureConsultationInvoice,consultationPaid} from './zibal-payments.js';
-import {PROJECT_UNITS,DECLARATION_VERSION,DECLARATION_BODY,sendReadinessSms,participationSummary,leaderboard,walletEligible} from './saman-participation.js';
+import {PROJECT_UNITS,DECLARATION_VERSION,DECLARATION_BODY,sendReadinessSms,readinessSmsConfigured,participationSummary,leaderboard,walletEligible} from './saman-participation.js';
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const SESSION_COOKIE = "bani_arg_admin";
 const FUKATIS_SESSION_COOKIE = "fukatis_user";
@@ -739,7 +739,7 @@ async function handleFukatisApi(request, env, url) {
   if(url.pathname==='/api/fukatis/participation/config'&&request.method==='GET')return json({ok:true,project_units:PROJECT_UNITS,loan_bank:'بانک کارآفرین',declaration_version:DECLARATION_VERSION,declaration_body:DECLARATION_BODY},200,NO_STORE);
   if(url.pathname.startsWith('/api/fukatis/participation/')){
     const user=await currentFukatisUser(request,env);if(!user)return json({ok:false,error:'authentication_required'},401,NO_STORE);
-    if(url.pathname.endsWith('/summary')&&request.method==='GET')return json({ok:true,...await participationSummary(env.DB,user),payment:publicPaymentConfig(env),documents_approved:user.document_review_status==='approved',wallet_eligible:walletEligible(user)&&await consultationPaid(env.DB,user)},200,NO_STORE);
+    if(url.pathname.endsWith('/summary')&&request.method==='GET')return json({ok:true,...await participationSummary(env.DB,user),readiness_sms_configured:readinessSmsConfigured(env),payment:publicPaymentConfig(env),documents_approved:user.document_review_status==='approved',wallet_eligible:walletEligible(user)&&await consultationPaid(env.DB,user)},200,NO_STORE);
     if(url.pathname.endsWith('/leaderboard')&&request.method==='GET'){
       if(!user.signed_at)return json({ok:false,error:'registration_not_verified'},409,NO_STORE);
       if(!await consumeNamedRateLimit(env,'participation-leaderboard',user.id,30,60))return json({ok:false,error:'too_many_attempts'},429,NO_STORE);
