@@ -163,6 +163,10 @@ test("Node production runtime completes registration, OTP, finalization, login a
     assert.match(newsAnswer,/آخرین خبرهای منتشرشده/);
     assert.match(newsAnswer,/مجتمع صنفی سامان/);
 
+    for(const question of ['این پروژه به صرفه هست؟','چه ریسک‌هایی دارد؟','با طلا مقایسه کن']){
+      const answerResponse=await request('/api/support-chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:question,history:[]})});await expectStatus(answerResponse,200);const answer=(await answerResponse.json()).data;assert.equal(answer.mode,'knowledge');assert.match(answer.answer,/سود نقدی/);assert.ok(answer.answer.length>200);
+    }
+
     const cityAdminLogin=await request("/api/fukatis/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"city-admin",password:"CityPass1234"})});
     await expectStatus(cityAdminLogin,200);
     assert.equal((await cityAdminLogin.json()).role,"admin");

@@ -14,12 +14,12 @@
   panel.setAttribute("aria-label","گفت‌وگو با دستیار هوشمند بانی ارگ");
   panel.innerHTML=`
     <header class="support-chat-head">
-      <div class="support-chat-identity"><span class="support-chat-avatar">AI</span><div class="support-chat-title"><strong>دستیار بانی ارگ</strong><span>راهنمای پروژه و سامانه سامان</span></div></div>
+      <div class="support-chat-identity"><span class="support-chat-avatar">AI</span><div class="support-chat-title"><strong>دستیار بانی ارگ</strong><span>راهنمای پروژه و تصمیم‌گیری آگاهانه</span></div></div>
       <button class="support-chat-close" type="button" aria-label="بستن گفت‌وگو"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </header>
     <div class="support-chat-body" aria-live="polite">
-      <div class="support-chat-message assistant">سلام؛ درباره بانی ارگ، مجتمع صنفی سامان، ثبت‌نام، پیگیری پرونده و روند پروژه پاسخ می‌دهم.</div>
-      <div class="support-chat-suggestions"><button type="button">مراحل ثبت‌نام چیست؟</button><button type="button">پیشرفت پروژه چقدر است؟</button><button type="button">چطور پرونده را پیگیری کنم؟</button></div>
+      <div class="support-chat-message assistant">سلام؛ درباره پروژه‌های بانی ارگ، مراحل مشارکت و معیارهای ارزیابی هزینه و ریسک سؤال کنید. برای تصمیم‌گیری، اطلاعات پروژه و موارد نامشخص را جدا توضیح می‌دهم.</div>
+      <div class="support-chat-suggestions"><button type="button">مراحل ثبت‌نام چیست؟</button><button type="button">پروژه سامان به‌صرفه است؟</button><button type="button">چه ریسک‌هایی دارد؟</button></div>
     </div>
     <form class="support-chat-form">
       <textarea name="message" maxlength="700" rows="1" required placeholder="سؤال خود را بنویسید…" aria-label="پیام شما"></textarea>
