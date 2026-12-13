@@ -1,1 +1,38 @@
 .saman-payments,.saman-consultation{border:1px solid #c9d8e6;border-radius:20px;padding:24px;background:#f8fbff;color:#12304c;line-height:1.9;min-width:0}.saman-consultation{flex-basis:100%}.saman-consultation strong,.saman-payment-row{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.saman-consultation input{accent-color:#147ce5;margin-inline-end:8px}.saman-payments h3{margin:0;color:#12304c}.saman-payment-row{border-top:1px solid #d5e0eb;padding:16px 0;overflow-wrap:anywhere}.saman-payment-row small{display:block;color:#48617a}.saman-payments button,.saman-payments .saman-bank-link{border:1px solid #c9d8e6;border-radius:12px;padding:10px 18px;font:inherit;cursor:pointer;background:#fff;color:#12304c;text-decoration:none;min-height:44px}.saman-payments button:disabled{opacity:.55;cursor:wait}.saman-payments .saman-bank-link{background:#0878df;color:#fff;display:inline-flex}.saman-payment-badge{display:inline-block;background:#e5f1ff;color:#17508e;border-radius:8px;padding:2px 10px;font-size:12px}.saman-payment-badge.paid{color:#08664c;background:#ddf7ed}.saman-payment-notice{border-radius:12px;padding:12px 16px;background:#fff2d6;color:#705018;margin:12px 0}.saman-payments [role=status]{min-height:28px;white-space:pre-line}.saman-invoice-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.saman-invoice-form label{display:grid;gap:4px}.saman-invoice-form input{font:inherit;width:100%;min-width:0;padding:10px;border:1px solid #abc4dc;border-radius:10px;color:#12304c;background:#fff}.saman-payments details{margin-top:16px}.saman-payments summary{cursor:pointer;font-weight:bold}.saman-payments :focus-visible{outline:3px solid #2086e5;outline-offset:3px}@media(max-width:600px){.saman-payments,.saman-consultation{padding:16px}.saman-invoice-form{grid-template-columns:1fr}.saman-payment-row{align-items:flex-start}.saman-payments .saman-bank-link{width:100%;justify-content:center}}
+/* Finance workspace — shared user/admin layout, no animation or external assets. */
+.saman-payments .payment-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.saman-payments .payment-heading h3{margin:4px 0;font-size:clamp(19px,2.4vw,25px);color:#12304c}
+.saman-payments .payment-heading p{margin:4px 0;color:#62788d;font-size:12px}
+.payment-eyebrow{font-size:11px;font-weight:700;color:#537b9f;letter-spacing:.03em}
+.payment-symbol{display:grid;place-items:center;flex:0 0 48px;height:48px;border-radius:15px;background:#e8f2ff;color:#1967ae;font-size:27px}
+.saman-payments .payment-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
+.payment-overview>div{background:linear-gradient(135deg,#f1f7ff,#fff);border:1px solid #dfe9f3;border-radius:16px;padding:18px;min-width:0}
+.payment-overview span{display:block;color:#60768a;font-size:11px;line-height:1.9}
+.payment-overview strong{display:block;font-size:clamp(17px,2vw,24px);color:#143954;margin-top:8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.payment-overview strong small{font-size:11px;font-weight:400}
+.saman-payments .payment-section-title,.saman-payments .payment-list-heading h4{font-size:14px;color:#183954;margin:24px 0 12px}
+.saman-payments .saman-payment-row{gap:20px;padding:18px;background:#fff;border:1px solid #e0e9f1;border-radius:15px;margin:10px 0}
+.saman-payments .saman-payment-row>div{min-width:0;flex:1 1 200px}
+.saman-payments .saman-payment-row strong{display:block;font-size:14px;color:#173b57}
+.saman-payments .payment-amount{display:block;font-size:20px;font-weight:750;color:#153e61;margin:8px 0;font-variant-numeric:tabular-nums}
+.saman-payments .payment-date{font-size:11px;color:#6b8194}
+.saman-payments .saman-payment-row button[data-action=pay],.saman-payments .saman-invoice-form button[type=submit]{background:#126dd2;color:#fff;border-color:#126dd2;box-shadow:0 4px 10px #126dd21a}
+.saman-payments button[data-action=cancel]{color:#a03939;border-color:#eed6d6;background:#fff9f9}
+.saman-payments .saman-payment-badge{border-radius:100px;padding:3px 11px;font-size:11px;font-weight:600;white-space:normal}
+.saman-payments details{background:#f5f8fc;border:1px solid #dfe8f1;border-radius:16px;padding:16px;margin-top:24px}
+.saman-payments summary{color:#23435f;font-size:13px;min-height:32px}
+.payment-count{display:inline-block;margin-inline-start:8px;padding:1px 9px;border-radius:99px;background:#e1ebf7;font-size:11px}
+.saman-payments .saman-invoice-form{padding:22px;background:#f4f8fd;border:1px solid #d9e5f1;border-radius:16px;align-items:end;gap:16px}
+.saman-invoice-form h4{grid-column:1/-1;margin:0;color:#183954;font-size:15px}
+.saman-payments .saman-invoice-form input{height:48px;padding:10px 12px}
+.saman-payments .saman-invoice-form label{gap:8px;font-size:12px;color:#4b6580}
+.saman-invoice-form input[name=username]{direction:ltr;text-align:start}
+.payment-list-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:20px 0 10px}
+.payment-list-heading label{display:flex;align-items:center;gap:10px;color:#60768a;font-size:12px}
+.payment-list-heading select{min-height:44px;background:white;border:1px solid #c9d8e6;border-radius:10px;padding:7px 12px;color:#183954;font:inherit;max-width:100%}
+.payment-empty{text-align:center;padding:32px 16px;border:1px dashed #c9d8e6;border-radius:16px;color:#4b6580;background:#f6f9fd}
+.payment-empty p{font-size:12px;margin:8px 0 0}
+.saman-payments [role=status]:empty{display:none}
+.saman-payments [role=status]:not(:empty){border-radius:12px;padding:10px 14px;background:#eef5ff;color:#234b6c;margin:12px 0}
+.saman-payments [hidden]{display:none!important}
+@media(max-width:700px){.saman-payments .payment-overview{grid-template-columns:1fr 1fr}.payment-overview>div:first-child{grid-column:1/-1}.saman-payments .saman-invoice-form{grid-template-columns:1fr;padding:16px}.saman-payments .saman-payment-row{padding:16px;gap:12px}.saman-payments .saman-payment-row>button{width:100%;text-align:center}.saman-payments .payment-heading{align-items:flex-start}.payment-symbol{flex-basis:40px;height:40px}.payment-list-heading{align-items:flex-start;flex-direction:column}.payment-list-heading label{width:100%;justify-content:space-between}.saman-payments details{padding:12px}}

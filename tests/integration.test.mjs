@@ -259,6 +259,25 @@ test("Node production runtime completes registration, OTP, finalization, login a
     // Start the next login scenario in a fresh rate-limit window in this disposable database only.
     const rateClock=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));try{rateClock.exec('UPDATE request_limits SET window_started=0');}finally{rateClock.close();}
     const cityHeaders={cookie:cityAdminCookie,'content-type':'application/json'};
+    // Exercise sensitive management authorization boundaries against a real local runtime.
+    for(const path of ['/api/fukatis/admin-summary','/api/fukatis/registrations','/api/fukatis/admin/invoices','/api/fukatis/admin/notifications','/api/fukatis/admin/support','/api/fukatis/admin/site-config','/api/fukatis/documents/'+pendingReview.id+'/identity','/api/admin/external-services','/api/admin/backups/status']){
+      await expectStatus(await request(path),401);
+      await expectStatus(await request(path,{headers:{cookie:consultationCookie}}),401);
+    }
+    for(const [path,method] of [['/api/fukatis/admin/settings','PUT'],['/api/fukatis/admin/invoices','POST'],['/api/fukatis/admin/notifications','POST'],['/api/fukatis/admin/support?user='+pendingReview.id,'POST'],['/api/fukatis/admin/site-config','PUT'],[accountPath+'/wallet','POST']]){
+      const denied=await request(path,{method,headers:{...cityHeaders,origin:'https://untrusted.invalid'},body:'{}'});
+      await expectStatus(denied,403);assert.equal((await denied.json()).error,'invalid_origin');
+    }
+    const configPath='/api/fukatis/admin/site-config';
+    const saveConfig=(mode,title)=>request(configPath,{method:'PUT',headers:cityHeaders,body:JSON.stringify({mode,config:{content:{hero_title:title}},note:'isolated integration test'})});
+    await expectStatus(await saveConfig('draft','draft integration title'),200);
+    let configState=await (await request(configPath,{headers:cityHeaders})).json();assert.equal(configState.draft.content.hero_title,'draft integration title');assert.notEqual(configState.published.content.hero_title,'draft integration title');
+    const draftRevision=configState.revisions[0].id;
+    await expectStatus(await saveConfig('publish','published integration title'),200);
+    configState=await (await request(configPath,{headers:cityHeaders})).json();assert.equal(configState.published.content.hero_title,'published integration title');
+    await expectStatus(await request(configPath+'/revisions/'+draftRevision+'/restore',{method:'POST',headers:cityHeaders,body:'{}'}),200);
+    configState=await (await request(configPath,{headers:cityHeaders})).json();assert.equal(configState.published.content.hero_title,'draft integration title');
+
     const newLogin=await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'UserPass1234'})});const userCookie=newLogin.headers.get('set-cookie')?.split(';')[0];assert.ok(userCookie);
     const supportSend=(cookie,text,key=crypto.randomUUID(),path='/api/fukatis/support')=>request(path,{method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({message:text,request_id:key})});
     await expectStatus(await request('/api/fukatis/support'),401);await expectStatus(await request('/api/fukatis/admin/support',{headers:{cookie:userCookie}}),401);
@@ -383,6 +402,12 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const backup=await request("/api/admin/backups/download",{method:"POST",headers:serviceHeaders,body:"{}"});
     await expectStatus(backup,200);
     const envelope=JSON.parse(await backup.text());assert.equal(envelope.format,"bani-arg-encrypted-backup");assert.doesNotMatch(JSON.stringify(envelope),/integration_user/);
+    const backupKey=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode('backup:'+'d'.repeat(48))),{name:'AES-GCM'},false,['decrypt']);
+    const packed=Buffer.from(envelope.data,'base64'),iv=Buffer.from(envelope.iv,'base64');
+    const decoded=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},backupKey,packed)));
+    assert.equal(decoded.format,'bani-arg-backup');assert.ok(decoded.tables.fukatis_registrations.some(u=>u.username==='integration_user'));assert.ok(decoded.tables.support_messages.length>=2);
+    for(const table of ['wallet_ledger','payment_transactions','payment_invoices','document_review_events','document_upload_revisions','participation_declarations'])assert.ok(Array.isArray(decoded.tables[table]),table+' must be backed up');
+    const altered=Buffer.from(packed);altered[0]^=1;await assert.rejects(crypto.subtle.decrypt({name:'AES-GCM',iv},backupKey,altered),'tampered backup must fail authentication');
     const backupSummary=await (await request('/api/fukatis/admin-summary',{headers:{cookie:cityAdminCookie}})).json();
     assert.equal(backupSummary.data.backup.last_run.status,'success');
     assert.equal(Boolean(backupSummary.data.backup.last_run.email_sent),false);
