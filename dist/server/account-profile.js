@@ -29,8 +29,12 @@ export async function editAccountProfile(request,env,url,h){
  if(await db.prepare('SELECT id FROM fukatis_registrations WHERE id<>? AND (phone=? OR national_id=?)').bind(id,phone,next.national_id).first())return fail('profile_duplicate',409);
  if(next.license_number!==user.license_number){const policy=await db.prepare("SELECT COUNT(*) total,SUM(CASE WHEN license_code=? AND status='active' THEN 1 ELSE 0 END) matched FROM fukatis_license_codes").bind(next.license_number.replace(/\s+/g,'')).first();if(Number(policy?.total)>0&&!Number(policy?.matched))return fail('invalid_license_code');}
  if(await db.prepare("SELECT id FROM payment_transactions WHERE registration_id=? AND provider='zibal' AND status IN ('created','redirected') LIMIT 1").bind(id).first()||await db.prepare('SELECT id FROM payment_invoices WHERE registration_id=? AND request_lock_until>unixepoch() LIMIT 1').bind(id).first())return fail('profile_edit_conflict',409);
- if(phone!==user.phone){const code=digits(input.phone_code).trim();if(!/^\d{4,12}$/.test(code)||!await h.consumeChallenge(env,'admin_profile_phone',subject,code))return fail('verification_failed');}
- try{await db.prepare('INSERT INTO account_profile_events(id,registration_id,previous_version,old_data,new_data,reason,actor) VALUES(?,?,?,?,?,?,?)').bind(key,id,version,JSON.stringify(previous),serialized,reason,await h.actor()).run();}
+ let verification='unchanged';
+ if(phone!==user.phone){
+  if(input.skip_phone_verification===true){if(input.confirm_phone_override!==true)return fail('phone_override_confirmation');verification='admin_override';}
+  else{const code=digits(input.phone_code).trim();if(!/^\d{4,12}$/.test(code)||!await h.consumeChallenge(env,'admin_profile_phone',subject,code))return fail('verification_failed');verification='otp';}
+ }
+ try{await db.prepare('INSERT INTO account_profile_events(id,registration_id,previous_version,old_data,new_data,reason,actor,phone_verification) VALUES(?,?,?,?,?,?,?,?)').bind(key,id,version,JSON.stringify(previous),serialized,reason,await h.actor(),verification).run();}
  catch{return fail('profile_edit_conflict',409);}
  return h.json({ok:true});
 }

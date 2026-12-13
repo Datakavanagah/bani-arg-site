@@ -401,7 +401,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const editPath=accountPath+'/profile';
     const editProfile=(body,headers=cityHeaders)=>request(editPath,{method:'POST',headers,body:JSON.stringify(body)});
     await expectStatus(await editProfile({},{}),401);
-    await expectStatus(await editProfile({},{cookie:otherCookie,'content-type':'application/json'}),401);
+    await expectStatus(await editProfile({skip_phone_verification:true,confirm_phone_override:true},{cookie:otherCookie,'content-type':'application/json'}),401);
     await expectStatus(await editProfile({},{...cityHeaders,origin:'https://foreign.invalid'}),403);
     const accountDetails=(await (await request(accountPath,{headers:cityHeaders})).json()).user;
     assert.equal(accountDetails.national_id,'0012345678');assert.equal(accountDetails.profile_version,1);

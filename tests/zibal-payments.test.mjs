@@ -276,3 +276,17 @@ test('phone update fails closed when SMS is unavailable or OTP verification fail
 test('bank-loan preference change alone does not reset document review',async t=>{
  const f=await funded(t);const before=f.user();assert.equal((await profileEdit(f,profileInput({full_name:before.full_name,national_id:before.national_id,bank_loan:before.bank_loan?0:1}))).status,200);assert.equal(f.user().document_version,before.document_version);assert.equal(f.user().document_review_status,before.document_review_status);
 });
+test('manual phone correction requires explicit manager acknowledgement and records its verification method',async t=>{
+ const f=await funded(t);let verified=0,sent=0;const h={smsConfigured:async()=>false,consumeChallenge:async()=>{verified++;return false;},issueChallenge:async()=>{sent++;}};
+ const input=profileInput({phone:'09120000009',skip_phone_verification:true});
+ assert.equal((await profileEdit(f,input,'',h)).status,422);assert.equal(f.user().phone,'09120000000');
+ assert.equal((await profileEdit(f,{...input,skip_phone_verification:'true',confirm_phone_override:true},'',h)).status,422);
+ assert.equal((await profileEdit(f,{...input,confirm_phone_override:true},'',h)).status,200);
+ assert.equal(sent,0);assert.equal(verified,0);assert.equal(f.user().phone,input.phone);
+ const audit=f.sql.prepare('SELECT phone_verification,actor,reason FROM account_profile_events').get();assert.equal(audit.phone_verification,'admin_override');assert.equal(audit.actor,'test-admin');assert.equal(audit.reason,input.reason);
+ assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM fukatis_notifications WHERE title='شماره همراه توسط مدیر تغییر کرد'").get().n,1);
+ assert.equal((await profileEdit(f,{...input,confirm_phone_override:true},'',h)).status,200);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM account_profile_events').get().n,1);
+});
+test('ordinary verified phone correction is distinguishable from manager override in audit history',async t=>{
+ const f=await funded(t);assert.equal((await profileEdit(f,profileInput({phone:'09120000009',phone_code:'1234567890'}))).status,200);assert.equal(f.sql.prepare('SELECT phone_verification FROM account_profile_events').get().phone_verification,'otp');
+});

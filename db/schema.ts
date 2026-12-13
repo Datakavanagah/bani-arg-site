@@ -240,7 +240,7 @@ export const supportMessages=sqliteTable('support_messages',{
 },table=>[index('idx_support_owner').on(table.registrationId,table.id)]);
 
 export const accountProfileEvents=sqliteTable('account_profile_events',{
- id:text('id').primaryKey(),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),previousVersion:integer('previous_version').notNull(),oldData:text('old_data').notNull(),newData:text('new_data').notNull(),reason:text('reason').notNull(),actor:text('actor').notNull(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+ id:text('id').primaryKey(),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),previousVersion:integer('previous_version').notNull(),phoneVerification:text('phone_verification').notNull().default('legacy'),oldData:text('old_data').notNull(),newData:text('new_data').notNull(),reason:text('reason').notNull(),actor:text('actor').notNull(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 },table=>[uniqueIndex('idx_profile_event_version').on(table.registrationId,table.previousVersion)]);
 
 export const profilePhoneChallenges=sqliteTable('profile_phone_challenges',{
