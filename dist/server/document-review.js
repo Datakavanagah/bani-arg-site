@@ -2,7 +2,8 @@ export async function reviewDocuments(db,id,input,actor){
  const version=Number(input.document_version),decision=input.document_review_status,reason=String(input.rejection_reason||'').trim();
  if(!Number.isSafeInteger(version)||version<1||!['approved','rejected'].includes(decision))return {error:'invalid_document_review',status:422};
  if(decision==='rejected'&&(reason.length<8||reason.length>500))return {error:'rejection_reason_required',status:422};
- try{await db.prepare('INSERT INTO document_review_events(id,registration_id,document_version,decision,reason,actor) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),id,version,decision,decision==='rejected'?reason:'',actor).run();return {ok:true};}
+ const eventId=crypto.randomUUID();
+ try{await db.prepare('INSERT INTO document_review_events(id,registration_id,document_version,decision,reason,actor) VALUES(?,?,?,?,?,?)').bind(eventId,id,version,decision,decision==='rejected'?reason:'',actor).run();return {ok:true,event_id:eventId};}
  catch{return {error:'document_review_conflict',status:409};}
 }
 export async function resubmitDocuments(request,env,user,h){

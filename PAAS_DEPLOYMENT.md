@@ -1,3 +1,6 @@
+## مدارک و پرداخت — نسخهٔ ۲۰۲۶-۱۲-۱۳
+پرداخت جدید فقط پس از تأیید مدارک است. صف پیامک نتیجهٔ بررسی در migration افزایشی 0020 اضافه شده؛ ارسال تا دریافت و تأیید دو قالب مستقل غیرفعال است. راهنمای SMS_DOCUMENTS_API_URL (Secret سرویس Shared)، SMS_DOCUMENTS_APPROVED_TEMPLATE_ID، SMS_DOCUMENTS_REJECTED_TEMPLATE_ID و SMS_DOCUMENTS_ENABLED و متن‌های پیشنهادی در [یادداشت این نسخه](docs/RELEASE_20261213_DOCUMENT_PAYMENT_SMS.md) است. OTP و پیامک اعلام آمادگی جدا باقی‌اند؛ پیش از Deploy از DB/objects بکاپ بگیرید.
+
 ## اصلاحات جدید ۲۰۲۶-۱۲-۱۲: مدارک و حداقل شارژ
 
 آخرین نسخه migration افزایشی 0016_document_resubmission.sql دارد؛ قبل از Deploy بکاپ SQLite و objects بگیرید. Node در شروع آن را اعمال می‌کند؛ Worker/D1 به اجرای migration نیاز دارد. حداقل شارژ طبق آخرین دستور مالک ۱۰٬۰۰۰ تومان است؛ سقف ۴۰۰ میلیون و قیمت مشاوره یک میلیون تومان باقی‌اند. تاریخچهٔ پایین مربوط به مراحل قبل است؛ برای رفتار فعلی docs/RELEASE_20261212_NOTIFICATIONS_DOCUMENTS.md را بخوانید.

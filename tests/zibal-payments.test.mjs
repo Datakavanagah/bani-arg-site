@@ -23,7 +23,7 @@ async function fixture(t,{mode='live',required=1}={}){
   const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());sql.exec('PRAGMA foreign_keys=ON');for(const m of migrations)sql.exec(m.replaceAll('--> statement-breakpoint',''));
   function prepare(query){let args=[];const s={bind(...a){args=a;return s;},first(){return sql.prepare(query).get(...args)||null;},all(){return {results:sql.prepare(query).all(...args)};},run(){const r=sql.prepare(query).run(...args);return {meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid)}};}};return s;}
   const DB={prepare,batch(statements){sql.exec('BEGIN IMMEDIATE');try{const results=statements.map(s=>s.run());sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}};
-  sql.prepare("INSERT INTO fukatis_registrations(id,tracking_code,full_name,phone,username,password_hash,national_id,license_number,property_type,property_label,status,document_review_status,verified_at,signed_at,consultation_required) VALUES(1,'test','Test','09120000000','test-user','unused','0000000000','TEST','A','A','completed','pending',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?)").run(required);
+  sql.prepare("INSERT INTO fukatis_registrations(id,tracking_code,full_name,phone,username,password_hash,national_id,license_number,property_type,property_label,status,document_review_status,verified_at,signed_at,consultation_required) VALUES(1,'test','Test','09120000000','test-user','unused','0000000000','TEST','A','A','completed','approved',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?)").run(required);
   const user=()=>sql.prepare('SELECT * FROM fukatis_registrations WHERE id=1').get();
   const env={DB,PAYMENT_PROVIDER:'zibal',PAYMENT_ENABLED:'true',PAYMENT_MODE:mode,ZIBAL_MERCHANT_ID:mode==='test'?'zibal':'test-only-merchant',PAYMENT_CALLBACK_URL:'https://example.test/api/fukatis/payment/callback',PAYMENT_MAX_AMOUNT_RIAL:'20000000',PAYMENT_REGISTRATION_PREPAY_TOMAN:'500000'};
   await ensureConsultationInvoice(DB,user());
@@ -208,7 +208,7 @@ test('management totals cover all records and exclude manual, failed and test pa
  for(let i=0;i<110;i++)f.sql.prepare("INSERT INTO payment_transactions(registration_id,provider,amount_rial,authority,status,is_test) VALUES(1,'manual',5000,?,'paid',0)").run('manual-'+i);
  f.sql.prepare("INSERT INTO payment_transactions(registration_id,provider,amount_rial,authority,status,is_test) VALUES(1,'zibal',7000,'sandbox','paid',1)").run();
  f.sql.prepare("INSERT INTO payment_transactions(registration_id,provider,amount_rial,authority,status,is_test) VALUES(1,'zibal',8000,'failed','failed',0)").run();
- const r=await adminReporting(f.DB);assert.equal(r.accounts.total,1);assert.equal(r.accounts.pending_documents,1);assert.equal(r.finance.verified_rial,10000000);assert.equal(r.finance.failed,1);assert.equal(r.wallet.balance_rial,0);assert.equal(r.audit[0].action,'payment_verified');assert.ok(!JSON.stringify(r).includes('never-store-this'));
+ const r=await adminReporting(f.DB);assert.equal(r.accounts.total,1);assert.equal(r.accounts.pending_documents,0);assert.equal(r.finance.verified_rial,10000000);assert.equal(r.finance.failed,1);assert.equal(r.wallet.balance_rial,0);assert.equal(r.audit[0].action,'payment_verified');assert.ok(!JSON.stringify(r).includes('never-store-this'));
 });
 
 async function adminAccount(f,action,body,id=1){const url=new URL('/api/fukatis/admin/accounts/'+id+(action?'/'+action:''),'https://example.test');return handleAdminAccounts(new Request(url,{method:body?'POST':'GET',...(body?{body:JSON.stringify(body)}:{})}),f.env,url,{...f.h,actor:async()=>'test-admin'});}
@@ -289,4 +289,34 @@ test('manual phone correction requires explicit manager acknowledgement and reco
 });
 test('ordinary verified phone correction is distinguishable from manager override in audit history',async t=>{
  const f=await funded(t);assert.equal((await profileEdit(f,profileInput({phone:'09120000009',phone_code:'1234567890'}))).status,200);assert.equal(f.sql.prepare('SELECT phone_verification FROM account_profile_events').get().phone_verification,'otp');
+});
+import {reviewDocuments} from '../dist/server/document-review.js';
+import {sendDocumentReviewSms} from '../dist/server/document-sms.js';
+async function reviewedFixture(t,decision='approved'){
+ const f=await fixture(t);f.sql.exec("UPDATE fukatis_registrations SET document_review_status='pending'");const outcome=await reviewDocuments(f.DB,1,{document_version:1,document_review_status:decision,rejection_reason:'Private detailed rejection reason'},'test-admin');assert.ok(outcome.ok);return {...f,eventId:outcome.event_id};
+}
+const docSmsEnv=f=>({...f.env,SMS_DOCUMENTS_ENABLED:'true',SMS_DOCUMENTS_API_URL:'https://console.melipayamak.com/api/send/shared/testonly',SMS_DOCUMENTS_APPROVED_TEMPLATE_ID:'101',SMS_DOCUMENTS_REJECTED_TEMPLATE_ID:'102'});
+test('all new payment attempts require approved documents, including consultation and wallet quotes',async t=>{
+ const f=await fixture(t);for(const state of ['pending','rejected']){f.sql.prepare('UPDATE fukatis_registrations SET document_review_status=?').run(state);assert.equal((await f.create()).status,409);assert.equal((await topup(f)).response.status,409);const summary=await (await f.route('payment/summary')).json();assert.equal(summary.consultation_eligible,false);assert.equal(summary.wallet_eligible,false);assert.equal(summary.documents_approved,false);}assert.equal(f.calls.length,0);f.sql.exec("UPDATE fukatis_registrations SET document_review_status='approved'");assert.equal((await f.create()).status,201);
+});
+test('database claim rechecks approved documents even when caller user snapshot is stale',async t=>{
+ const f=await fixture(t),snapshot=f.user();f.h.currentFukatisUser=async()=>snapshot;f.sql.exec("UPDATE fukatis_registrations SET document_review_status='rejected'");assert.equal((await f.create()).status,409);assert.equal(f.calls.length,0);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM payment_transactions').get().n,0);
+});
+test('document decision queues SMS atomically but never sends while templates are unconfigured',async t=>{
+ const f=await reviewedFixture(t);let calls=0;assert.equal(await sendDocumentReviewSms(f.env,f.eventId,{fetcher:()=>{calls++;}}),'pending');assert.equal(calls,0);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM document_sms_outbox').get().n,1);assert.equal(f.user().document_review_status,'approved');assert.equal((await reviewDocuments(f.DB,1,{document_version:1,document_review_status:'approved'},'test-admin')).status,409);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM document_sms_outbox').get().n,1);
+});
+test('approved and rejected document SMS use separate templates and one tracking parameter without rejection details',async t=>{
+ for(const decision of ['approved','rejected']){const f=await reviewedFixture(t,decision),calls=[];const fetcher=async(url,options)=>{calls.push(JSON.parse(options.body));return Response.json({recId:'1234'});};await Promise.all([sendDocumentReviewSms(docSmsEnv(f),f.eventId,{fetcher}),sendDocumentReviewSms(docSmsEnv(f),f.eventId,{fetcher})]);assert.equal(calls.length,1);assert.equal(calls[0].bodyId,decision==='approved'?101:102);assert.deepEqual(calls[0].args,['test']);assert.equal(JSON.stringify(calls).includes('Private detailed rejection'),false);assert.equal(await sendDocumentReviewSms(docSmsEnv(f),f.eventId,{fetcher}),'sent');assert.equal(calls.length,1);}
+});
+test('superseded document reviews cancel their pending SMS rather than sending an outdated result',async t=>{
+ const f=await reviewedFixture(t,'rejected');f.sql.exec("UPDATE fukatis_registrations SET document_version=2,document_review_status='pending'");let calls=0;assert.equal(await sendDocumentReviewSms(docSmsEnv(f),f.eventId,{fetcher:()=>{calls++;}}),'cancelled');assert.equal(calls,0);
+});
+test('uncertain document SMS result does not roll back approval or blindly send again',async t=>{
+ const f=await reviewedFixture(t);let calls=0;const fetcher=async()=>{calls++;throw Error('timeout');};assert.equal(await sendDocumentReviewSms(docSmsEnv(f),f.eventId,{fetcher}),'unknown');assert.equal(await sendDocumentReviewSms(docSmsEnv(f),f.eventId,{fetcher}),'unknown');assert.equal(calls,1);assert.equal(f.user().document_review_status,'approved');
+});
+test('rejected document SMS can be retried after provider correction without duplicating document decisions',async t=>{
+ const f=await reviewedFixture(t),env=docSmsEnv(f);assert.equal(await sendDocumentReviewSms(env,f.eventId,{fetcher:async()=>Response.json({error:'template invalid'},{status:400})}),'failed');assert.equal(await sendDocumentReviewSms(env,f.eventId,{fetcher:async()=>Response.json({recId:'5678'})}),'sent');assert.equal(f.sql.prepare('SELECT attempts FROM document_sms_outbox').get().attempts,2);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM document_review_events').get().n,1);
+});
+test('expired document SMS send lock becomes unknown and never causes an automatic duplicate',async t=>{
+ const f=await reviewedFixture(t);f.sql.exec("UPDATE document_sms_outbox SET state='sending',lock_until=1,lock_token='interrupted'");let calls=0;assert.equal(await sendDocumentReviewSms(docSmsEnv(f),f.eventId,{fetcher:()=>{calls++;}}),'unknown');assert.equal(calls,0);
 });

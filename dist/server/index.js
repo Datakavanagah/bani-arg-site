@@ -1,3 +1,4 @@
+import {sendDocumentReviewSms,documentSmsRoute} from './document-sms.js';
 import {editAccountProfile} from './account-profile.js';
 import {SUPPORT_ANALYSIS_GUIDANCE,supportAnalysisFallback,analysisIntent} from './support-analysis.js';
 import {supportRoute,TERMS_VERSION} from './saman-support.js';
@@ -20,7 +21,7 @@ const RETIRED_SUPPORT_MODELS = new Set(["@cf/meta/llama-3.1-8b-instruct-fp8"]);
 const BACKUP_TABLES = [
   "projects", "investment_leads", "posts", "contact_messages", "settings",
   "fukatis_property_inventory", "fukatis_registrations", "verification_challenges",
-  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "account_profile_events", "profile_phone_challenges", "support_messages", "document_review_events", "document_upload_revisions", "participation_declarations", "readiness_sms_outbox", "audit_events",
+  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "account_profile_events", "profile_phone_challenges", "support_messages", "document_review_events", "document_sms_outbox", "document_upload_revisions", "participation_declarations", "readiness_sms_outbox", "audit_events",
   "fukatis_site_config_revisions", "fukatis_license_codes", "fukatis_contracts",
   "fukatis_notifications", "fukatis_capacity_reservations", "external_service_settings", "backup_runs",
 ];
@@ -722,6 +723,7 @@ async function putPrivateDocument(env, prefix, kind, file, maxSize = 5_000_000) 
 }
 
 async function handleFukatisApi(request, env, url) {
+  if(url.pathname.startsWith('/api/fukatis/admin/document-sms')){const sms=await documentSmsRoute(request,env,url,{json,consumeRateLimit});if(sms)return sms;}
   if(['/api/fukatis/support','/api/fukatis/admin/support'].includes(url.pathname))return supportRoute(request,env,url,{json,bodyJson,currentFukatisUser,consumeRateLimit});
   if(url.pathname==='/api/fukatis/assistant'&&request.method==='POST'){
     if(!await consumeRateLimit(env,request,'saman-assistant',12,600))return json({ok:false,error:'too_many_attempts'},429,NO_STORE);
@@ -737,7 +739,7 @@ async function handleFukatisApi(request, env, url) {
   if(url.pathname==='/api/fukatis/participation/config'&&request.method==='GET')return json({ok:true,project_units:PROJECT_UNITS,loan_bank:'بانک کارآفرین',declaration_version:DECLARATION_VERSION,declaration_body:DECLARATION_BODY},200,NO_STORE);
   if(url.pathname.startsWith('/api/fukatis/participation/')){
     const user=await currentFukatisUser(request,env);if(!user)return json({ok:false,error:'authentication_required'},401,NO_STORE);
-    if(url.pathname.endsWith('/summary')&&request.method==='GET')return json({ok:true,...await participationSummary(env.DB,user),payment:publicPaymentConfig(env),wallet_eligible:walletEligible(user)&&await consultationPaid(env.DB,user)},200,NO_STORE);
+    if(url.pathname.endsWith('/summary')&&request.method==='GET')return json({ok:true,...await participationSummary(env.DB,user),payment:publicPaymentConfig(env),documents_approved:user.document_review_status==='approved',wallet_eligible:walletEligible(user)&&await consultationPaid(env.DB,user)},200,NO_STORE);
     if(url.pathname.endsWith('/leaderboard')&&request.method==='GET'){
       if(!user.signed_at)return json({ok:false,error:'registration_not_verified'},409,NO_STORE);
       if(!await consumeNamedRateLimit(env,'participation-leaderboard',user.id,30,60))return json({ok:false,error:'too_many_attempts'},429,NO_STORE);
@@ -977,6 +979,7 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/register" && request.method === "POST") {
+    if(await currentFukatisUser(request,env)||await isFukatisAdminAuthenticated(request,env)||await isAuthenticated(request,env))return json({ok:false,error:'already_authenticated'},409,NO_STORE);
     if (!await smsConfigured(env)) return json({ ok:false, error:"sms_not_configured" }, 503, NO_STORE);
     if (!fukatisSessionSecret(env)) return json({ok:false,error:"auth_not_configured"},503,NO_STORE);
     if (!await consumeRateLimit(env, request, "fukatis-register", 3, 3600)) return json({ ok:false, error:"too_many_attempts" }, 429, NO_STORE);
@@ -1104,7 +1107,7 @@ async function handleFukatisApi(request, env, url) {
     if (hasDocumentStatus && !allowedDocumentStatuses.includes(input.document_review_status)) return json({ok:false,error:"invalid_document_review_status"},422,NO_STORE);
     if (!hasStatus && !hasDocumentStatus && !hasNotes) return json({ok:false,error:"empty_update"},422,NO_STORE);
     const id=Number(registrationMatch[1]),notes=hasNotes?cleanText(input.admin_notes,1200):null;
-    if(hasDocumentStatus){if(hasStatus||hasNotes)return json({ok:false,error:'separate_document_review'},422,NO_STORE);const outcome=await reviewDocuments(env.DB,id,input,(await (await isFukatisAdminAuthenticated(request,env)?getFukatisAdminConfig(env):getAuthConfig(env))).username||'admin');return outcome.ok?json(outcome,200,NO_STORE):json({ok:false,error:outcome.error},outcome.status,NO_STORE);}
+    if(hasDocumentStatus){if(hasStatus||hasNotes)return json({ok:false,error:'separate_document_review'},422,NO_STORE);const outcome=await reviewDocuments(env.DB,id,input,(await (await isFukatisAdminAuthenticated(request,env)?getFukatisAdminConfig(env):getAuthConfig(env))).username||'admin');if(outcome.ok){let smsState='pending';try{smsState=await sendDocumentReviewSms(env,outcome.event_id);}catch{}return json({...outcome,sms_state:smsState},200,NO_STORE);}return json({ok:false,error:outcome.error},outcome.status,NO_STORE);}
     if(hasStatus && input.status==='approved'){
       const user=await env.DB.prepare('SELECT * FROM fukatis_registrations WHERE id=?').bind(id).first();
       if(user && !await consultationPaid(env.DB,user))return json({ok:false,error:'consultation_payment_required'},409,NO_STORE);
@@ -1432,6 +1435,11 @@ function siteFoundation(html){
 }
 async function staticResponse(request, env, url, authenticated, fukatisAdminAuthenticated) {
   if (!env.ASSETS) return new Response("Assets binding unavailable", { status: 503 });
+  if(request.method==='GET'&&/^\/shahrak\/(?:register|login)(?:\/(?:index\.html)?)?$/i.test(url.pathname)){
+    const user=await currentFukatisUser(request,env);
+    const destination=authenticated||fukatisAdminAuthenticated?'/shahrak/admin/':user?'/shahrak/profile/':null;
+    if(destination)return new Response(null,{status:302,headers:{location:destination,'cache-control':'private, no-store',vary:'Cookie'}});
+  }
   if (url.pathname === "/admin" || url.pathname === "/admin/") {
     if (!authenticated) return Response.redirect(`${url.origin}/admin/login`, 302);
   } else if (url.pathname === "/admin/login" || url.pathname === "/admin/login/") {

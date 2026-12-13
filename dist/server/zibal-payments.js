@@ -152,7 +152,7 @@ export async function handleZibalPayments(request,env,url,h){
     await ensureConsultationInvoice(db,user);
     const invoices=await db.prepare('SELECT id,kind,purpose,title,amount_rial,status,paid_transaction_id,created_at FROM payment_invoices WHERE registration_id=? ORDER BY created_at DESC LIMIT 100').bind(user.id).all();
     const transactions=await db.prepare('SELECT * FROM payment_transactions WHERE registration_id=? ORDER BY created_at DESC,id DESC LIMIT 100').bind(user.id).all();
-    return json({ok:true,payment:publicPaymentConfig(env),eligible:eligible(user) && await consultationPaid(db,user),wallet_eligible:walletEligible(user)&&await consultationPaid(db,user),consultation_required:Boolean(user.consultation_required),consultation_paid:await consultationPaid(db,user),invoices:invoices.results||[],transactions:(transactions.results||[]).map(safeTransaction)},200,NO_STORE);
+    return json({ok:true,payment:publicPaymentConfig(env),documents_approved:user.document_review_status==='approved',consultation_eligible:consultationEligible(user)&&user.document_review_status==='approved',eligible:eligible(user) && await consultationPaid(db,user),wallet_eligible:walletEligible(user)&&await consultationPaid(db,user),consultation_required:Boolean(user.consultation_required),consultation_paid:await consultationPaid(db,user),invoices:invoices.results||[],transactions:(transactions.results||[]).map(safeTransaction)},200,NO_STORE);
   }
   if(url.pathname==='/api/fukatis/payment/reconcile' && request.method==='POST'){
     const input=await h.bodyJson(request);
@@ -165,6 +165,7 @@ export async function handleZibalPayments(request,env,url,h){
     return fail('prepayment_retired',410);
   }
   if(url.pathname==='/api/fukatis/payment/wallet-topup'&&request.method==='POST'){
+    if(user.document_review_status!=='approved')return fail('payment_documents_not_approved',409);
     if(!walletEligible(user)||!await consultationPaid(db,user))return fail('consultation_payment_required',409);
     if(!c.ready)return fail('payment_not_configured',503);
     if(!await h.consumeNamedRateLimit(env,'wallet-invoice',user.id,8,900))return fail('too_many_attempts',429);
@@ -175,7 +176,7 @@ export async function handleZibalPayments(request,env,url,h){
     const balance=await db.prepare('SELECT COALESCE(SUM(amount_rial),0) total FROM wallet_entries WHERE registration_id=?').bind(user.id).first();
     if(Number(balance.total)+amount*10>WALLET_LIMIT_RIAL)return fail('wallet_balance_limit',422);
     const id=crypto.randomUUID();
-    await db.prepare("INSERT INTO payment_invoices(id,registration_id,title,amount_rial,purpose,request_key) SELECT ?,?,'افزایش موجودی کیف پول مشارکت',?,'wallet_topup',? WHERE EXISTS(SELECT 1 FROM fukatis_registrations WHERE id=? AND archived_at IS NULL) AND COALESCE((SELECT SUM(amount_rial) FROM wallet_entries WHERE registration_id=?),0)+COALESCE((SELECT SUM(amount_rial) FROM payment_invoices WHERE registration_id=? AND purpose='wallet_topup' AND status='open'),0)+?<=? ON CONFLICT DO NOTHING").bind(id,user.id,amount*10,key,user.id,user.id,user.id,amount*10,WALLET_LIMIT_RIAL).run();
+    await db.prepare("INSERT INTO payment_invoices(id,registration_id,title,amount_rial,purpose,request_key) SELECT ?,?,'افزایش موجودی کیف پول مشارکت',?,'wallet_topup',? WHERE EXISTS(SELECT 1 FROM fukatis_registrations WHERE id=? AND archived_at IS NULL AND document_review_status='approved') AND COALESCE((SELECT SUM(amount_rial) FROM wallet_entries WHERE registration_id=?),0)+COALESCE((SELECT SUM(amount_rial) FROM payment_invoices WHERE registration_id=? AND purpose='wallet_topup' AND status='open'),0)+?<=? ON CONFLICT DO NOTHING").bind(id,user.id,amount*10,key,user.id,user.id,user.id,amount*10,WALLET_LIMIT_RIAL).run();
     const row=await db.prepare('SELECT id,amount_rial FROM payment_invoices WHERE registration_id=? AND request_key=?').bind(user.id,key).first();
     if(!row)return fail('wallet_balance_limit',422);
     if(row.amount_rial!==amount*10)return fail('request_amount_changed',409);
@@ -186,12 +187,13 @@ export async function handleZibalPayments(request,env,url,h){
     if(!await h.consumeRateLimit(env,request,'payment-create',8,900) || !await h.consumeNamedRateLimit(env,'payment-create-user',user.id,6,900))return fail('too_many_attempts',429);
     const input=await h.bodyJson(request),invoice=await db.prepare('SELECT * FROM payment_invoices WHERE id=? AND registration_id=?').bind(String(input.invoice_id||''),user.id).first();
     if(!invoice)return fail('invoice_not_found',404);
+    if(user.document_review_status!=='approved')return fail('payment_documents_not_approved',409);
     if(invoice.kind==='consultation' ? !user.consultation_required || !consultationEligible(user) || invoice.amount_rial!==CONSULTATION_PRODUCT.amount_rial : invoice.purpose==='wallet_topup' ? !walletEligible(user)||!await consultationPaid(db,user) : !eligible(user) || !await consultationPaid(db,user))return fail('payment_account_not_approved',409);
     if(invoice.status!=='open')return fail('invoice_not_open',409);
     if(invoice.amount_rial>c.maxAmount)return fail('payment_amount_exceeds_limit',422);
     if(invoice.purpose==='wallet_topup'&&(invoice.amount_rial<WALLET_TOPUP_MIN_RIAL||invoice.amount_rial>WALLET_TOPUP_MAX_RIAL))return fail('payment_wallet_amount_out_of_range',422);
     const now=Math.floor(Date.now()/1000),lock=crypto.randomUUID();
-    const claimed=await db.prepare("UPDATE payment_invoices SET request_lock_token=?,request_lock_until=? WHERE id=? AND status='open' AND request_lock_until<? AND EXISTS(SELECT 1 FROM fukatis_registrations r WHERE r.id=payment_invoices.registration_id AND r.archived_at IS NULL)").bind(lock,now+90,invoice.id,now).run();
+    const claimed=await db.prepare("UPDATE payment_invoices SET request_lock_token=?,request_lock_until=? WHERE id=? AND status='open' AND request_lock_until<? AND EXISTS(SELECT 1 FROM fukatis_registrations r WHERE r.id=payment_invoices.registration_id AND r.archived_at IS NULL AND r.document_review_status='approved')").bind(lock,now+90,invoice.id,now).run();
     if(!Number(claimed.meta?.changes))return fail('payment_in_progress',409);
     try{
       const existing=await db.prepare("SELECT * FROM payment_transactions WHERE invoice_id=? AND provider='zibal' AND status IN ('created','redirected') ORDER BY id DESC LIMIT 1").bind(invoice.id).first();

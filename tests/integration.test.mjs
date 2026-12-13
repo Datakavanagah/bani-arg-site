@@ -283,6 +283,13 @@ test("Node production runtime completes registration, OTP, finalization, login a
     configState=await (await request(configPath,{headers:cityHeaders})).json();assert.equal(configState.published.content.hero_title,'draft integration title');
 
     const newLogin=await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'UserPass1234'})});const userCookie=newLogin.headers.get('set-cookie')?.split(';')[0];assert.ok(userCookie);
+    for(const page of ['/shahrak/register/','/shahrak/login/','/shahrak/register/index.html','/shahrak/login/index.html']){
+      const redirected=await request(page,{headers:{cookie:userCookie},redirect:'manual'});await expectStatus(redirected,302);assert.equal(redirected.headers.get('location'),'/shahrak/profile/');assert.match(redirected.headers.get('cache-control'),/no-store/);
+      const adminRedirect=await request(page,{headers:cityHeaders,redirect:'manual'});await expectStatus(adminRedirect,302);assert.equal(adminRedirect.headers.get('location'),'/shahrak/admin/');
+    }
+    await expectStatus(await request('/shahrak/register/',{headers:{cookie:'fukatis_user=forged'},redirect:'manual'}),200);
+    await expectStatus(await request('/api/fukatis/register',{method:'POST',headers:{cookie:userCookie,'content-type':'application/json'},body:'{}'}),409);
+    await expectStatus(await request('/api/fukatis/admin/document-sms',{headers:{cookie:userCookie}}),401);
     const supportSend=(cookie,text,key=crypto.randomUUID(),path='/api/fukatis/support')=>request(path,{method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({message:text,request_id:key})});
     await expectStatus(await request('/api/fukatis/support'),401);await expectStatus(await request('/api/fukatis/admin/support',{headers:{cookie:userCookie}}),401);
     const supportKey=crypto.randomUUID();await expectStatus(await supportSend(userCookie,'پیام پشتیبانی آزمایشی',supportKey),201);await expectStatus(await supportSend(userCookie,'پیام پشتیبانی آزمایشی',supportKey),200);await expectStatus(await supportSend(userCookie,'متن متفاوت',supportKey),409);
@@ -442,6 +449,11 @@ test("Node production runtime completes registration, OTP, finalization, login a
     assert.equal(backupSummary.data.backup.last_run.status,'success');
     assert.equal(Boolean(backupSummary.data.backup.last_run.email_sent),false);
     assert.equal('email' in backupSummary.data.backup,false);
+    const resetRateWindows=()=>{const c=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));c.exec('UPDATE request_limits SET window_started=0');c.close();};resetRateWindows();
+    for(let i=0;i<8;i++)await expectStatus(await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'WrongPass1234'})}),401);
+    await expectStatus(await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'NewPass1234'})}),429);
+    resetRateWindows();await expectStatus(await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'NewPass1234'})}),200);
+
   } finally {
     child.kill("SIGTERM");
     await Promise.race([new Promise((resolve)=>child.once("exit",resolve)),new Promise((resolve)=>setTimeout(resolve,3000))]);

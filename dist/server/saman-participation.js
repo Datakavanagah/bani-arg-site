@@ -4,7 +4,7 @@ export const DECLARATION_BODY='اینجانب با تأیید صحت اطلاع�
 export const READINESS_MESSAGE='متقاضی گرامی فرم اعلام آمادگی مشارکت شما در پروژه صنفی سامان ثبت گردید .\nکدپیگیری:';
 export const POINT_RIAL_DAY=500000000n*86400n;
 export const WALLET_LIMIT_RIAL=100000000000000;
-export const walletEligible=u=>Boolean(!u?.archived_at&&u?.verified_at&&u?.signed_at)&&['completed','reviewing','approved'].includes(u.status);
+export const walletEligible=u=>Boolean(!u?.archived_at&&u?.verified_at&&u?.signed_at&&u?.document_review_status==='approved')&&['completed','reviewing','approved'].includes(u.status);
 
 // Exact integer Rial-seconds; decimal rendering never changes ranking or balances.
 export function scoreWallet(entries,now=Math.floor(Date.now()/1000)){

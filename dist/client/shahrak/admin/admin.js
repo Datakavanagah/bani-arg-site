@@ -94,7 +94,7 @@ import {filterUsers,csv,chartBuckets,normalize} from './admin-tools.js?v=2026121
     const decision=event.target.closest('[data-document-decision]');
     if(decision){const card=decision.closest('.aiinv-document-card'),row=registrationRows().find(r=>String(r.id)===decision.dataset.registrationId),reason=$('[data-document-reason]',card).value.trim();if(decision.dataset.documentDecision==='rejected'&&reason.length<8){toast('دلیل رد را با حداقل ۸ حرف وارد کنید.',true);$('[data-document-reason]',card).focus();return;}decision.disabled=true;try{
       await api(`/api/fukatis/registrations/${decision.dataset.registrationId}`,{method:'PATCH',body:JSON.stringify({document_review_status:decision.dataset.documentDecision,document_version:row.document_version,rejection_reason:reason})});
-      toast(decision.dataset.documentDecision==='approved'?'مدارک تأیید و از صف بررسی خارج شد.':'مدارک رد و از صف بررسی خارج شد.');await load(false);
+      document.dispatchEvent(new Event('saman-documents-reviewed'));toast(decision.dataset.documentDecision==='approved'?'مدارک تأیید و از صف بررسی خارج شد.':'مدارک رد و از صف بررسی خارج شد.');await load(false);
     }catch(error){toast(error.message==='document_review_conflict'?'نسخه یا وضعیت مدارک تغییر کرده است؛ فهرست را تازه کنید.':'ثبت نتیجه بررسی مدارک انجام نشد.',true);}finally{decision.disabled=false;}}
     const save=event.target.closest('[data-registration-save]');
     if(save){const card=save.closest('.aiinv-user-card');save.disabled=true;try{

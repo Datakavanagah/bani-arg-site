@@ -246,3 +246,7 @@ export const accountProfileEvents=sqliteTable('account_profile_events',{
 export const profilePhoneChallenges=sqliteTable('profile_phone_challenges',{
  id:integer('id').primaryKey({autoIncrement:true}),purpose:text('purpose').notNull(),subjectId:text('subject_id').notNull(),destination:text('destination').notNull(),codeHash:text('code_hash').notNull(),attempts:integer('attempts').notNull().default(0),expiresAt:integer('expires_at').notNull(),consumedAt:text('consumed_at'),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 });
+
+export const documentSmsOutbox=sqliteTable('document_sms_outbox',{
+ reviewEventId:text('review_event_id').primaryKey().references(()=>documentReviewEvents.id),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),documentVersion:integer('document_version').notNull(),decision:text('decision').notNull(),state:text('state').notNull().default('pending'),attempts:integer('attempts').notNull().default(0),lockToken:text('lock_token').notNull().default(''),lockUntil:integer('lock_until').notNull().default(0),errorCode:text('error_code').notNull().default(''),providerReference:text('provider_reference').notNull().default(''),sentAt:text('sent_at'),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),updatedAt:text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+});
