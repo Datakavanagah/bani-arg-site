@@ -13,7 +13,9 @@ export function scoreWallet(entries,now=Math.floor(Date.now()/1000)){
   const scaled=weighted*1000000n/POINT_RIAL_DAY;
   return {balance_rial:Number(balance),points:`${scaled/1000000n}.${String(scaled%1000000n).padStart(6,'0')}`,weighted};
 }
-export function readinessSmsConfigured(env){return /^https:\/\/console\.melipayamak\.com\/api\/send\/shared\/[A-Za-z0-9]+$/.test(String(env.SMS_READINESS_API_URL||''))&&/^[1-9]\d*$/.test(String(env.SMS_READINESS_TEMPLATE_ID||''))&&Number(env.SMS_READINESS_TEMPLATE_ID)<=2147483647&&env.SMS_READINESS_ENABLED==='true';}
+export const APPROVED_READINESS_TEMPLATE_ID=615349;
+const readinessTemplateId=env=>env.SMS_READINESS_TEMPLATE_ID===undefined||env.SMS_READINESS_TEMPLATE_ID===''?APPROVED_READINESS_TEMPLATE_ID:env.SMS_READINESS_TEMPLATE_ID;
+export function readinessSmsConfigured(env){return /^https:\/\/console\.melipayamak\.com\/api\/send\/shared\/[A-Za-z0-9]+$/.test(String(env.SMS_READINESS_API_URL||''))&&/^[1-9]\d*$/.test(String(readinessTemplateId(env)))&&Number(readinessTemplateId(env))<=2147483647&&env.SMS_READINESS_ENABLED==='true';}
 export async function sendReadinessSms(env,user,{fetcher=fetch}={}){
   const db=env.DB;
   await db.prepare("UPDATE readiness_sms_outbox SET state='unknown',error_code='delivery_unknown',lock_token='',lock_until=0 WHERE registration_id=? AND state='sending' AND lock_until<?").bind(user.id,Math.floor(Date.now()/1000)).run();
@@ -25,7 +27,7 @@ export async function sendReadinessSms(env,user,{fetcher=fetch}={}){
   if(!Number(claim.meta?.changes))return (await db.prepare('SELECT state FROM readiness_sms_outbox WHERE registration_id=?').bind(user.id).first())?.state||'pending';
   let state='unknown',error='delivery_unknown',reference='';
   try{
-    const r=await fetcher(env.SMS_READINESS_API_URL,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'content-type':'application/json'},body:JSON.stringify({to:user.phone,bodyId:Number(env.SMS_READINESS_TEMPLATE_ID),args:[user.tracking_code]})});
+    const r=await fetcher(env.SMS_READINESS_API_URL,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'content-type':'application/json'},body:JSON.stringify({to:user.phone,bodyId:Number(readinessTemplateId(env)),args:[user.tracking_code]})});
     const body=await r.json();
     if(r.ok&&((typeof body.recId==='string'&&/^[1-9]\d{0,30}$/.test(body.recId))||(Number.isSafeInteger(body.recId)&&body.recId>0))){state='sent';error='';reference=String(body.recId);}
     else if(r.status>=400&&r.status<500){state='failed';error='provider_rejected';}

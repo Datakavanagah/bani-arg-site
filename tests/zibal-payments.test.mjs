@@ -320,3 +320,8 @@ test('rejected document SMS can be retried after provider correction without dup
 test('expired document SMS send lock becomes unknown and never causes an automatic duplicate',async t=>{
  const f=await reviewedFixture(t);f.sql.exec("UPDATE document_sms_outbox SET state='sending',lock_until=1,lock_token='interrupted'");let calls=0;assert.equal(await sendDocumentReviewSms(docSmsEnv(f),f.eventId,{fetcher:()=>{calls++;}}),'unknown');assert.equal(calls,0);
 });
+
+test('approved readiness template 615349 is the default while explicit template settings and send opt-in remain enforced',()=>{
+ const configured={SMS_READINESS_API_URL:'https://console.melipayamak.com/api/send/shared/testonly',SMS_READINESS_ENABLED:'true'};
+ assert.equal(readinessSmsConfigured(configured),true);assert.equal(readinessSmsConfigured({...configured,SMS_READINESS_TEMPLATE_ID:'invalid'}),false);assert.equal(readinessSmsConfigured({...configured,SMS_READINESS_ENABLED:'false'}),false);
+});
