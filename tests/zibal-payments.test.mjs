@@ -1,3 +1,4 @@
+import {editAccountProfile} from '../dist/server/account-profile.js';
 import {handleAdminAccounts} from '../dist/server/admin-accounts.js';
 import {adminReporting} from '../dist/server/admin-reporting.js';
 import test from 'node:test';
@@ -256,3 +257,22 @@ test('account archive cannot race an in-flight payment claim and stale user snap
 });
 
 test('ten-thousand Toman wallet charge reaches gateway as one hundred thousand Rial',async t=>{const f=await fixture(t,{required:0});const q=await topup(f,10000);assert.equal(q.response.status,201);await f.route('payment/create',{invoice_id:q.body.id});assert.equal(f.calls[0].body.amount,100000);assert.equal(f.tx().amount_rial,100000);});
+
+const profileInput=(overrides={})=>({full_name:'Updated test user',phone:'09120000000',national_id:'1234567890',license_number:'TEST',bank_loan:1,profile_version:1,request_key:crypto.randomUUID(),reason:'Test correction using matching documents',confirm_username:'test-user',...overrides});
+async function profileEdit(f,body,suffix='',extra={}){const url=new URL('https://example.test/api/fukatis/admin/accounts/1/profile'+suffix);return editAccountProfile(new Request(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),f.env,url,{...f.h,actor:async()=>'test-admin',smsConfigured:async()=>true,issueChallenge:async()=>{},consumeChallenge:async()=>true,...extra});}
+test('profile correction preserves funded wallet and payment while invalidating sessions and document approval',async t=>{
+ const f=await funded(t),before=f.user(),amount=(await participationSummary(f.DB,before)).wallet.balance_rial;
+ assert.equal((await profileEdit(f,profileInput())).status,200);const after=f.user();assert.equal(after.profile_version,2);assert.equal(after.session_version,before.session_version+1);assert.equal(after.document_review_status,'rejected');assert.equal(after.document_version,before.document_version+1);assert.equal((await participationSummary(f.DB,after)).wallet.balance_rial,amount);assert.equal(f.tx().status,'paid');assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM account_profile_events').get().n,1);
+});
+test('concurrent profile corrections cannot overwrite each other',async t=>{
+ const f=await funded(t);const results=await Promise.all([profileEdit(f,profileInput()),profileEdit(f,profileInput({full_name:'Another manager edit'}))]);assert.equal(results.filter(r=>r.status===200).length,1);assert.equal(results.filter(r=>r.status===409).length,1);assert.equal(f.user().profile_version,2);
+});
+test('profile correction is blocked during gateway request locks and pending bank outcomes',async t=>{
+ const f=await funded(t);f.sql.prepare("INSERT INTO payment_invoices(id,registration_id,title,amount_rial,request_lock_until) VALUES('profile-lock',1,'Test',10000000,unixepoch()+60)").run();assert.equal((await profileEdit(f,profileInput())).status,409);assert.equal(f.user().profile_version,1);f.sql.exec("UPDATE payment_invoices SET request_lock_until=0 WHERE id='profile-lock'");f.sql.prepare("INSERT INTO payment_transactions(registration_id,provider,amount_rial,authority,status) VALUES(1,'zibal',10000000,'profile-pending','redirected')").run();assert.equal((await profileEdit(f,profileInput())).status,409);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM account_profile_events').get().n,0);
+});
+test('phone update fails closed when SMS is unavailable or OTP verification fails',async t=>{
+ const f=await funded(t);const body=profileInput({phone:'09120000009'});assert.equal((await profileEdit(f,body,'/phone-code',{smsConfigured:async()=>false})).status,503);assert.equal((await profileEdit(f,body,'/phone-code',{issueChallenge:async()=>{throw Error('provider');}})).status,503);assert.equal((await profileEdit(f,{...body,phone_code:'1234567890'},'',{consumeChallenge:async()=>false})).status,422);assert.equal(f.user().phone,'09120000000');
+});
+test('bank-loan preference change alone does not reset document review',async t=>{
+ const f=await funded(t);const before=f.user();assert.equal((await profileEdit(f,profileInput({full_name:before.full_name,national_id:before.national_id,bank_loan:before.bank_loan?0:1}))).status,200);assert.equal(f.user().document_version,before.document_version);assert.equal(f.user().document_review_status,before.document_review_status);
+});

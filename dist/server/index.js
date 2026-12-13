@@ -1,3 +1,4 @@
+import {editAccountProfile} from './account-profile.js';
 import {SUPPORT_ANALYSIS_GUIDANCE,supportAnalysisFallback,analysisIntent} from './support-analysis.js';
 import {supportRoute,TERMS_VERSION} from './saman-support.js';
 import {reviewDocuments,resubmitDocuments} from './document-review.js';
@@ -19,7 +20,7 @@ const RETIRED_SUPPORT_MODELS = new Set(["@cf/meta/llama-3.1-8b-instruct-fp8"]);
 const BACKUP_TABLES = [
   "projects", "investment_leads", "posts", "contact_messages", "settings",
   "fukatis_property_inventory", "fukatis_registrations", "verification_challenges",
-  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "support_messages", "document_review_events", "document_upload_revisions", "participation_declarations", "readiness_sms_outbox", "audit_events",
+  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "account_profile_events", "profile_phone_challenges", "support_messages", "document_review_events", "document_upload_revisions", "participation_declarations", "readiness_sms_outbox", "audit_events",
   "fukatis_site_config_revisions", "fukatis_license_codes", "fukatis_contracts",
   "fukatis_notifications", "fukatis_capacity_reservations", "external_service_settings", "backup_runs",
 ];
@@ -247,27 +248,29 @@ async function sendSms(env, destination, message, purpose, verificationCode) {
 }
 
 async function issueChallenge(env, purpose, subjectId, destination) {
+  const table=purpose==='admin_profile_phone'?'profile_phone_challenges':'verification_challenges';
   if(String(env.OTP_SECRET||"").length<32)throw new Error("auth_not_configured");
   const generatedCode = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
   const delivery = await sendSms(env, destination, `کد تایید بانی ارگ: ${generatedCode}\nاعتبار: ۵ دقیقه`, purpose, generatedCode);
   const code = delivery.verificationCode;
   const hash = await sha256(`${purpose}:${subjectId}:${code}:${env.OTP_SECRET}`);
   const expires = Math.floor(Date.now()/1000) + 300;
-  await env.DB.prepare("UPDATE verification_challenges SET consumed_at=CURRENT_TIMESTAMP WHERE purpose=? AND subject_id=? AND consumed_at IS NULL").bind(purpose, String(subjectId)).run();
-  await env.DB.prepare("INSERT INTO verification_challenges(purpose,subject_id,destination,code_hash,expires_at) VALUES(?,?,?,?,?)").bind(purpose, String(subjectId), destination, hash, expires).run();
+  await env.DB.prepare(`UPDATE ${table} SET consumed_at=CURRENT_TIMESTAMP WHERE purpose=? AND subject_id=? AND consumed_at IS NULL`).bind(purpose, String(subjectId)).run();
+  await env.DB.prepare(`INSERT INTO ${table}(purpose,subject_id,destination,code_hash,expires_at) VALUES(?,?,?,?,?)`).bind(purpose, String(subjectId), destination, hash, expires).run();
 }
 
 async function consumeChallenge(env, purpose, subjectId, code) {
+  const table=purpose==='admin_profile_phone'?'profile_phone_challenges':'verification_challenges';
   if(String(env.OTP_SECRET||"").length<32)return false;
-  const row = await env.DB.prepare("SELECT * FROM verification_challenges WHERE purpose=? AND subject_id=? AND consumed_at IS NULL ORDER BY id DESC LIMIT 1").bind(purpose, String(subjectId)).first();
+  const row = await env.DB.prepare(`SELECT * FROM ${table} WHERE purpose=? AND subject_id=? AND consumed_at IS NULL ORDER BY id DESC LIMIT 1`).bind(purpose, String(subjectId)).first();
   const now = Math.floor(Date.now()/1000);
   if (!row || Number(row.expires_at) < now || Number(row.attempts) >= 5) return false;
   const expected = await sha256(`${purpose}:${subjectId}:${code}:${env.OTP_SECRET}`);
   if (!timingSafeEqual(expected, row.code_hash)) {
-    await env.DB.prepare("UPDATE verification_challenges SET attempts=attempts+1 WHERE id=? AND consumed_at IS NULL AND attempts<5").bind(row.id).run();
+    await env.DB.prepare(`UPDATE ${table} SET attempts=attempts+1 WHERE id=? AND consumed_at IS NULL AND attempts<5`).bind(row.id).run();
     return false;
   }
-  const consumed = await env.DB.prepare("UPDATE verification_challenges SET consumed_at=CURRENT_TIMESTAMP WHERE id=? AND consumed_at IS NULL AND attempts<5 AND expires_at>=?").bind(row.id,now).run();
+  const consumed = await env.DB.prepare(`UPDATE ${table} SET consumed_at=CURRENT_TIMESTAMP WHERE id=? AND consumed_at IS NULL AND attempts<5 AND expires_at>=?`).bind(row.id,now).run();
   return Number(consumed.meta?.changes || 0) === 1;
 }
 
@@ -747,6 +750,7 @@ async function handleFukatisApi(request, env, url) {
       return json({ok:true,sms_state:await sendReadinessSms(env,user)},200,NO_STORE);
     }
   }
+  if(url.pathname.startsWith('/api/fukatis/admin/accounts/')){const edited=await editAccountProfile(request,env,url,{json,bodyJson,consumeRateLimit,consumeNamedRateLimit,smsConfigured,issueChallenge,consumeChallenge,actor:async()=>(await (await isFukatisAdminAuthenticated(request,env)?getFukatisAdminConfig(env):getAuthConfig(env))).username||'admin'});if(edited)return edited;}
   if(url.pathname.startsWith('/api/fukatis/admin/accounts/')){const response=await handleAdminAccounts(request,env,url,{json,bodyJson,consumeRateLimit,actor:async()=>(await (await isFukatisAdminAuthenticated(request,env)?getFukatisAdminConfig(env):getAuthConfig(env))).username||'admin'});if(response)return response;}
   if(url.pathname.startsWith('/api/fukatis/payment/') || url.pathname.startsWith('/api/fukatis/admin/invoices') || url.pathname.startsWith('/api/fukatis/admin/payments/')){
     const response=await handleZibalPayments(request,env,url,{json,bodyJson,currentFukatisUser,consumeRateLimit,consumeNamedRateLimit});

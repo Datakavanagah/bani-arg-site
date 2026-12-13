@@ -75,6 +75,7 @@ export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   trackingCode: text("tracking_code").notNull().unique(),
   fullName: text("full_name").notNull(),
+  profileVersion: integer("profile_version").notNull().default(1),
   phone: text("phone").notNull().unique(),
   username: text("username").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
@@ -237,3 +238,11 @@ export const documentUploadRevisions=sqliteTable('document_upload_revisions',{
 export const supportMessages=sqliteTable('support_messages',{
  id:integer('id').primaryKey({autoIncrement:true}),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),sender:text('sender').notNull(),body:text('body').notNull(),requestKey:text('request_key').notNull().unique(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 },table=>[index('idx_support_owner').on(table.registrationId,table.id)]);
+
+export const accountProfileEvents=sqliteTable('account_profile_events',{
+ id:text('id').primaryKey(),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),previousVersion:integer('previous_version').notNull(),oldData:text('old_data').notNull(),newData:text('new_data').notNull(),reason:text('reason').notNull(),actor:text('actor').notNull(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+},table=>[uniqueIndex('idx_profile_event_version').on(table.registrationId,table.previousVersion)]);
+
+export const profilePhoneChallenges=sqliteTable('profile_phone_challenges',{
+ id:integer('id').primaryKey({autoIncrement:true}),purpose:text('purpose').notNull(),subjectId:text('subject_id').notNull(),destination:text('destination').notNull(),codeHash:text('code_hash').notNull(),attempts:integer('attempts').notNull().default(0),expiresAt:integer('expires_at').notNull(),consumedAt:text('consumed_at'),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+});
