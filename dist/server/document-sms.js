@@ -6,6 +6,13 @@ function documentTemplateId(env,decision){
  return id===undefined||id===''?APPROVED_DOCUMENT_SMS_TEMPLATES[decision]:id;
 }
 export function documentSmsConfigured(env,decision){const id=documentTemplateId(env,decision);return env.SMS_DOCUMENTS_ENABLED==='true'&&URL_PATTERN.test(String(env.SMS_DOCUMENTS_API_URL||''))&&/^[1-9]\d*$/.test(String(id||''))&&Number(id)<=2147483647;}
+export function documentSmsIssues(env){
+ const issues=[];
+ if(env.SMS_DOCUMENTS_ENABLED!=='true')issues.push('disabled');
+ if(!URL_PATTERN.test(String(env.SMS_DOCUMENTS_API_URL||'')))issues.push('shared_service_missing');
+ for(const decision of ['approved','rejected']){const id=documentTemplateId(env,decision);if(!/^[1-9]\d*$/.test(String(id||''))||Number(id)>2147483647)issues.push(decision+'_template_invalid');}
+ return issues;
+}
 export async function sendDocumentReviewSms(env,eventId,{fetcher=fetch}={}){
  const db=env.DB,now=Math.floor(Date.now()/1000);
  await db.prepare("UPDATE document_sms_outbox SET state='unknown',error_code='delivery_unknown',lock_token='',lock_until=0 WHERE review_event_id=? AND state='sending' AND lock_until<?").bind(eventId,now).run();
@@ -26,7 +33,7 @@ export async function sendDocumentReviewSms(env,eventId,{fetcher=fetch}={}){
 export async function documentSmsRoute(request,env,url,h){
  if(url.pathname==='/api/fukatis/admin/document-sms'&&request.method==='GET'){
  await env.DB.prepare("UPDATE document_sms_outbox SET state='unknown',error_code='delivery_unknown',lock_token='',lock_until=0 WHERE state='sending' AND lock_until<unixepoch()").run();
- const rows=await env.DB.prepare('SELECT o.review_event_id,o.document_version,o.decision,o.state,o.attempts,o.created_at,r.username FROM document_sms_outbox o JOIN fukatis_registrations r ON r.id=o.registration_id ORDER BY o.created_at DESC,o.rowid DESC LIMIT 100').all();return h.json({ok:true,data:rows.results||[],configured:{approved:documentSmsConfigured(env,'approved'),rejected:documentSmsConfigured(env,'rejected')}});
+ const rows=await env.DB.prepare('SELECT o.review_event_id,o.document_version,o.decision,o.state,o.attempts,o.created_at,r.username FROM document_sms_outbox o JOIN fukatis_registrations r ON r.id=o.registration_id ORDER BY o.created_at DESC,o.rowid DESC LIMIT 100').all();return h.json({ok:true,data:rows.results||[],configuration_issues:documentSmsIssues(env),configured:{approved:documentSmsConfigured(env,'approved'),rejected:documentSmsConfigured(env,'rejected')}});
  }
  const retry=url.pathname.match(/^\/api\/fukatis\/admin\/document-sms\/([a-f0-9-]{36})\/retry$/);
  if(retry&&request.method==='POST'){
