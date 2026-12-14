@@ -291,7 +291,7 @@ test('ordinary verified phone correction is distinguishable from manager overrid
  const f=await funded(t);assert.equal((await profileEdit(f,profileInput({phone:'09120000009',phone_code:'1234567890'}))).status,200);assert.equal(f.sql.prepare('SELECT phone_verification FROM account_profile_events').get().phone_verification,'otp');
 });
 import {reviewDocuments} from '../dist/server/document-review.js';
-import {sendDocumentReviewSms} from '../dist/server/document-sms.js';
+import {sendDocumentReviewSms,documentSmsConfigured} from '../dist/server/document-sms.js';
 async function reviewedFixture(t,decision='approved'){
  const f=await fixture(t);f.sql.exec("UPDATE fukatis_registrations SET document_review_status='pending'");const outcome=await reviewDocuments(f.DB,1,{document_version:1,document_review_status:decision,rejection_reason:'Private detailed rejection reason'},'test-admin');assert.ok(outcome.ok);return {...f,eventId:outcome.event_id};
 }
@@ -324,4 +324,17 @@ test('expired document SMS send lock becomes unknown and never causes an automat
 test('approved readiness template 615349 is the default while explicit template settings and send opt-in remain enforced',()=>{
  const configured={SMS_READINESS_API_URL:'https://console.melipayamak.com/api/send/shared/testonly',SMS_READINESS_ENABLED:'true'};
  assert.equal(readinessSmsConfigured(configured),true);assert.equal(readinessSmsConfigured({...configured,SMS_READINESS_TEMPLATE_ID:'invalid'}),false);assert.equal(readinessSmsConfigured({...configured,SMS_READINESS_ENABLED:'false'}),false);
+});
+
+test('approved document template defaults map approval to 617485 and correction to 617486 in real request payloads',async t=>{
+ for(const decision of ['approved','rejected']){
+  const f=await reviewedFixture(t,decision),env={...f.env,SMS_DOCUMENTS_ENABLED:'true',SMS_DOCUMENTS_API_URL:'https://console.melipayamak.com/api/send/shared/testonly'};const calls=[];
+  assert.equal(await sendDocumentReviewSms(env,f.eventId,{fetcher:async(url,options)=>{calls.push(JSON.parse(options.body));return Response.json({recId:'10001'});}}),'sent');
+  assert.equal(calls[0].bodyId,decision==='approved'?617485:617486);assert.deepEqual(calls[0].args,['test']);
+ }
+});
+test('approved document defaults do not bypass explicit disabled, missing service or invalid template settings',()=>{
+ const env={SMS_DOCUMENTS_ENABLED:'true',SMS_DOCUMENTS_API_URL:'https://console.melipayamak.com/api/send/shared/testonly'};
+ assert.equal(documentSmsConfigured(env,'approved'),true);assert.equal(documentSmsConfigured(env,'rejected'),true);assert.equal(documentSmsConfigured(env,'unknown'),false);
+ assert.equal(documentSmsConfigured({...env,SMS_DOCUMENTS_ENABLED:'false'},'approved'),false);assert.equal(documentSmsConfigured({...env,SMS_DOCUMENTS_API_URL:''},'approved'),false);assert.equal(documentSmsConfigured({...env,SMS_DOCUMENTS_APPROVED_TEMPLATE_ID:'invalid'},'approved'),false);assert.equal(documentSmsConfigured({...env,SMS_DOCUMENTS_REJECTED_TEMPLATE_ID:'0'},'rejected'),false);
 });

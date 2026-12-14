@@ -1,5 +1,11 @@
 const URL_PATTERN=/^https:\/\/console\.melipayamak\.com\/api\/send\/shared\/[A-Za-z0-9]+$/;
-export function documentSmsConfigured(env,decision){const id=env[decision==='approved'?'SMS_DOCUMENTS_APPROVED_TEMPLATE_ID':'SMS_DOCUMENTS_REJECTED_TEMPLATE_ID'];return env.SMS_DOCUMENTS_ENABLED==='true'&&URL_PATTERN.test(String(env.SMS_DOCUMENTS_API_URL||''))&&/^[1-9]\d*$/.test(String(id||''))&&Number(id)<=2147483647;}
+export const APPROVED_DOCUMENT_SMS_TEMPLATES=Object.freeze({approved:617485,rejected:617486});
+function documentTemplateId(env,decision){
+ if(!Object.hasOwn(APPROVED_DOCUMENT_SMS_TEMPLATES,decision))return undefined;
+ const id=env[decision==='approved'?'SMS_DOCUMENTS_APPROVED_TEMPLATE_ID':'SMS_DOCUMENTS_REJECTED_TEMPLATE_ID'];
+ return id===undefined||id===''?APPROVED_DOCUMENT_SMS_TEMPLATES[decision]:id;
+}
+export function documentSmsConfigured(env,decision){const id=documentTemplateId(env,decision);return env.SMS_DOCUMENTS_ENABLED==='true'&&URL_PATTERN.test(String(env.SMS_DOCUMENTS_API_URL||''))&&/^[1-9]\d*$/.test(String(id||''))&&Number(id)<=2147483647;}
 export async function sendDocumentReviewSms(env,eventId,{fetcher=fetch}={}){
  const db=env.DB,now=Math.floor(Date.now()/1000);
  await db.prepare("UPDATE document_sms_outbox SET state='unknown',error_code='delivery_unknown',lock_token='',lock_until=0 WHERE review_event_id=? AND state='sending' AND lock_until<?").bind(eventId,now).run();
@@ -11,7 +17,7 @@ export async function sendDocumentReviewSms(env,eventId,{fetcher=fetch}={}){
  const claim=await db.prepare("UPDATE document_sms_outbox SET state='sending',attempts=attempts+1,lock_token=?,lock_until=?,updated_at=CURRENT_TIMESTAMP WHERE review_event_id=? AND state IN ('pending','failed') AND lock_until<? AND EXISTS(SELECT 1 FROM fukatis_registrations r WHERE r.id=document_sms_outbox.registration_id AND r.archived_at IS NULL AND r.document_version=document_sms_outbox.document_version AND r.document_review_status=document_sms_outbox.decision)").bind(token,now+90,eventId,now).run();
  if(!Number(claim.meta?.changes))return (await db.prepare('SELECT state FROM document_sms_outbox WHERE review_event_id=?').bind(eventId).first())?.state||'pending';
  let state='unknown',error='delivery_unknown',reference='';
- try{const r=await fetcher(env.SMS_DOCUMENTS_API_URL,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'content-type':'application/json'},body:JSON.stringify({to:row.phone,bodyId:Number(env[row.decision==='approved'?'SMS_DOCUMENTS_APPROVED_TEMPLATE_ID':'SMS_DOCUMENTS_REJECTED_TEMPLATE_ID']),args:[row.tracking_code]})});const body=await r.json();
+ try{const r=await fetcher(env.SMS_DOCUMENTS_API_URL,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'content-type':'application/json'},body:JSON.stringify({to:row.phone,bodyId:Number(documentTemplateId(env,row.decision)),args:[row.tracking_code]})});const body=await r.json();
  if(r.ok&&((typeof body.recId==='string'&&/^[1-9]\d{0,30}$/.test(body.recId))||(Number.isSafeInteger(body.recId)&&body.recId>0))){state='sent';error='';reference=String(body.recId);}else if(r.status>=400&&r.status<500){state='failed';error='provider_rejected';}
  }catch{}
  await db.prepare("UPDATE document_sms_outbox SET state=?,error_code=?,provider_reference=?,sent_at=CASE WHEN ?='sent' THEN CURRENT_TIMESTAMP ELSE sent_at END,lock_token='',lock_until=0,updated_at=CURRENT_TIMESTAMP WHERE review_event_id=? AND lock_token=?").bind(state,error,reference,state,eventId,token).run();return state;
