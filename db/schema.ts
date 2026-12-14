@@ -169,6 +169,7 @@ export const participationDeclarations=sqliteTable('participation_declarations',
   acceptedAt:text('accepted_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 export const readinessSmsOutbox=sqliteTable('readiness_sms_outbox',{
+ deliveryStatus:text('delivery_status').notNull().default(''),deliveryCode:integer('delivery_code'),deliveryCheckedAt:text('delivery_checked_at'),
   registrationId:integer('registration_id').primaryKey().references(()=>participationDeclarations.registrationId),
   state:text('state').notNull().default('pending'),attempts:integer('attempts').notNull().default(0),
   lockUntil:integer('lock_until').notNull().default(0),lockToken:text('lock_token').notNull().default(''),
@@ -248,5 +249,6 @@ export const profilePhoneChallenges=sqliteTable('profile_phone_challenges',{
 });
 
 export const documentSmsOutbox=sqliteTable('document_sms_outbox',{
+ deliveryStatus:text('delivery_status').notNull().default(''),deliveryCode:integer('delivery_code'),deliveryCheckedAt:text('delivery_checked_at'),
  reviewEventId:text('review_event_id').primaryKey().references(()=>documentReviewEvents.id),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),documentVersion:integer('document_version').notNull(),decision:text('decision').notNull(),state:text('state').notNull().default('pending'),attempts:integer('attempts').notNull().default(0),lockToken:text('lock_token').notNull().default(''),lockUntil:integer('lock_until').notNull().default(0),errorCode:text('error_code').notNull().default(''),providerReference:text('provider_reference').notNull().default(''),sentAt:text('sent_at'),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),updatedAt:text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 });

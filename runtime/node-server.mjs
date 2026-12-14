@@ -287,6 +287,8 @@ async function applyMigrations(database) {
   migrations.push("0018_admin_profile_edits.sql");
   migrations.push("0019_admin_phone_override.sql");
   migrations.push("0020_document_review_sms.sql");
+  migrations.push("0021_reopen_document_review.sql");
+  migrations.push("0022_sms_delivery_status.sql");
   for (const name of migrations) {
     if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;
     const sql = await readFile(join(migrationDirectory, name), "utf8");

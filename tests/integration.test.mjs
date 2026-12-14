@@ -264,7 +264,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const rateClock=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));try{rateClock.exec('UPDATE request_limits SET window_started=0');}finally{rateClock.close();}
     const cityHeaders={cookie:cityAdminCookie,'content-type':'application/json'};
     // Exercise sensitive management authorization boundaries against a real local runtime.
-    for(const path of ['/api/fukatis/admin-summary','/api/fukatis/registrations','/api/fukatis/admin/invoices','/api/fukatis/admin/notifications','/api/fukatis/admin/support','/api/fukatis/admin/site-config','/api/fukatis/documents/'+pendingReview.id+'/identity','/api/admin/external-services','/api/admin/backups/status']){
+    for(const path of ['/api/fukatis/admin-summary','/api/fukatis/registrations','/api/fukatis/admin/invoices','/api/fukatis/admin/notifications','/api/fukatis/admin/sms-delivery','/api/fukatis/admin/support','/api/fukatis/admin/site-config','/api/fukatis/documents/'+pendingReview.id+'/identity','/api/admin/external-services','/api/admin/backups/status']){
       await expectStatus(await request(path),401);
       await expectStatus(await request(path,{headers:{cookie:consultationCookie}}),401);
     }

@@ -1,3 +1,4 @@
+import {smsDeliveryRoute} from './sms-delivery.js';
 import {sendDocumentReviewSms,documentSmsRoute} from './document-sms.js';
 import {editAccountProfile} from './account-profile.js';
 import {SUPPORT_ANALYSIS_GUIDANCE,supportAnalysisFallback,analysisIntent} from './support-analysis.js';
@@ -723,6 +724,7 @@ async function putPrivateDocument(env, prefix, kind, file, maxSize = 5_000_000) 
 }
 
 async function handleFukatisApi(request, env, url) {
+  if(url.pathname==='/api/fukatis/admin/sms-delivery')return smsDeliveryRoute(request,env,url,{json:(data,status=200)=>json(data,status,NO_STORE),bodyJson,consumeRateLimit});
   if(url.pathname.startsWith('/api/fukatis/admin/document-sms')){const sms=await documentSmsRoute(request,env,url,{json,consumeRateLimit});if(sms)return sms;}
   if(['/api/fukatis/support','/api/fukatis/admin/support'].includes(url.pathname))return supportRoute(request,env,url,{json,bodyJson,currentFukatisUser,consumeRateLimit});
   if(url.pathname==='/api/fukatis/assistant'&&request.method==='POST'){
@@ -1108,6 +1110,7 @@ async function handleFukatisApi(request, env, url) {
     if (!hasStatus && !hasDocumentStatus && !hasNotes) return json({ok:false,error:"empty_update"},422,NO_STORE);
     const id=Number(registrationMatch[1]),notes=hasNotes?cleanText(input.admin_notes,1200):null;
     if(hasDocumentStatus){if(hasStatus||hasNotes)return json({ok:false,error:'separate_document_review'},422,NO_STORE);const outcome=await reviewDocuments(env.DB,id,input,(await (await isFukatisAdminAuthenticated(request,env)?getFukatisAdminConfig(env):getAuthConfig(env))).username||'admin');if(outcome.ok){let smsState='pending';try{smsState=await sendDocumentReviewSms(env,outcome.event_id);}catch{}return json({...outcome,sms_state:smsState},200,NO_STORE);}return json({ok:false,error:outcome.error},outcome.status,NO_STORE);}
+    if(hasStatus && input.status==='reviewing'){const row=await env.DB.prepare('SELECT signed_at,archived_at FROM fukatis_registrations WHERE id=?').bind(id).first();if(!row)return json({ok:false,error:'not_found'},404,NO_STORE);if(!row.signed_at||row.archived_at)return json({ok:false,error:'registration_not_finalized'},409,NO_STORE);}
     if(hasStatus && input.status==='approved'){
       const user=await env.DB.prepare('SELECT * FROM fukatis_registrations WHERE id=?').bind(id).first();
       if(user && !await consultationPaid(env.DB,user))return json({ok:false,error:'consultation_payment_required'},409,NO_STORE);

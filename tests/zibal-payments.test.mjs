@@ -338,3 +338,7 @@ test('approved document defaults do not bypass explicit disabled, missing servic
  assert.equal(documentSmsConfigured(env,'approved'),true);assert.equal(documentSmsConfigured(env,'rejected'),true);assert.equal(documentSmsConfigured(env,'unknown'),false);
  assert.equal(documentSmsConfigured({...env,SMS_DOCUMENTS_ENABLED:'false'},'approved'),false);assert.equal(documentSmsConfigured({...env,SMS_DOCUMENTS_API_URL:''},'approved'),false);assert.equal(documentSmsConfigured({...env,SMS_DOCUMENTS_APPROVED_TEMPLATE_ID:'invalid'},'approved'),false);assert.equal(documentSmsConfigured({...env,SMS_DOCUMENTS_REJECTED_TEMPLATE_ID:'0'},'rejected'),false);
 });
+
+test('moving a finalized account to reviewing reopens approved or rejected documents without deleting review history',async t=>{
+ for(const state of ['approved','rejected']){const f=await fixture(t);f.sql.prepare('UPDATE fukatis_registrations SET document_review_status=?').run(state);f.sql.exec("UPDATE fukatis_registrations SET status='reviewing' WHERE id=1");assert.equal(f.user().document_review_status,'pending');assert.equal(f.user().document_version,2);f.sql.exec("UPDATE fukatis_registrations SET status='reviewing' WHERE id=1");assert.equal(f.user().document_version,2);const outcome=await reviewDocuments(f.DB,1,{document_version:2,document_review_status:'approved'},'test-admin');assert.ok(outcome.ok);assert.equal(f.user().document_review_status,'approved');}
+});
