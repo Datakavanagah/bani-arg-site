@@ -44,4 +44,4 @@
   window.FukatisSiteConfig={apply:apply,get:function(){return current;}};
 })();
 
-if(String(location.pathname||'').startsWith('/shahrak/')&&!location.pathname.startsWith('/shahrak/admin')&&!location.pathname.startsWith('/shahrak/customizer')){const css=document.createElement('link');css.rel='stylesheet';css.href='/shahrak/assets/saman-help.css?v=3';document.head.append(css);const script=document.createElement('script');script.src='/shahrak/assets/saman-help.js?v=3';script.defer=true;document.body.append(script);}
+if(String(location.pathname||'').startsWith('/shahrak/')&&!location.pathname.startsWith('/shahrak/admin')&&!location.pathname.startsWith('/shahrak/customizer')){const css=document.createElement('link');css.rel='stylesheet';css.href='/shahrak/assets/saman-help.css?v=3';document.head.append(css);const script=document.createElement('script');script.src='/shahrak/assets/saman-help.js?v=20261215-1';script.defer=true;document.body.append(script);}

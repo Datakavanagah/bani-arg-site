@@ -72,6 +72,7 @@ export const fukatisPropertyInventory = sqliteTable("fukatis_property_inventory"
 });
 
 export const fukatisRegistrations = sqliteTable("fukatis_registrations", {
+  paymentHold: integer("payment_hold").notNull().default(0),
   id: integer("id").primaryKey({ autoIncrement: true }),
   trackingCode: text("tracking_code").notNull().unique(),
   fullName: text("full_name").notNull(),
@@ -115,6 +116,7 @@ export const fukatisCapacityReservations = sqliteTable("fukatis_capacity_reserva
 }, (table) => [index("idx_fukatis_capacity_reservations_property").on(table.propertyCode)]);
 
 export const paymentInvoices = sqliteTable('payment_invoices', {
+  dueAt:text('due_at'),
   id: text('id').primaryKey(),
   registrationId: integer('registration_id').notNull().references(()=>fukatisRegistrations.id),
   kind: text('kind').notNull().default('installment'),
@@ -252,3 +254,6 @@ export const documentSmsOutbox=sqliteTable('document_sms_outbox',{
  deliveryStatus:text('delivery_status').notNull().default(''),deliveryCode:integer('delivery_code'),deliveryCheckedAt:text('delivery_checked_at'),
  reviewEventId:text('review_event_id').primaryKey().references(()=>documentReviewEvents.id),registrationId:integer('registration_id').notNull().references(()=>fukatisRegistrations.id),documentVersion:integer('document_version').notNull(),decision:text('decision').notNull(),state:text('state').notNull().default('pending'),attempts:integer('attempts').notNull().default(0),lockToken:text('lock_token').notNull().default(''),lockUntil:integer('lock_until').notNull().default(0),errorCode:text('error_code').notNull().default(''),providerReference:text('provider_reference').notNull().default(''),sentAt:text('sent_at'),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),updatedAt:text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 });
+
+export const securityEvents=sqliteTable('security_events',{id:integer('id').primaryKey({autoIncrement:true}),actorKind:text('actor_kind').notNull(),actorId:text('actor_id').notNull(),action:text('action').notNull(),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`)});
+export const notificationReads=sqliteTable('notification_reads',{username:text('username').primaryKey(),notificationId:integer('notification_id').notNull().default(0),supportId:integer('support_id').notNull().default(0)});

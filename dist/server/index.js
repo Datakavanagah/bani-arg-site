@@ -1,3 +1,5 @@
+import {participationAccess,paymentAccessRoute} from './payment-access.js';
+import {recordSecurity,activityRoute} from './account-activity.js';
 import {smsDeliveryRoute} from './sms-delivery.js';
 import {sendDocumentReviewSms,documentSmsRoute} from './document-sms.js';
 import {editAccountProfile} from './account-profile.js';
@@ -22,7 +24,7 @@ const RETIRED_SUPPORT_MODELS = new Set(["@cf/meta/llama-3.1-8b-instruct-fp8"]);
 const BACKUP_TABLES = [
   "projects", "investment_leads", "posts", "contact_messages", "settings",
   "fukatis_property_inventory", "fukatis_registrations", "verification_challenges",
-  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "account_profile_events", "profile_phone_challenges", "support_messages", "document_review_events", "document_sms_outbox", "document_upload_revisions", "participation_declarations", "readiness_sms_outbox", "audit_events",
+  "request_limits", "sms_delivery_log", "payment_invoices", "payment_transactions", "wallet_ledger", "wallet_adjustments", "account_admin_events", "account_profile_events", "profile_phone_challenges", "support_messages", "document_review_events", "document_sms_outbox", "document_upload_revisions", "participation_declarations", "readiness_sms_outbox", "audit_events", "security_events", "notification_reads",
   "fukatis_site_config_revisions", "fukatis_license_codes", "fukatis_contracts",
   "fukatis_notifications", "fukatis_capacity_reservations", "external_service_settings", "backup_runs",
 ];
@@ -46,7 +48,7 @@ const SUPPORT_KNOWLEDGE = `
 ورود سرمایه گذاران، بازیابی رمز و پیگیری پرونده از سامانه سامان انجام می شود. در صورت فعال نبودن پیامک یا پرداخت، کاربر باید با پشتیبانی تماس بگیرد و نباید وعده فعال بودن سرویس داده شود.
 حوزه های بانی ارگ شامل توسعه زیرساخت صنفی، سرمایه گذاری و املاک، فناوری و هوشمندسازی، خدمات بیمه ای، زنجیره سازی مجتمع ها و راهکارهای داده محور است.
 چارت سازمانی بانی ارگ شامل مدیرعامل، تیم مشاوران و پنج معاونت فنی، حقوقی، فناوری، بازرگانی و اداری–مالی است. زیرواحدهای تخصصی هر معاونت و پروژه‌های راهبردی در چارت تعاملی صفحه اصلی نمایش داده می‌شوند. نام اشخاص و اعضای هر واحد هنوز به‌صورت عمومی منتشر نشده است.
-همکاران معرفی شده: چکاب اراک، شرکت فوکاتیس، اتحادیه صنعتگران اراک، پارک علم و فناوری استان مرکزی، سازمان همیاری های استان مرکزی، بانک کارآفرین، پیمانکاری فلاح، شرکت تربت پاک، انجمن انبوه سازان تهران و شرکت پتروسویل.
+همکاران معرفی شده: چکاب اراک، شرکت فوکاتیس، اتحادیه صنعتگران اراک، پارک علم و فناوری استان مرکزی، سازمان همیاری های استان مرکزی، بانک کارآفرین، پیمانکاری فلاح، شرکت تربت پاک، انجمن انبوه سازان تهران و شرکت پترونیل.
 نشانی دفتر: اراک، شهرک حافظیه، حافظ ۳، نبش کوچه نسترن یک، پلاک ۳. شماره تماس: ۰۹۱۲ ۰۹۱ ۸۲۹۷. ایمیل: Baamaraak@gmail.com.
 صفحات عمومی شامل صفحه اصلی، معرفی مجتمع سامان، ثبت نام، ورود و پیگیری، مستندات، تجربه تصویری، همکاران، مقالات، سوالات متداول و اخبار و ویدیوها است.
 آدرس صفحات اصلی: مجتمع سامان /shahrak/، ثبت نام /shahrak/register/، ورود /shahrak/login/، اخبار /news/، مقالات /articles/، پرسش های متداول /faq/ و همکاران /partners/ است.
@@ -69,7 +71,7 @@ function supportFallbackAnswer(message, siteContext = {}) {
   if (/مدرک|مدارک|آپلود/.test(text)) return "مدارک لازم در مراحل فرم ثبت‌نام مشخص می‌شوند. فایل‌ها باید با نوع و حجم مجاز بارگذاری شوند و پس از ارسال توسط مدیریت پروژه بررسی خواهند شد.";
   if (/پرداخت|درگاه|هزینه|قیمت|مبلغ/.test(text)) return "اطلاعات قطعی قیمت و پرداخت باید از مدیریت پروژه دریافت شود. پرداخت اینترنتی فقط پس از فعال‌سازی درگاه رسمی نمایش داده می‌شود؛ از انتقال وجه خارج از مسیرهای اعلام‌شده خودداری کنید.";
   if (/پیامک|کد تایید|رمز|ورود/.test(text)) return "کد تأیید یک‌بارمصرف و زمان‌دار است. اگر پیامک دریافت نشد، پس از پایان زمان انتظار دوباره تلاش کنید یا با پشتیبانی پروژه تماس بگیرید.";
-  if (/همکار|فوکاتیس|چکاب|پارک علم|همیاری|کارآفرین|فلاح|تربت پاک|انبوه.?ساز|پتروسویل/.test(text)) return "همکاران معرفی‌شده شامل چکاب اراک، شرکت فوکاتیس، اتحادیه صنعتگران اراک، پارک علم و فناوری استان مرکزی، سازمان همیاری‌های استان مرکزی، بانک کارآفرین، پیمانکاری فلاح، شرکت تربت پاک، انجمن انبوه‌سازان تهران و شرکت پتروسویل هستند. فهرست کامل در صفحه همکاران قرار دارد.";
+  if (/همکار|فوکاتیس|چکاب|پارک علم|همیاری|کارآفرین|فلاح|تربت پاک|انبوه.?ساز|پتروسویل/.test(text)) return "همکاران معرفی‌شده شامل چکاب اراک، شرکت فوکاتیس، اتحادیه صنعتگران اراک، پارک علم و فناوری استان مرکزی، سازمان همیاری‌های استان مرکزی، بانک کارآفرین، پیمانکاری فلاح، شرکت تربت پاک، انجمن انبوه‌سازان تهران و شرکت پترونیل هستند. فهرست کامل در صفحه همکاران قرار دارد.";
   if (/مدیرعامل|ساختار|چارت|تیم|اعضا|سمت|معاونت/.test(text)) return "ساختار اجرایی بانی ارگ شامل مدیرعامل، تیم مشاوران و پنج معاونت فنی، حقوقی، فناوری، بازرگانی و اداری–مالی است. زیرواحدها و پروژه‌های راهبردی در چارت سازمانی صفحه اصلی نمایش داده می‌شوند؛ نام اشخاص و اعضای هر واحد هنوز به‌صورت عمومی منتشر نشده است.";
   if (/چه پروژه|پروژه.?ها|حوزه.?های فعالیت/.test(text)) return "پروژه‌های معرفی‌شده بانی ارگ شامل مجتمع صنفی سامان، شبکه ملی زنجیره‌سازی مجتمع‌ها، ساماندهی کارگران ساختمانی، اکوسیستم جامع خدمات خودرویی، فین‌تک و بیمه مشاغل، پایش هوشمند شهری و لجستیک و زیست‌بوم هوشمند بازیافت است.";
   if (/سامان|مجتمع|پروژه/.test(text)) return "مجتمع صنفی سامان در اراک، پروژه محوری بانی ارگ برای توسعه زیرساخت حرفه‌ای واحدهای صنفی و صنعتی و ایجاد مسیر شفاف ثبت‌نام، بررسی و تخصیص است.";
@@ -503,6 +505,7 @@ function cookieValue(request, name) {
 }
 
 async function createSession(username, version, env) {
+  await recordSecurity(env.DB,'admin',username,'login');
   const payload = encodeBase64Url(JSON.stringify({ sub: username, ver: version, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS }));
   return `${payload}.${encodeBase64Url(await hmac(payload, env.ADMIN_SESSION_SECRET))}`;
 }
@@ -531,7 +534,7 @@ async function handleAuth(request, env, url) {
     const config = authenticated ? await getAuthConfig(env) : null;
     return json({ ok: true, authenticated, username: config?.username || null });
   }
-  if (url.pathname === "/api/auth/logout" && request.method === "POST") return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
+  if (url.pathname === "/api/auth/logout" && request.method === "POST") {if(await isAuthenticated(request,env))await recordSecurity(env.DB,'admin',(await getAuthConfig(env)).username,'logout');return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });}
 
   if (url.pathname === "/api/auth/credentials" && request.method === "POST") {
     if (!await isAuthenticated(request, env)) return json({ ok: false, error: "authentication_required" }, 401);
@@ -634,6 +637,7 @@ async function registrationFromToken(token, env) {
 }
 
 async function createFukatisUserSession(registration, env) {
+  await recordSecurity(env.DB,'user',registration.id,'login');
   const payload = encodeBase64Url(JSON.stringify({ id: registration.id, username: registration.username, ver: Number(registration.session_version || 1), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS }));
   return `${payload}.${encodeBase64Url(await hmac(`fukatis-user:${payload}`, fukatisSessionSecret(env)))}`;
 }
@@ -677,6 +681,7 @@ async function getFukatisAdminConfig(env) {
 }
 
 async function createFukatisAdminSession(config, env) {
+  await recordSecurity(env.DB,'admin',config.username,'login');
   const payload=encodeBase64Url(JSON.stringify({sub:config.username,ver:config.version,exp:Math.floor(Date.now()/1000)+SESSION_TTL_SECONDS}));
   return `${payload}.${encodeBase64Url(await hmac(`saman-admin:${payload}`,fukatisSessionSecret(env)))}`;
 }
@@ -724,6 +729,8 @@ async function putPrivateDocument(env, prefix, kind, file, maxSize = 5_000_000) 
 }
 
 async function handleFukatisApi(request, env, url) {
+ if(['/api/fukatis/participation-access','/api/fukatis/admin/participation-access'].includes(url.pathname))return paymentAccessRoute(request,env,url,{json,bodyJson,currentFukatisUser,consumeRateLimit,actor:url.pathname.includes('/admin/')?(await (await isFukatisAdminAuthenticated(request,env)?getFukatisAdminConfig(env):getAuthConfig(env))).username:''});
+  if(['/api/fukatis/security-events','/api/fukatis/activity','/api/fukatis/admin/security-events','/api/fukatis/admin/activity'].includes(url.pathname))return activityRoute(request,env,url,{json,bodyJson,currentFukatisUser});
   if(url.pathname==='/api/fukatis/admin/sms-delivery')return smsDeliveryRoute(request,env,url,{json:(data,status=200)=>json(data,status,NO_STORE),bodyJson,consumeRateLimit});
   if(url.pathname.startsWith('/api/fukatis/admin/document-sms')){const sms=await documentSmsRoute(request,env,url,{json,consumeRateLimit});if(sms)return sms;}
   if(['/api/fukatis/support','/api/fukatis/admin/support'].includes(url.pathname))return supportRoute(request,env,url,{json,bodyJson,currentFukatisUser,consumeRateLimit});
@@ -735,7 +742,7 @@ async function handleFukatisApi(request, env, url) {
     else if(/استرداد|بازگشت وجه|بازپرداخت/.test(message))answer='درخواست استرداد را از پشتیبانی با کد تراکنش و شرح درخواست ثبت کنید. نتیجه به نوع پرداخت، خدمت ارائه‌شده و مقررات مربوط بستگی دارد. دستیار امکان بازپرداخت یا تأیید پرداخت ندارد. صفحهٔ قوانین را مطالعه کنید.';
     else if(/مدارک|جواز/.test(message))answer='نتیجهٔ بررسی مدارک در پنل اعلام می‌شود. در صورت رد، دلیل و بخش بررسی و اصلاح مدارک را ببینید و فایل صحیح را مجدداً بارگذاری کنید.';
     if(answer)return json({ok:true,data:{answer,mode:'grounded'}});
-    const context=await buildSupportSiteContext(env);context.text+='\nاطلاعات شهرک: ۲۰۰ واحد؛ پیش‌ثبت‌نام و اعلام آمادگی، بدون رزرو خودکار. بانک کارآفرین. حداقل شارژ ۱۰ هزار تومان، سقف ۴۰۰ میلیون تومان، مشاوره یک میلیون تومان. قوانین در /shahrak/policies/ . اطلاعات حساب یا نتیجهٔ بانکی را حدس نزن.';
+    const context=await buildSupportSiteContext(env).catch(()=>({text:'اطلاعات زندهٔ پروژه در دسترس نیست؛ وضعیت فعلی را حدس نزن.',latestNews:[]}));context.text+='\nاطلاعات شهرک: ۲۰۰ واحد؛ پیش‌ثبت‌نام و اعلام آمادگی، بدون رزرو خودکار. بانک کارآفرین. حداقل شارژ ۱۰ هزار تومان، سقف ۴۰۰ میلیون تومان، مشاوره یک میلیون تومان. قوانین در /shahrak/policies/ . اطلاعات حساب یا نتیجهٔ بانکی را حدس نزن.';
     return json({ok:true,data:await supportChatReply(message,[],env,context)});
   }
   if(url.pathname==='/api/fukatis/participation/config'&&request.method==='GET')return json({ok:true,project_units:PROJECT_UNITS,loan_bank:'بانک کارآفرین',declaration_version:DECLARATION_VERSION,declaration_body:DECLARATION_BODY},200,NO_STORE);
@@ -743,6 +750,7 @@ async function handleFukatisApi(request, env, url) {
     const user=await currentFukatisUser(request,env);if(!user)return json({ok:false,error:'authentication_required'},401,NO_STORE);
     if(url.pathname.endsWith('/summary')&&request.method==='GET')return json({ok:true,...await participationSummary(env.DB,user),readiness_sms_configured:readinessSmsConfigured(env),payment:publicPaymentConfig(env),documents_approved:user.document_review_status==='approved',wallet_eligible:walletEligible(user)&&await consultationPaid(env.DB,user)},200,NO_STORE);
     if(url.pathname.endsWith('/leaderboard')&&request.method==='GET'){
+      if((await participationAccess(env.DB,user)).restricted)return json({ok:false,error:'unpaid_invoice_restriction'},403,NO_STORE);
       if(!user.signed_at)return json({ok:false,error:'registration_not_verified'},409,NO_STORE);
       if(!await consumeNamedRateLimit(env,'participation-leaderboard',user.id,30,60))return json({ok:false,error:'too_many_attempts'},429,NO_STORE);
       const offset=Math.max(0,Math.min(100000,Number(url.searchParams.get('offset'))||0)),limit=Math.max(1,Math.min(50,Number(url.searchParams.get('limit'))||10));
@@ -900,6 +908,7 @@ async function handleFukatisApi(request, env, url) {
   }
 
   if (url.pathname === "/api/fukatis/admin-logout" && request.method === "POST") {
+    if(await isFukatisAdminAuthenticated(request,env))await recordSecurity(env.DB,'admin',(await getFukatisAdminConfig(env)).username,'logout');
     return json({ok:true},200,{...NO_STORE,"set-cookie":fukatisAdminCookie("",0)});
   }
 
@@ -945,7 +954,7 @@ async function handleFukatisApi(request, env, url) {
       tracking_code:registration.tracking_code,username:registration.username,phone:registration.phone,property_label:registration.property_label},200,NO_STORE);
   }
 
-  if (url.pathname === "/api/fukatis/logout" && request.method === "POST") return json({ ok: true }, 200, { "set-cookie": fukatisUserCookie("", 0) });
+  if (url.pathname === "/api/fukatis/logout" && request.method === "POST") {const u=await currentFukatisUser(request,env);if(u)await recordSecurity(env.DB,'user',u.id,'logout');return json({ ok: true }, 200, { "set-cookie": fukatisUserCookie("", 0) });}
 
   if (url.pathname === "/api/fukatis/profile" && request.method === "GET") {
     const user = await currentFukatisUser(request, env);
@@ -973,10 +982,11 @@ async function handleFukatisApi(request, env, url) {
     const password = String(input.password || "").slice(0, 128);
     const code = normalizeDigits(input.code).replace(/\D/g, "");
     if (password.length < 10 || !/[A-Za-z]/.test(password) || !/\d/.test(password) || !/^\d{6}$/.test(code)) return json({ ok:false, error:"invalid_password_or_code" }, 422, NO_STORE);
-    const row = await env.DB.prepare("SELECT id FROM fukatis_registrations WHERE username=? AND archived_at IS NULL LIMIT 1").bind(username).first();
+    const row = await env.DB.prepare("SELECT id,password_hash FROM fukatis_registrations WHERE username=? AND archived_at IS NULL LIMIT 1").bind(username).first();
     if (row && !await consumeNamedRateLimit(env,"password-reset-account",row.id,8,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
     if (!row || !await consumeChallenge(env, "password_reset", row.id, code)) return json({ ok:false, error:"verification_failed" }, 422, NO_STORE);
-    await env.DB.prepare("UPDATE fukatis_registrations SET password_hash=?,session_version=session_version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(await hashPassword(password), row.id).run();
+    if(await verifyPassword(password,row.password_hash))return json({ok:false,error:"password_reused"},422,NO_STORE);
+    await env.DB.batch([env.DB.prepare("UPDATE fukatis_registrations SET password_hash=?,session_version=session_version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(await hashPassword(password), row.id),env.DB.prepare("INSERT INTO security_events(actor_kind,actor_id,action) VALUES('user',?,'password_reset')").bind(String(row.id))]);
     return json({ ok:true }, 200, { ...NO_STORE, "set-cookie":fukatisUserCookie("",0) });
   }
 
@@ -1232,7 +1242,7 @@ async function handleApi(request, env, url) {
     const input=await bodyJson(request),message=cleanText(input.message,700);
     if (message.length<2) return json({ok:false,error:"invalid_message"},422,{...NO_STORE,...supportCors});
     const history=Array.isArray(input.history)?input.history.slice(-6).map((item)=>({role:item?.role==="assistant"?"assistant":"user",content:cleanText(item?.content,700)})).filter((item)=>item.content):[];
-    const siteContext=await buildSupportSiteContext(env);
+    const siteContext=await buildSupportSiteContext(env).catch(()=>({text:'اطلاعات زندهٔ پروژه در دسترس نیست؛ وضعیت فعلی را حدس نزن.',latestNews:[]}));
     const reply=await supportChatReply(message,history,env,siteContext);
     return json({ok:true,data:reply},200,{...NO_STORE,...supportCors});
   }
@@ -1434,7 +1444,7 @@ async function handleApi(request, env, url) {
 
 function siteFoundation(html){
   if(html.includes('data-bani-foundation'))return html;
-  return html.replace('</head>','<link rel="stylesheet" href="/assets/site-foundation.css?v=20261212-font-2" data-bani-foundation><script src="/assets/site-foundation.js?v=20261212-zibal-1" defer></script></head>');
+  return html.replace('</head>','<link rel="stylesheet" href="/assets/site-foundation.css?v=20261212-font-2" data-bani-foundation><script src="/assets/site-foundation.js?v=20261212-zibal-1" defer></script><script src="/assets/account-experience.js?v=20261215-1" defer></script><script src="/assets/payment-access.js?v=20261215-1" defer></script></head>');
 }
 async function staticResponse(request, env, url, authenticated, fukatisAdminAuthenticated) {
   if (!env.ASSETS) return new Response("Assets binding unavailable", { status: 503 });
@@ -1567,6 +1577,7 @@ async function publicContentResponse(env, id, bySource=false) {
   const breadcrumb=`<nav class="news-breadcrumb" aria-label="مسیر صفحه"><a href="/">خانه</a><span>/</span><a href="${listing}">${post.content_type==='news'?'اخبار':'مقالات'}</a><span>/</span><span aria-current="page">${category}</span></nav>`;
   const date=publishedDate(post.published_at), dateMarkup=date?`<p class="story-published">انتشار: <time datetime="${escapeHtml(String(post.published_at).replace(' ','T')+'Z')}">${escapeHtml(date)}</time></p>`:'';
   let renderedHtml=html.replace('class="content-page"',`class="${pageClass}"`).replace('/assets/content-pages.css?v=20261210-assets-1','/assets/content-pages.css?v=20261210-assets-1').replace('<p class="hub-kicker">',`${breadcrumb}<p class="hub-kicker">`).replace('<div class="hub-main">',`${dateMarkup}<div class="hub-main">`);
+  if(post.image_key==='/assets/arak-wastewater-investment-1405-09-23.webp')renderedHtml=renderedHtml.replace('class="news-article-image"','class="news-article-image" width="1280" height="577" decoding="async" fetchpriority="high"');
   if(videoPaths.length) {
     const videoMarkup=`<div class="news-article-videos" aria-label="ویدیوهای خبر">${videoPaths.map((path,index)=>`<figure class="news-article-video-card"><video class="news-article-video" controls playsinline preload="none" poster="${postVideoPoster(post)}" width="640" height="360" aria-label="${title}${videoPaths.length>1?` - بخش ${index+1}`:''}"><source src="${path}" type="video/mp4">مرورگر شما امکان پخش این ویدئو را ندارد.</video>${videoPaths.length>1?`<figcaption>ویدیوی بخش ${index===0?'اول':'دوم'}</figcaption>`:''}</figure>`).join('')}</div>`;
     renderedHtml=renderedHtml.replace('</head>',`<meta property="og:image" content="${socialImageUrl}"><meta property="og:video" content="${videoUrl}"><meta property="og:video:type" content="video/mp4"></head>`).replace('<div class="news-article">',`<div class="news-article">${videoMarkup}`);
@@ -1638,7 +1649,7 @@ export default {
       if(imageMatch && request.method === 'GET') {
         const post=await env.DB.prepare("SELECT image_key FROM posts WHERE id=? AND status='published' AND body<>''").bind(Number(imageMatch[1])).first();
         if(!post?.image_key) return new Response('Not found',{status:404});
-        if(/^\/assets\/(?:saman-karafarin-agreement\.(?:png|webp)|saman-bank-maskan-visit-1405-09-18\.webp|saman-service-technology-park\.jpg|saman-access-road-thumbnail\.jpg)$/.test(post.image_key)) return Response.redirect(`${url.origin}${post.image_key}`,302);
+        if(/^\/assets\/(?:saman-karafarin-agreement\.(?:png|webp)|saman-bank-maskan-visit-1405-09-18\.webp|arak-wastewater-investment-1405-09-23\.webp|saman-service-technology-park\.jpg|saman-access-road-thumbnail\.jpg)$/.test(post.image_key)) return Response.redirect(`${url.origin}${post.image_key}`,302);
         if(!/^content-images\/[a-f0-9-]{36}\.(?:jpg|png|webp)$/.test(post.image_key)) return new Response('Not found',{status:404});
         const object=await env.FUKATIS_DOCUMENTS?.getWithMetadata(post.image_key,'arrayBuffer');
         if(!object?.value) return new Response('Not found',{status:404});

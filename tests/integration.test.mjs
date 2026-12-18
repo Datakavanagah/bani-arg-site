@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { mkdtemp, rm, readFile, readdir } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,7 +77,7 @@ test('document review and user management are separate dashboard workflows', asy
 
 test('new partner organizations and supplied logos are published in the partners directory', async () => {
   const partners=await readFile(new URL('../dist/client/partners/index.html',import.meta.url),'utf8');
-  for(const name of ['بانک کارآفرین','پیمانکاری فلاح','شرکت تربت پاک','انجمن انبوه‌سازان تهران','شرکت پتروسویل']) assert.match(partners,new RegExp(name));
+  for(const name of ['بانک کارآفرین','پیمانکاری فلاح','شرکت تربت پاک','انجمن انبوه‌سازان تهران','شرکت پترونیل']) assert.match(partners,new RegExp(name));
   for(const asset of ['partner-bank-karafarin-small.webp','partner-torbat-pak.png','partner-tehran-builders-association.png','partner-petrosvil.jpg']) assert.match(partners,new RegExp(asset.replace('.','\\.')));
   assert.match(partners,/partner-fallah-logo/);
   assert.match(partners,/partner-association-logo/);
@@ -126,6 +126,11 @@ test("Node production runtime completes registration, OTP, finalization, login a
   const request=(path,options={})=>fetch(`${base}${path}`,{...options,headers:{origin:base,...options.headers}});
   try {
     await waitFor(`${base}/api/health`,child);
+    const migrationBackups=await readdir(join(dataDirectory,'migration-backups'));assert.equal(migrationBackups.length,1);
+    const migrationCopy=new DatabaseSync(join(dataDirectory,'migration-backups',migrationBackups[0]),{readOnly:true});try{assert.equal(Object.values(migrationCopy.prepare('PRAGMA quick_check').get())[0],'ok');assert.ok(migrationCopy.prepare("SELECT name FROM sqlite_master WHERE name='fukatis_registrations'").get());assert.equal(migrationCopy.prepare("SELECT name FROM sqlite_master WHERE name='security_events'").get(),undefined);}finally{migrationCopy.close();}
+    const newsPath='/news/arak-wastewater-investment-1405-09-23/';const newsPage=await request(newsPath);await expectStatus(newsPage,200);const newsHtml=await newsPage.text();assert.match(newsHtml,/NewsArticle/);assert.match(newsHtml,/2026-12-14T08:00:00Z/);assert.match(newsHtml,/width="1280" height="577"/);assert.match(newsHtml,/سرمایه‌گذاری مشترک/);const cover=newsHtml.match(/class="news-article-image"[^>]+src="([^"]+)"/);assert.ok(cover);const photo=await request(cover[1]);await expectStatus(photo,200);assert.match(photo.headers.get('content-type'),/image\/webp/);
+    for(const listing of ['/news/','/shahrak/','/shahrak/documents/','/sitemap-content.xml']){const page=await request(listing);await expectStatus(page,200);assert.ok((await page.text()).includes('arak-wastewater-investment-1405-09-23'));}
+
     for(const page of ['/','/shahrak/','/shahrak/register/']){
       const response=await request(page),html=await response.text();
       assert.equal(response.status,200);
@@ -264,7 +269,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const rateClock=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));try{rateClock.exec('UPDATE request_limits SET window_started=0');}finally{rateClock.close();}
     const cityHeaders={cookie:cityAdminCookie,'content-type':'application/json'};
     // Exercise sensitive management authorization boundaries against a real local runtime.
-    for(const path of ['/api/fukatis/admin-summary','/api/fukatis/registrations','/api/fukatis/admin/invoices','/api/fukatis/admin/notifications','/api/fukatis/admin/sms-delivery','/api/fukatis/admin/support','/api/fukatis/admin/site-config','/api/fukatis/documents/'+pendingReview.id+'/identity','/api/admin/external-services','/api/admin/backups/status']){
+    for(const path of ['/api/fukatis/admin-summary','/api/fukatis/registrations','/api/fukatis/admin/invoices','/api/fukatis/admin/notifications','/api/fukatis/admin/sms-delivery','/api/fukatis/admin/security-events','/api/fukatis/admin/activity','/api/fukatis/admin/participation-access','/api/fukatis/admin/support','/api/fukatis/admin/site-config','/api/fukatis/documents/'+pendingReview.id+'/identity','/api/admin/external-services','/api/admin/backups/status']){
       await expectStatus(await request(path),401);
       await expectStatus(await request(path,{headers:{cookie:consultationCookie}}),401);
     }
@@ -343,6 +348,9 @@ test("Node production runtime completes registration, OTP, finalization, login a
     lastSms=null;
     const resetRequest=await request("/api/fukatis/reset-password/request",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",phone:"09120000001",national_id:"0012345678"})});
     await expectStatus(resetRequest,200);
+    const reusedOtp=String(lastSms?.parameters?.find((item)=>item.name==="CODE")?.value||"");
+    const reused=await request('/api/fukatis/reset-password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'UserPass1234',code:reusedOtp})});await expectStatus(reused,422);assert.equal((await reused.json()).error,'password_reused');
+    await expectStatus(await request('/api/fukatis/reset-password/request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',phone:'09120000001',national_id:'0012345678'})}),200);
     const resetOtp=String(lastSms?.parameters?.find((item)=>item.name==="CODE")?.value||"");assert.match(resetOtp,/^\d{6}$/);
     const reset=await request("/api/fukatis/reset-password",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",password:"NewPass1234",code:resetOtp})});
     await expectStatus(reset,200);

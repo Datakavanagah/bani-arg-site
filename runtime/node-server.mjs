@@ -289,9 +289,20 @@ async function applyMigrations(database) {
   migrations.push("0020_document_review_sms.sql");
   migrations.push("0021_reopen_document_review.sql");
   migrations.push("0022_sms_delivery_status.sql");
+  migrations.push("0023_security_activity.sql");
+  migrations.push("0024_payment_access.sql");
+  migrations.push("0025_arak_wastewater_news.sql");
+  let schemaBackupCreated=false;
   for (const name of migrations) {
     if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;
     const sql = await readFile(join(migrationDirectory, name), "utf8");
+    if(!schemaBackupCreated && ['0023_security_activity.sql','0024_payment_access.sql'].includes(name)){
+      const directory=join(dataRoot,'migration-backups');
+      await mkdir(directory,{recursive:true});
+      database.prepare('VACUUM INTO ?').run(join(directory,'before-'+name.replace('.sql','')+'-'+Date.now()+'-'+randomUUID()+'.sqlite'));
+      schemaBackupCreated=true;
+      console.info('migration_backup_created',name);
+    }
     database.exec("BEGIN IMMEDIATE");
     try {
       for (const statement of sql.split("--> statement-breakpoint").map((item) => item.trim()).filter(Boolean)) database.exec(statement);

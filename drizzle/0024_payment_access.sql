@@ -1,0 +1,5 @@
+ALTER TABLE fukatis_registrations ADD COLUMN payment_hold INTEGER NOT NULL DEFAULT 0 CHECK(payment_hold IN (0,1));
+ALTER TABLE payment_invoices ADD COLUMN due_at TEXT;
+UPDATE payment_invoices SET due_at=datetime('now','+10 days') WHERE status='open' AND purpose<>'wallet_topup' AND registration_id IN (SELECT id FROM fukatis_registrations WHERE document_review_status='approved');
+CREATE TRIGGER invoice_payment_deadline AFTER INSERT ON payment_invoices WHEN NEW.status='open' AND NEW.purpose<>'wallet_topup' AND NEW.due_at IS NULL AND EXISTS(SELECT 1 FROM fukatis_registrations WHERE id=NEW.registration_id AND document_review_status='approved') BEGIN UPDATE payment_invoices SET due_at=datetime('now','+10 days') WHERE id=NEW.id; END;
+CREATE TRIGGER approved_documents_payment_deadline AFTER UPDATE OF document_review_status ON fukatis_registrations WHEN NEW.document_review_status='approved' AND OLD.document_review_status<>'approved' BEGIN UPDATE payment_invoices SET due_at=datetime('now','+10 days') WHERE registration_id=NEW.id AND status='open' AND purpose<>'wallet_topup'; END;
