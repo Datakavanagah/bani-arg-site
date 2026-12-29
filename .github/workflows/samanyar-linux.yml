@@ -21,6 +21,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+      - name: Check simulated install without dependencies
+        run: |
+          npm run postinstall --dry-run
+          test ! -d samanyar/node_modules
       - name: Install and build
         run: |
           set -o pipefail
@@ -29,4 +33,3 @@ jobs:
             exit 1
           }
       - run: node --test tests/samanyar-mount.test.mjs
-

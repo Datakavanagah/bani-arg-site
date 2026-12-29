@@ -16,7 +16,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:remote": "wrangler d1 migrations apply bani-arg-db --remote",
     "deploy": "wrangler deploy",
-    "postinstall": "npm ci --prefix samanyar --legacy-peer-deps --ignore-scripts --include=dev --include=optional --no-audit --no-fund && npm run build --prefix samanyar",
+    "postinstall": "node runtime/install-samanyar.mjs",
     "build:samanyar": "npm run build --prefix samanyar",
     "build": "npm run build:samanyar"
   },

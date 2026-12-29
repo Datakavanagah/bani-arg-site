@@ -91,3 +91,6 @@ Restored platform packages missing from the Windows-generated RC12 lock without 
 The root data/ ignore rule excluded six imported TypeScript UI modules on fresh checkouts. Track the bundled source modules under samanyar/src only. Runtime data remains ignored.
 
 Ubuntu Node 24 npm ci reported EUSAGE for missing TypeScript 7.0.2 platform entries. Restored all 19 missing variants from npm metadata and checked optional dependency coverage.
+
+## 2026-12-29 — Samanyar installation preflight
+The PaaS log stopped at an add list. Reproduced npm running postinstall in dry-run locally. runtime/install-samanyar.mjs now skips only simulated installs and reports real install/build phases and exit failures. Both local mount tests passed. CI checks the preflight before real npm ci. Confirm production build complete and /app/ separately.
