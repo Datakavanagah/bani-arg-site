@@ -21,5 +21,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - run: npm ci --no-audit --no-fund
+      - name: Install and build
+        run: |
+          set -o pipefail
+          npm ci --no-audit --no-fund 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+            grep -Ei 'error|missing:|failed|cannot|resolve|invalid:' "$RUNNER_TEMP/build.log" | head -20 | cut -c1-300 | sed 's/^/::error::/' || true
+            exit 1
+          }
       - run: node --test tests/samanyar-mount.test.mjs
+
