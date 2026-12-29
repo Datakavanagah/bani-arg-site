@@ -84,3 +84,6 @@
 - مرچنت فقط Secret سرور است؛ برای فعال‌سازی live، تنظیمات درگاه روی پارس‌پک هنوز نیاز به ورود مجدد دارد. کد آماده به معنی فعال‌شدن واقعی درگاه نیست.
 - Webhook گیت‌هاب main فعال و آزمون انتشار با فایل deploy-check.json موفق شد. Push می‌تواند Deploy واقعی را آغاز کند؛ وضعیت سایت بعد از آن جدا بررسی شود.
 - تغییر معنادار را در همین راهنما یا یادداشت انتشار مرتبط ثبت کنید. تست، Push و Deploy را جدا گزارش کنید.
+
+## Samanyar Linux build
+Restored platform packages missing from the Windows-generated RC12 lock without changing existing versions. Root postinstall includes dev and optional dependencies for Vite even in production. Keep these entries when refreshing the lock. GitHub Actions checks npm ci and both mount tests on Ubuntu / Node 24. Local build and both mount tests passed. The submitted PaaS log ended during package listing without a final status. Verify deployment separately at /app/.
