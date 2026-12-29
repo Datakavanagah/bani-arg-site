@@ -32,3 +32,11 @@ qa/phase24-*.log
 /bun.lock
 /qa/REPORT.md
 /HANDOFF.md
+
+# Track bundled UI modules only, never runtime data.
+!/src/data/
+/src/data/*
+!/src/data/*.ts
+!/src/showcase/data/
+/src/showcase/data/*
+!/src/showcase/data/*.ts
