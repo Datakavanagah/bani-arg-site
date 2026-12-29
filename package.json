@@ -15,7 +15,10 @@
     "media:faststart": "node runtime/optimize-mp4-faststart.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate:remote": "wrangler d1 migrations apply bani-arg-db --remote",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "postinstall": "npm ci --prefix samanyar --legacy-peer-deps --ignore-scripts --no-audit --no-fund && npm run build --prefix samanyar",
+    "build:samanyar": "npm run build --prefix samanyar",
+    "build": "npm run build:samanyar"
   },
   "dependencies": {
     "drizzle-orm": "0.45.2"

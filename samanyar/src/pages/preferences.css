@@ -1,0 +1,71 @@
+.preferences,.notice-box{--line:rgb(135 150 178 / .26);--wash:color-mix(in srgb,var(--accent-primary,#6366f1) 7%,transparent)}
+.preferences>div:first-child{position:relative;isolation:isolate;overflow:hidden}
+.preferences>div:first-child:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(circle at 18% 150%,transparent 0 22px,#ffffff15 23px 24px)}
+.preferences h2{display:flex;align-items:center;gap:10px;font-size:15px;margin-block:24px 12px}
+.preferences h2:before{content:"";width:5px;height:18px;border-radius:4px;background:var(--accent-primary)}
+.install-box{padding:18px;border-radius:20px;background:linear-gradient(115deg,var(--wash),transparent),var(--wash);border:1px solid var(--line);font-size:14px}
+.pref-stack{display:grid;gap:10px}
+.pref-stack:empty{display:none}
+.central-ui main details:has(>summary.cursor-pointer){border:1px solid rgb(135 150 178 / .26);border-radius:18px;transition:border-color .18s,box-shadow .18s}
+.central-ui main details:has(>summary.cursor-pointer):is(:hover,[open]){border-color:color-mix(in srgb,var(--accent-primary) 52%,transparent);box-shadow:0 6px 22px #12215a0a}
+.central-ui main summary.cursor-pointer{list-style:none;line-height:1.9;position:relative;padding-inline-end:28px;white-space:normal}
+.central-ui main summary.cursor-pointer::-webkit-details-marker{display:none}
+.central-ui main summary.cursor-pointer:after{content:"";position:absolute;left:8px;top:calc(50% - 6px);width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);opacity:.65}
+.central-ui main details[open]>summary.cursor-pointer:after{transform:rotate(225deg)}
+.pref-stack summary{display:flex;align-items:center;gap:12px;min-height:44px}
+.pref-stack summary:not(:has(svg)):before{content:"";width:44px;height:44px;flex-shrink:0;border-radius:14px;background:linear-gradient(var(--accent-primary) 0 0) center 12px/22px 5px no-repeat,linear-gradient(var(--accent-primary) 0 0) 12px 20px/6px 12px no-repeat,linear-gradient(var(--accent-primary) 0 0) 21px 20px/13px 12px no-repeat,var(--wash)}
+.pref-stack summary:has(+div input[type=file]):before{background:radial-gradient(circle at 40% 40%,#18bfa2 0 6px,transparent 7px),radial-gradient(circle at 60% 40%,#818cf8 0 6px,transparent 7px),radial-gradient(circle at 50% 62%,#f59e0b 0 6px,transparent 7px),var(--wash)}
+.preferences button[aria-pressed]{border-color:var(--line);transition:box-shadow .18s,background .18s}
+.preferences button[aria-pressed=true]{background:var(--wash);box-shadow:inset 0 0 0 1px var(--accent-primary);font-weight:700}
+.preferences button[aria-pressed] small{font-weight:400;line-height:1.7;opacity:.76}
+.preferences button[aria-pressed]:hover{background:var(--wash)}
+.preferences label,.notice-box label{font-size:13px;font-weight:500;line-height:1.9}
+:is(.preferences,.notice-box form) :is(input:not([type=checkbox],[type=radio],[type=color]),textarea,select){border:1px solid var(--line);background-color:rgb(135 150 178 / .05);border-radius:12px;min-width:0;max-width:100%;min-height:44px}
+:is(.preferences,.notice-box form) :is(input,textarea,select):focus{outline:2px solid var(--accent-primary,#6366f1);outline-offset:2px}
+.notice-box{position:fixed;inset:72px auto auto 20px;margin:0;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 94px);overscroll-behavior:contain}
+.notice-box::backdrop{background:#0b153545;backdrop-filter:blur(3px)}
+body:has(.notice-box[open]){overflow:hidden}
+.notice-box option{color:CanvasText;background:Canvas}
+@media(max-width:640px){
+.preferences>div{padding:16px}
+.preferences>div:first-child{gap:12px}
+.preferences>div:first-child>div{max-width:100%;overflow-wrap:anywhere}
+.preferences button[aria-pressed]{min-width:0}
+.install-box button{flex-grow:1}
+.notice-box{inset:auto 0 0;width:100%;max-width:100%;max-height:90dvh;border-radius:24px 24px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+.notice-box input,.notice-box textarea,.notice-box select{font-size:16px}
+}
+
+@media(min-width:740px){.pref-stack{grid-template-columns:repeat(2,minmax(0,1fr))}.pref-stack>:is(h2,details[open],details:last-child){grid-column:1/-1}.pref-stack:has(details[open])>details{grid-column:1/-1}}
+.notice-box{font-weight:400}.notice-box button{cursor:pointer}.notice-box button:disabled{cursor:default}
+.solar-field{width:100%;max-width:100%;text-align:start}
+.solar-field input.solar-iso{position:absolute!important;inset:auto 0 0 auto!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:0!important;border:none!important;opacity:0;pointer-events:none}
+.solar-field .solar-launch{min-height:44px;background:color-mix(in srgb,var(--accent-primary,#6366f1) 4%,transparent);font-weight:500;line-height:1.6;text-align:start}
+.solar-launch:disabled{opacity:.68}
+.solar-launch:hover,.solar-launch:focus-visible{border-color:var(--accent-primary,#6366f1)}
+.solar-field dialog{color-scheme:light;max-height:92dvh;overflow:auto;line-height:1.6;cursor:auto;font-size:14px}
+.solar-field dialog>span:first-child{background:linear-gradient(120deg,#172344,var(--accent-primary,#6366f1));border-radius:16px;padding:8px;color:white;font-size:13px}
+.solar-field dialog>span:first-child button{display:grid;place-items:center;min-height:32px;min-width:28px;border-radius:10px;font-size:17px}
+.solar-field dialog>span:first-child button:hover{background:#ffffff33}
+.solar-field dialog>span:nth-child(2)>:nth-child(7n){color:#e35461}
+.solar-field dialog button[aria-pressed=true]{color:white}
+.solar-field dialog>span:last-child button{padding:5px 12px;border-radius:10px;background:#94a3b817}
+.central-ui [data-work-link]{--ink:#6d9cff;position:relative;min-height:44px;padding-block:6px;border:1px solid transparent;letter-spacing:0}
+.central-ui :is([data-work-link=meetings],[data-work-link=connect],[data-work-link=profile]){--ink:#19bba8}
+.central-ui :is([data-work-link=users],[data-work-link=reports],[data-work-link=password]){--ink:#ac8bff}
+.central-ui :is([data-work-link=supply],[data-work-link=documents],[data-work-link=guide]){--ink:#eba449}
+.central-ui [data-work-link]>div>svg{width:31px;height:31px;padding:6px;border-radius:10px;color:var(--ink);background:color-mix(in srgb,var(--ink) 13%,transparent)}
+.central-ui [data-work-link]:hover{border-color:color-mix(in srgb,var(--ink) 24%,transparent)}
+.central-ui [data-work-link].brand-btn{background:linear-gradient(110deg,var(--accent-primary),color-mix(in srgb,var(--accent-primary) 79%,#152152));box-shadow:0 6px 16px -8px var(--accent-primary)}
+.central-ui [data-work-link].brand-btn svg{background:#ffffff25;color:white}
+.central-ui [data-work-link].brand-btn:after{content:"";position:absolute;left:8px;width:4px;height:16px;background:#ffffffa8;border-radius:6px}
+.central-ui main[data-workspace]:not([data-workspace=organization]) :is(form,fieldset) :is(select,textarea,input:not([type=hidden],[type=range],[type=file],[type=radio],[type=checkbox],[type=color],[type=date])){min-width:0;border-color:rgb(133 150 178/.35);border-radius:12px;transition:box-shadow .16s,border-color .16s}
+.central-ui main[data-workspace] :is(input,textarea,select):focus-visible{outline:2px solid var(--accent-primary);outline-offset:2px;box-shadow:0 0 0 5px color-mix(in srgb,var(--accent-primary) 10%,transparent)}
+.central-ui main[data-workspace]:not([data-workspace=organization]) form label{line-height:1.9;font-weight:500}
+.central-ui main[data-workspace] table:not([role=grid]) thead{background:color-mix(in srgb,var(--accent-primary) 6%,transparent)}
+.central-ui main[data-workspace] table tbody tr:hover{background-color:color-mix(in srgb,var(--accent-primary) 5%,transparent)}
+.central-ui main[data-workspace] table :is(th,td){border-color:rgb(130 150 180/.2)}
+.central-ui main[data-workspace] table th{text-align:start;font-weight:700;white-space:nowrap}
+.central-ui main[data-workspace] .modHero{border:1px solid #ffffff24;box-shadow:0 10px 24px -16px var(--tone)}
+.central-ui main[data-workspace] .modHero:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-radial-gradient(circle at 20% 140%,transparent 0 23px,#ffffff0c 24px 25px)}
+@media(max-width:640px){.solar-field dialog>span:first-child{padding:5px}.solar-field dialog>span:first-child button{min-width:25px}}

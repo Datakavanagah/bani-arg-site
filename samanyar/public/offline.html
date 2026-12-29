@@ -1,0 +1,13 @@
+<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>سامان‌یار | اتصال مجدد</title><style>body{background:#10162a;color:white;font:16px/2 Tahoma;text-align:center;padding:12vh 1rem}a{background:#6366f1;color:white;padding:.8rem 2rem;border-radius:16px;text-decoration:none}img{border-radius:24px}</style><img src="/app/samanyar-192.png" width="84" alt=""><h1>ارتباط با سازمان قطع است</h1><p>اتصال به وای‌فای شرکت و در دسترس بودن میزبان را بررسی کنید.</p><p>برای همگام‌سازی پیش‌نویس‌ها با همان حساب وارد بخش ارتباطات شوید.</p><a href="">اتصال مجدد</a><script>
+const url=new URL(location.href);
+url.searchParams.set('lanretry','1');
+document.querySelector('a').href=url;
+async function check(){
+ try{
+ const r=await fetch('/api/session',{cache:'no-store',signal:AbortSignal.timeout(4000)});
+ if(r.ok||r.status===401)location.replace(url);
+ }catch{}
+}
+window.addEventListener('online',check);
+setInterval(check,12000);
+</script></html>

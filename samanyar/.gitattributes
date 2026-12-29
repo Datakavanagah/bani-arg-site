@@ -1,0 +1,10 @@
+# Preserve upstream text formatting while checking our adapter files normally.
+* whitespace=-blank-at-eol,-blank-at-eof
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.webp binary

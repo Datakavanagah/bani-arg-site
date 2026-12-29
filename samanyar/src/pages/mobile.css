@@ -1,0 +1,9 @@
+@media(max-width:1023px){
+.mobile-dock{padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+.central-ui:has(.mobile-dock) main{padding-bottom:calc(90px + env(safe-area-inset-bottom));min-width:0}
+.central-ui:has(.mobile-dock) main fieldset{min-inline-size:0}
+.central-ui:has(.mobile-dock) main :is(input,textarea,select){max-width:100%;font-size:16px}
+.central-ui:has(.mobile-dock) main :is(p,h1,h2,h3){overflow-wrap:anywhere}
+.central-ui:has(.mobile-dock) main div:has(>table){overflow-x:auto;max-width:100%}
+.central-ui:has(.mobile-dock) main table{white-space:nowrap}
+}

@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node inventory.mjs && node browser.mjs && node forms.mjs && node workflow.mjs && node supply.mjs && node personnel.mjs && node documents.mjs && node organization.mjs && node phase21.mjs && node phase22.mjs && node phase23.mjs && node phase24.mjs && node overlays.mjs && node roles.mjs",
+    "soak": "node soak.mjs 30",
+    "load": "node load.mjs",
+    "roles": "node roles.mjs"
+  },
+  "devDependencies": {
+    "@babel/parser": "^7.28.5",
+    "playwright-core": "1.55.0"
+  }
+}

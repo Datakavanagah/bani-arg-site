@@ -1,0 +1,65 @@
+@import "./showcase/index.css";
+@media print {
+  body:has(.salary-print) {overflow:visible!important}
+  body:has(.salary-print) #root {display:none!important}
+  [role=dialog]:has(.salary-print), [role=dialog]:has(.salary-print) div:has(.salary-print) {
+    position:static!important; max-height:none!important; overflow:visible!important;
+    color:black!important; background:white!important; transform:none!important; box-shadow:none!important;
+  }
+  [role=dialog]:has(.salary-print) div:has(.salary-print) > :not(:has(.salary-print)):not(.salary-print){display:none!important}
+}
+@media print {
+  body:has(.trade-print) { overflow: visible !important; height: auto !important; }
+  body:has(.trade-print) > :not(.trade-print) { display:none !important; }
+  .trade-print { display:block !important; }
+}
+
+[data-density="compact"] main table :is(td,th){padding-block:0.35rem;font-size:0.8rem}
+.workspace-bar > :is(button,a):not(.account-trigger,.search-trigger) {
+  align-items:center; justify-content:center; flex-shrink:0;
+  padding:9px; border-radius:12px; border:1px solid var(--border-card);
+}
+.workspace-bar > :is(button,a):not(.brand-btn):hover,
+.workspace-popover > :is(button,a):hover {
+  color:var(--accent-primary); background:rgba(var(--accent-primary-rgb),.1);
+}
+.workspace-bar .search-trigger,.workspace-popover,.workspace-popover>div {border-color:var(--border-card)}
+.workspace-popover {
+  position:absolute; top:calc(100% + 6px); left:12px; width:min(278px,94vw);
+  background:var(--bg-card); border:1px solid var(--border-card); border-radius:18px;
+  padding:16px; font-size:13px; box-shadow:0 16px 48px -12px #080c1840;
+  max-height:80dvh; overflow:auto;
+}
+.workspace-popover > :is(button,a) {
+  display:flex; align-items:center; gap:10px; padding:10px; width:100%; border-radius:10px;
+}
+:where(.central-ui, [role=dialog]) :is(button,a).brand-btn {
+  border-radius:12px; font-size:12px; font-weight:600; line-height:1.55;
+}
+:where(.central-ui, [role=dialog]) :is(button,a).brand-btn:disabled {
+  transform:none; box-shadow:none; opacity:.5; cursor:not-allowed;
+}
+:where(.central-ui main, [role=dialog]) :is(input,textarea,select):is(.border,.border-slate-300,.border-slate-200) {
+  color:var(--text-primary); border-color:var(--border-card); background-color:var(--bg-canvas);
+  border-radius:12px; font-size:13px; transition:border-color .15s, box-shadow .15s;
+}
+:where(.central-ui main, [role=dialog]) :is(input,textarea,select):focus-visible {
+  outline:0; border-color:var(--accent-primary);
+  box-shadow:0 0 0 3px rgba(var(--accent-primary-rgb),.15);
+}
+.central-ui main .rounded-2xl.border.bg-white {
+  border-color:var(--border-card); background-color:var(--bg-card);
+  box-shadow:0 1px 3px rgba(16,24,40,.04);
+}
+.central-ui main table thead {background:var(--bg-canvas); color:var(--text-secondary); font-size:12px}
+.central-ui main tbody tr:hover {background:rgba(var(--accent-primary-rgb),.045)}
+.central-ui main :is(button,a).text-indigo-500 {color:var(--accent-primary)}
+.dark .central-ui main :is(button,a).text-indigo-500 {color:var(--accent-text-dark)}
+@media(max-width:420px) {
+  .workspace-bar {gap:4px;padding-inline:6px}
+  .workspace-bar > :is(button,a):not(.account-trigger,.search-trigger){padding:7px}
+  .account-trigger>svg{display:none}
+}
+@media (prefers-reduced-motion:no-preference){
+ .workspace-popover{animation:pageFadeIn .16s ease-out}
+}

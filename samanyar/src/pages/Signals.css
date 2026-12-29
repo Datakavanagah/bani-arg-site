@@ -1,0 +1,69 @@
+.bi-panel,.sig-card{
+ --sig-bg:#fff;--sig-line:#e4e9f3;--sig-muted:#606e85;--sig-fill:#f5f7fb;--sig-ink:#192644;
+ color:var(--sig-ink);background:var(--sig-bg);border:1px solid var(--sig-line);border-radius:20px;
+ box-shadow:0 3px 10px #11265605;min-width:0;container-type:inline-size
+}
+.dark :is(.bi-panel,.sig-card){--sig-bg:#10192c;--sig-line:#27344e;--sig-muted:#a8b6cf;--sig-fill:#19243a;--sig-ink:#edf2ff}
+.signal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
+.signal-grid.signal-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sig-card.clear{--tone:#0b917a}
+.sig-card.urgent,.bi-meters .urgent{--tone:#d74558}
+.sig-card.watch,.bi-meters .watch{--tone:#bd6806}
+.sig-card.info{--tone:#5463dd}
+.dark :is(.sig-card,.bi-meters>span){--tone-dark:color-mix(in srgb,var(--tone) 60%,white)}
+.sig-head,.bi-heading,.sig-list a{display:flex;align-items:center;gap:14px;padding:18px 20px;list-style:none}
+summary.sig-head,summary.bi-heading{cursor:pointer;border-radius:inherit}
+summary.sig-head::-webkit-details-marker,summary.bi-heading::-webkit-details-marker{display:none}
+.sig-icon,.bi-mark,.sig-count,.bi-open,.bi-meters>span{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.sig-icon,.bi-mark{width:46px;height:46px;border-radius:15px}
+.sig-icon,.sig-count,.bi-meters>span{color:var(--tone-dark,var(--tone));background:color-mix(in srgb,var(--tone) 9%,var(--sig-bg))}
+.sig-count{font-size:20px;min-width:36px;padding:0 7px;height:36px;border-radius:12px}
+.sig-copy{display:grid;gap:4px;flex:1;min-width:0;text-align:right}
+.sig-copy strong{font-size:14px;line-height:1.75;font-weight:750;overflow-wrap:anywhere}
+.sig-copy small,.sig-list time{font-size:12px;line-height:1.8;color:var(--sig-muted)}
+.sig-copy small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sig-copy small svg{display:inline;margin-left:5px;color:var(--tone-dark,var(--tone))}
+.sig-list{max-height:260px;overflow:auto}
+.sig-list a{border-top:1px solid var(--sig-line);padding-block:12px;gap:8px}
+.sig-list .sig-copy small{white-space:normal;overflow-wrap:anywhere}
+.sig-list time{white-space:nowrap}
+.sig-arrow{color:var(--sig-muted);transition:transform .18s;flex:none}
+details[open]>summary .sig-arrow{transform:rotate(180deg)}
+.bi-mark{color:white;background:linear-gradient(135deg,#7886ff,var(--accent-primary,#5145cc));box-shadow:0 4px 11px #5559df29}
+.bi-heading .sig-copy strong{font-size:16px}
+.bi-meters,.bi-open{display:flex;gap:8px;align-items:center}
+.bi-meters>span{--tone:var(--sig-muted);gap:6px;border-radius:12px;padding:7px 12px;font-weight:500;line-height:1.5}
+.bi-meters>span:not(.urgent,.watch){color:var(--sig-muted);background:var(--sig-fill)}
+.bi-meters b{font-size:16px}
+.bi-open{padding:10px 14px;border:1px solid var(--sig-line);border-radius:12px;font-weight:650}
+.bi-panel[open] .when-closed,.bi-panel:not([open]) .when-open{display:none}
+.bi-body{padding:18px 20px;border-top:1px solid var(--sig-line);line-height:1.9}
+.bi-body>p,.bi-row small{color:var(--sig-muted)}
+.bi-body select,.bi-body input:not([type=checkbox]){background:var(--sig-bg);margin-top:4px}
+.bi-body label{font-weight:550}
+.bi-body input[type=checkbox]{accent-color:var(--accent-primary);vertical-align:middle}
+.bi-stat,.bi-row{background:var(--sig-fill);border:1px solid var(--sig-line)}
+.bi-row{padding:12px;border-radius:12px}
+.bi-row>span{flex:1 0 90px}
+.bi-row small{display:block;font-size:11px}
+.bi-stat progress{height:7px;border-radius:8px;overflow:hidden}
+.bi-stat progress::-webkit-progress-bar{background:var(--sig-line)}
+.bi-stat progress::-webkit-progress-value{background:#0bab91;border-radius:8px}
+.bi-stat:hover,.bi-row:hover,.bi-heading:hover .bi-open,details.sig-card:hover{border-color:var(--accent-primary,#6366f1)}
+.sig-list a:hover{background:var(--sig-fill)}
+@container(max-width:780px){
+.bi-heading{display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding:14px}
+.bi-meters{grid-column:1/-1;flex-wrap:wrap}
+.bi-open{grid-area:1/3;padding:8px}
+.bi-open span{display:none}
+.bi-body{padding:12px}
+.bi-meters>span{padding:6px 9px;gap:4px;font-size:11px}
+}
+@container(max-width:420px){
+.sig-head{gap:9px;padding:14px 12px}
+.sig-icon,.bi-mark{width:38px;height:38px;border-radius:12px}
+.sig-copy strong,.bi-heading .sig-copy strong{font-size:13px}
+.sig-count{font-size:17px;min-width:30px;height:32px}
+}
+@media(max-width:1100px){.signal-grid.signal-three{grid-template-columns:1fr}}
+@media(max-width:720px){.signal-grid{grid-template-columns:1fr}}

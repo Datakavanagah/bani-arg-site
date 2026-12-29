@@ -1,3 +1,4 @@
+import {createSamanyarMount} from './samanyar-mount.mjs';
 import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
@@ -57,8 +58,10 @@ const env = {
   ASSETS: createStaticAssetsBinding(clientRoot),
 };
 
+const samanyarMount=await createSamanyarMount(process.env);
 const server = createServer(async (request, response) => {
   try {
+    if(samanyarMount.handle(request,response))return;
     const webRequest = await toWebRequest(request);
     const previewURL = new URL(webRequest.url);
     const localPreview = process.env.NODE_ENV === 'development' && process.env.PAYMENT_UI_PREVIEW === 'true' && host === '127.0.0.1' && ['127.0.0.1','localhost'].includes(previewURL.hostname) && previewURL.pathname === '/__preview/payment-result' && request.method === 'GET';
@@ -94,6 +97,7 @@ server.listen(port, host, () => {
 for (const signal of ["SIGTERM", "SIGINT"]) {
   process.once(signal, () => {
     if (dailyBackupTimer) clearTimeout(dailyBackupTimer);
+    void samanyarMount.close();
     server.close(() => {
       try { sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA optimize;"); }
       catch (error) { console.error("sqlite_shutdown_checkpoint_failed", safeError(error)); }

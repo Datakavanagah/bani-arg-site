@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {fixture} from './fixture.mjs';
+
+await fixture(4544,'/organization',async({login,errors})=>{
+  const p=await login('ceoA');
+  const main=p.locator('main').first();
+  const click=name=>main.getByText(name,{exact:true}).first().click();
+  async function save(label){
+    const done=p.waitForResponse(r=>r.url().endsWith('/organization')&&r.request().method()==='POST');
+    await click(label);
+    assert.ok((await done).ok(),label);
+  }
+  await click('ساختار درختی');
+  const unit=main.locator('form:has([name=kind])');
+  await click('+ واحد اصلی');
+  await unit.locator('[name=name]').fill('QA-parent');
+  await unit.locator('[name=department]').selectOption('technical');
+  await save('ذخیره واحد');
+  const row=main.locator('summary').filter({hasText:'QA-parent'});
+  await row.getByText('+ زیرواحد',{exact:true}).click();
+  await unit.locator('[name=name]').fill('QA-child');
+  assert.ok(await unit.locator('[name=parent]').inputValue());
+  await save('ذخیره واحد');
+  await main.locator('summary').filter({hasText:'QA-child'}).waitFor();
+  await row.getByText('ویرایش',{exact:true}).click();
+  assert.equal(await unit.locator('[name=parent] option').filter({hasText:'QA-'}).count(),0);
+  await click('نقش‌ها و مجوزها');
+  await click('+ نقش جدید');
+  await main.getByPlaceholder('نام نقش').fill('QA-role');
+  const role=main.locator('form:has([name=rights])');
+  await role.locator('input[value="projects.create"]').check();
+  const submit=role.getByText('ذخیره نقش');
+  assert.ok(await submit.isDisabled());
+  await role.locator('input[value="projects.read"]').check();
+  assert.ok(await submit.isEnabled());
+  await save('ذخیره نقش');
+  await main.getByText(/QA-role/).waitFor();
+  await click('جانشینی');
+  const cover=main.locator('form:has([name=leader])');
+  await cover.locator('[name=leader]').selectOption('leadA');
+  await cover.locator('[name=substitute]').selectOption('expertA');
+  await cover.locator('[name=start]').fill('2029-01-02');
+  const finish=cover.locator('[name=finish]');
+  await finish.fill('2029-01-01');
+  assert.ok(await finish.evaluate(el=>el.validity.rangeUnderflow));
+  await finish.fill('2029-01-10');
+  await save('ثبت جانشینی');
+  await main.getByText(/leadA ← expertA/).waitFor();
+  await click('چارت سازمانی');
+  await main.locator('.orbit-map').waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('unit hierarchy, custom role, delegation dates and chart passed');
+});

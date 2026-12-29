@@ -1,0 +1,6 @@
+{
+  "name": "سامان‌یار — سامانه هوشمند مدیریت سازمان بانی ارگ مشاغل",
+  "description": "پلتفرم جامع مدیریت سازمانی، مرکز فرماندهی مدیرعامل، پنج معاونت تخصصی، کارتابل، پروژه‌ها، جلسات و مصوبات شرکت بانی ارگ مشاغل",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

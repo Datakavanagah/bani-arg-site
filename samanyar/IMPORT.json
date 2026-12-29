@@ -1,0 +1,7 @@
+{
+  "source_archive": "Samanyar-RC12-Hosting-Handoff.zip",
+  "sha256": "92fbf5112511661d44eb754600d316b3401278bba77985ea4cd330d03a998b0d",
+  "release": "RC12",
+  "mount": "/app/",
+  "notes": "Imported source from user-provided archive; adapted paths and production initialization."
+}

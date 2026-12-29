@@ -1,3 +1,6 @@
+## سامان‌یار RC12 در /app
+مسیر سازمانی جدید با همان سرویس Node و Volume فعلی اجرا می‌شود. نصب وابستگی‌ها باید lifecycle postinstall را اجرا کند تا samanyar/dist ساخته شود؛ در غیر این صورت Build برابر npm run postinstall باشد. سپس npm start ریشه اجرا شود. Node 24 و یک Replica و DATA_DIR پایدار حفظ شوند. ساخت خودکار دیتابیس مستقل طبق درخواست مالک فقط یک‌بار در نبود فایل انجام می‌شود؛ رمز در $DATA_DIR/samanyar/initial-admin.txt خصوصی است. جزئیات [راهنمای سامان‌یار](docs/SAMANYAR_APP.md) را بخوانید؛ اجرای Worker جای این استقرار را نمی‌گیرد.
+
 ## مدارک و پرداخت — نسخهٔ ۲۰۲۶-۱۲-۱۳
 پرداخت جدید فقط پس از تأیید مدارک است. صف پیامک نتیجهٔ بررسی در migration افزایشی 0020 اضافه شده؛ ارسال تا دریافت و تأیید دو قالب مستقل غیرفعال است. راهنمای SMS_DOCUMENTS_API_URL (Secret سرویس Shared)، SMS_DOCUMENTS_APPROVED_TEMPLATE_ID، SMS_DOCUMENTS_REJECTED_TEMPLATE_ID و SMS_DOCUMENTS_ENABLED و متن‌های پیشنهادی در [یادداشت این نسخه](docs/RELEASE_20261213_DOCUMENT_PAYMENT_SMS.md) است. OTP و پیامک اعلام آمادگی جدا باقی‌اند؛ پیش از Deploy از DB/objects بکاپ بگیرید.
 

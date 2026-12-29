@@ -1,0 +1,32 @@
+.modHero{isolation:isolate;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:14px;min-height:164px;padding:24px 30px 24px min(26%,285px);border-radius:23px;background:radial-gradient(ellipse at 12% 110%,var(--tone),transparent 72%),linear-gradient(112deg,var(--tone),#101831 77%);color:white;box-shadow:0 10px 24px -16px var(--tone)}
+.modHero:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 15% 50%,var(--shine),transparent 30%);opacity:.4}
+.modArt{position:absolute;height:100%;left:0;max-width:34%;z-index:-1;mask-image:linear-gradient(to right,#000 70%,transparent)}
+.modText small{display:block;color:#e3e7ff;font-size:12px}
+.modText h1{font-size:clamp(20px,2vw,27px);font-weight:850;margin:4px 0 7px;line-height:1.55}
+.modText>div{color:#e2e8fa;font-size:13px;line-height:1.95}
+.modActions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.modActions :is(button,a){display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff50;background:#ffffff14;color:white;font-size:12px;font-weight:650;border-radius:12px;padding:10px 15px}
+.modActions :is(button,a):first-child{color:var(--tone);background:#fff}
+.modActions :is(button,a):hover{background:#e5e9ff;color:#152043}
+.modActions button:disabled{opacity:.6}
+.portfolioTile{border-radius:20px;border:1px solid #8997ae3b;padding:20px;display:flex;flex-direction:column;background:var(--bg-card);min-width:0;transition:box-shadow .2s,transform .2s}
+.portfolioTile:hover{box-shadow:0 12px 32px -24px var(--tone);transform:translateY(-2px)}
+.portfolioTile h3{margin:18px 0 6px;font-size:16px;font-weight:800}
+.tileIcon{display:grid;place-items:center;width:40px;height:40px;color:white;background:var(--tone);border-radius:14px}
+.tileLine{height:7px;background:#8194b328;border-radius:8px;margin:10px 0 14px;overflow:hidden}
+.tileLine div{height:100%;background:var(--tone);border-radius:8px}
+@media(max-width:680px){.modHero{padding:18px;min-height:138px;border-radius:18px}.modArt{width:128px;max-width:36%;height:auto;top:3px;opacity:.65}.modText h1{max-width:78%}.modText>div{font-size:12px}.modActions :is(button,a){padding:9px 10px}}
+@media print{.modArt,.modActions{display:none}.modHero{color:black;background:white;min-height:0;padding:0;box-shadow:none}.modText small,.modText>div{color:#333}}
+.moduleFields>label{font-weight:650;display:grid;align-content:start;gap:7px;min-width:0}
+.moduleFields>label :is(input,textarea,select){font-weight:400;min-height:44px}
+.moduleFields>label:focus-within{color:#6366f1}
+.moduleFields>label:focus-within :is(input,textarea,select){outline:2px solid #818cf8;outline-offset:1px;color:var(--text-primary)}
+.moduleDetail>div.grid>div{border:1px solid #8493ad38;border-radius:14px;padding:13px}
+.moduleDetail>div.grid>div p{font-weight:650;margin-top:5px}
+.modHero~section :is(input,select,textarea):focus-visible,.modHero~form :is(input,select,textarea):focus-visible{outline:2px solid #818cf8;outline-offset:2px}
+.modHero~section summary{cursor:pointer}
+.modActions select{color:var(--text-primary);background:var(--bg-card);border-radius:10px}
+.modActions>div{display:flex;flex-wrap:wrap}
+.modActions a:has(small){background:#ffffff14!important;color:white!important}
+.modActions a:has(small):hover{background:#ffffff26!important}
+@media(max-width:680px){.modHero{padding-top:22px}.modText small{max-width:73%}.modHero .modArt{width:102px}.modActions{max-width:100%}}
