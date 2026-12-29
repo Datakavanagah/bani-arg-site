@@ -89,3 +89,5 @@
 Restored platform packages missing from the Windows-generated RC12 lock without changing existing versions. Root postinstall includes dev and optional dependencies for Vite even in production. Keep these entries when refreshing the lock. GitHub Actions checks npm ci and both mount tests on Ubuntu / Node 24. Local build and both mount tests passed. The submitted PaaS log ended during package listing without a final status. Verify deployment separately at /app/.
 
 The root data/ ignore rule excluded six imported TypeScript UI modules on fresh checkouts. Track the bundled source modules under samanyar/src only. Runtime data remains ignored.
+
+Ubuntu Node 24 npm ci reported EUSAGE for missing TypeScript 7.0.2 platform entries. Restored all 19 missing variants from npm metadata and checked optional dependency coverage.
