@@ -415,6 +415,8 @@ export function flows(app, db, { audit, atomic }) {
       if (['own','unit'].includes(current.target) && u.role !== 'unit_manager' && u.acting.some(c=>c.scope!=='tickets'))
         extra.delegated = true;
       if (current.signed || req.body.signPassword) {
+        if(req.body.reviewed!=='yes')return res.sendStatus(412);
+        if(f.doc&&!db.prepare("SELECT 1 FROM doc_events WHERE org=? AND doc=? AND rev=? AND actor=? AND action='دانلود پیوست گردش کار'").get(u.org,f.doc.id,f.doc.rev??1,u.id))return res.sendStatus(412);
         if (f.doc?.digest) {
           const file = attachedFile(db,u.org,f.doc);
           if (!file || createHash('sha256').update(file.content).digest('hex') !== f.doc.digest)

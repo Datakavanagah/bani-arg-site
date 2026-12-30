@@ -1,3 +1,4 @@
+import {Papers} from './Papers';
 import {Metrics,Find} from './Interior';
 import {Module} from './Module';
 import {useEffect,useState} from 'react';
@@ -28,7 +29,7 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
    if(busy)return;
    lock(true);warn('');
    try{
-    if(data)await api(data);
+    if(data){await api(data);window.dispatchEvent(new CustomEvent('sy-success',{detail:'تغییرات پیام ثبت شد.'}))}
     try{set(await api());status(true)}catch(e){if(!data)throw e;warn('عملیات ثبت شد. فهرست را دوباره همگام کنید.')}
     return true;
    }catch(e){warn(e instanceof Error?e.message:'خطای ارتباط')}finally{lock(false)}
@@ -65,6 +66,7 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
   <span>{online?<Wifi className="inline text-teal-500"/>:<WifiOff className="inline text-amber-500"/>} {online?'شبکه فعال':'آفلاین'}</span>
   <button disabled={busy} onClick={()=>sync()}><RefreshCw className="inline" size={15}/> همگام‌سازی</button>
  </Module>
+ <Papers actor={actor} people={feed?.people} send={feed?.send}/>
  {feed&&<Metrics items={[
  ['Mail','دریافتی',incoming.length,()=>{show('in');search('');onlyUnread(false)}],
  ['Inbox','خوانده‌نشده',incoming.filter(t=>!t.seen).length,()=>{show('in');search('');onlyUnread(true)}],
@@ -97,7 +99,7 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
  <details className={card}><summary className="cursor-pointer">نصب روی دستگاه</summary><p>در مرورگر متصل به نشانی امن شرکت از منوی مرورگر «نصب برنامه» یا «افزودن به صفحه اصلی» را بزنید. هنگام قطع شبکه، برای ثبت پیش‌نویس همین صفحه را باز نگه دارید.</p></details>
  </div>
  <section className={card+' min-w-0'}>
- <div className="flex flex-wrap gap-2">{[['in','دریافتی'],['out','ارسالی'],['draft','پیش‌نویس‌ها']].map(([k,l])=><button key={k} onClick={()=>{show(k);search('');onlyUnread(false)}} className={tab===k?btn:'px-3'}>{l}</button>)}</div>
+ <div className="sy-tabs flex flex-wrap gap-2">{[['in','دریافتی'],['out','ارسالی'],['draft','پیش‌نویس‌ها']].map(([k,l])=><button key={k} onClick={()=>{show(k);search('');onlyUnread(false)}} aria-pressed={tab===k} className={tab===k?btn:'px-3'}>{l}</button>)}</div>
  {tab==='draft'?<>
  {pending.map(d=><p key={d.id} className="break-words">در انتظار اتصال · {d.body}</p>)}
  {feed?.drafts.map(d=><article key={d.id} className="message-panel space-y-2 break-words"><p>{d.body}</p><button className="brand-text" onClick={()=>{choose('internal');text(d.body)}}>استفاده در پیام</button> <button disabled={busy} onClick={()=>run({action:'discard',id:d.id})}>حذف پیش‌نویس</button></article>)}
@@ -105,8 +107,8 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
  {tab==='in'&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={unread} onChange={e=>onlyUnread(e.target.checked)}/>فقط پیام‌های خوانده‌نشده</label>}
  <Find value={query} onChange={search} label="جست‌وجو در متن پیام یا نام کاربری"/>
  {!rows.length&&<p className="inside-empty">{query?'پیامی با این عبارت پیدا نشد.':'هنوز پیامی در این بخش نیست.'}</p>}
- {rows.map(t=><article id={t.id} key={t.id} className="border-t py-3 space-y-2 break-words">
- <b>{names[t.channel]} · {tab==='in'?t.actor:t.recipient} · {t.seen?'خوانده شد':states[t.state]}</b>
+ {rows.map(t=><article id={t.id} key={t.id} className="sy-mail break-words" data-new={tab==='in'&&!t.seen}>
+ <b><Mail size={17}/>{tab==='in'?t.actor:t.recipient} · {names[t.channel]} <span className="ms-auto">{t.seen?'خوانده شد':states[t.state]}</span></b>
  <p className="whitespace-pre-wrap">{t.body}</p><small>{new Date(t.at).toLocaleString('fa-IR')} {t.receipt}</small>
  {tab==='in'&&feed?.send&&feed.people.some(p=>p.id===t.actor)&&<button className="brand-text block p-2" onClick={()=>{choose('internal');respond(t);document.getElementById('message-compose')?.focus()}}>پاسخ به پیام</button>}
  {tab==='in'&&!t.seen&&<button disabled={busy} className="block brand-text" onClick={()=>run({action:'seen',id:t.id})}>علامت خوانده‌شده</button>}

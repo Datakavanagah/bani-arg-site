@@ -12,6 +12,9 @@ export const visible=u=>`org=? AND (owner=? OR id IN (
     WHERE c.doc IS NULL OR (c.state='published' AND c.expires>=tehran_day())
     ${can(u,'documents','approve')&&can(u,'documents','download')?"UNION ALL SELECT doc,reviewer FROM doc_control WHERE state='review' AND expires>=tehran_day()":''}
   ) WHERE member=?))`;
+export function downloaded(db,u,doc,rev){
+  return db.prepare("SELECT 1 FROM doc_events WHERE org=? AND doc=? AND rev=? AND actor=? AND action='دانلود'").get(u.org,doc,rev,u.id);
+}
 export function record(db,u,id,rev,action){
   db.prepare('INSERT INTO doc_events(org,doc,rev,actor,action,at) VALUES(?,?,?,?,?,?)').run(u.org,id,rev,u.id,action,Date.now());
 }
@@ -83,6 +86,7 @@ export function lifecycle(app,db,provider){
         if(typeof note!=='string'||!note.trim()||note.length>400)return res.sendStatus(400);
         next.state='returned';next.note=note.trim();label='برگشت برای اصلاح';
       }else{
+        if(req.body.reviewed!==true||!downloaded(db,u,doc,rev))return res.sendStatus(412);
         const at=Date.now(),bytes=payload(d,rev,c,attachedFile(db,u.org,{id:doc,rev}),at);
         let data;
         if(provider){

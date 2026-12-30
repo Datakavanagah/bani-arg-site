@@ -1,3 +1,4 @@
+import {papers} from './papers.mjs';
 import {push} from './push.mjs';
 import {studio} from './studio.mjs';
 import {live} from './live.mjs';
@@ -83,7 +84,7 @@ export function demo(file,{hosted=false,pushSender,ai,automatic=false,certificat
   });
   const small=express.json({limit:'16kb'});
   app.post('/api/flows/forms',express.json({limit:'96kb'}));
-  app.use((req,res,next)=>/^\/api\/documents(?:\/[^/]+\/versions)?$/.test(req.path)?next():small(req,res,next));
+  app.use((req,res,next)=>req.path==='/api/papers'||/^\/api\/documents(?:\/[^/]+\/versions)?$/.test(req.path)?next():small(req,res,next));
   app.get('/health',(req,res)=>res.json({ok:true}));
   const sessionKey=req=>createHash('sha256').update(req.headers.cookie?.match(new RegExp('(?:^|; *)'+cookie+'=([a-f0-9]{64})(?:;|$)'))?.[1]||'').digest('hex');
   let verifyFactor;
@@ -195,6 +196,7 @@ export function demo(file,{hosted=false,pushSender,ai,automatic=false,certificat
   workflow(app,db,units);
   agenda(app,db);
   office(app,db,certificateProvider);
+  papers(app,db);
   connect(app,db,sample?{}:bridge,certificateProvider);
   registerExports(app,db);
   db.exec(`CREATE INDEX IF NOT EXISTS comm_incoming ON comm_jobs(org,recipient,channel,seen,at);

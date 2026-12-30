@@ -1,3 +1,4 @@
+import './refine.css';
 import {GuideIndex} from './Interior';
 import {briefing} from './Briefing';
 import {PushControl} from './PushControl';
@@ -131,9 +132,21 @@ export function Central(){
   const [data,setData]=useState<Data>({users:[],events:[],tickets:[]});
   const [schedule,setSchedule]=useState(emptySchedule);
   const [message,setMessage]=useState('');
+  useEffect(()=>{
+    const handler=(e:Event)=>setMessage((e as CustomEvent<string>).detail);
+    window.addEventListener('sy-success',handler);
+    return ()=>window.removeEventListener('sy-success',handler);
+  },[]);
+  useEffect(()=>{if(message){const timer=setTimeout(()=>setMessage(''),4300);return ()=>clearTimeout(timer)}},[message]);
   const [office,setOffice]=useState<OfficeData>({activities:[],documents:[],schemas:{},records:[]});
   const [feed,setFeed]=useState<Feed>();
   const clear=()=>{try{for(const k of Object.keys(sessionStorage))if(k.startsWith('agenda:'))sessionStorage.removeItem(k)}catch{}setFeed(undefined);setOffice({activities:[],documents:[],schemas:{},records:[]});setAssistantOpen(false);setSchedule(emptySchedule);setUser(null);setReveal(false);challenge(false);setProjects([]);setMenu(null);setData({users:[],events:[],tickets:[]})};
+  useEffect(()=>{
+    if(!user||location.pathname!=='/documents')return;
+    let current=true;
+    request('office','GET',undefined,user.id).then(d=>{if(current&&!lock.current)setOffice(d)}).catch(()=>{if(current)setError('تازه‌سازی اسناد انجام نشد.')});
+    return ()=>{current=false}
+  },[location.pathname,location.search,user?.id]);
   async function load(){
     const member:User=await request('session');
     const read=(path:string)=>request(path,'GET',undefined,member.id);
@@ -153,7 +166,7 @@ export function Central(){
     catch(e){
       if(e===401)clear();
       if(e===409) {try{await load()}catch{clear()}}
-      setError(login&&e===428?'کد برنامه احراز هویت یا کد بازیابی را وارد کنید.':login&&e===422?'کد تأیید نامعتبر یا قبلاً استفاده شده است.':e===401?(login?'نام حساب یا رمز مرکزی نادرست است.':''):e===424?'کدینگ حساب‌ها کامل نیست یا تغییر کرده است. نگاشت حساب‌های مبدأ و فعال بودن معین و تفصیلی را بررسی کنید.':e===423?'دوره مالی تاریخ ثبت بسته است.':e===406?'رمز امضای تصمیم صحیح نیست.':e===425?'ابتدا فیش‌های باز ماه‌های قبل را تعیین تکلیف کنید.':e===428?'فیش قدیمی است. به مرحله اول برگردانید و پس از بررسی محاسبات دوباره ذخیره کنید.':e===412?'برای این کد پرسنلی در این دوره قبلاً فیش ثبت شده است.':e===422?'برای یکی از مراحل، مسئول فعال و مجاز پیدا نشد. ثبت‌کننده نمی‌تواند تأییدکننده باشد.':e===417?'زمان جلسه با برنامه یکی از شرکت‌کنندگان تداخل دارد. زمان دیگری انتخاب کنید.':e===409?'نام یا شناسه تکراری است، مورد انتخابی وابستگی دارد یا اطلاعات تغییر کرده‌اند.':e===403?'مجوز تغییر ندارید.':e===429?'یک دقیقه بعد دوباره تلاش کنید.':e===400?'اطلاعات واردشده را بررسی کنید.':'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.');
+      setError(login&&e===428?'کد برنامه احراز هویت یا کد بازیابی را وارد کنید.':login&&e===422?'کد تأیید نامعتبر یا قبلاً استفاده شده است.':e===401?(login?'نام حساب یا رمز مرکزی نادرست است.':''):e===424?'کدینگ حساب‌ها کامل نیست یا تغییر کرده است. نگاشت حساب‌های مبدأ و فعال بودن معین و تفصیلی را بررسی کنید.':e===423?'دوره مالی تاریخ ثبت بسته است.':e===406?'رمز امضای تصمیم صحیح نیست.':e===425?'ابتدا فیش‌های باز ماه‌های قبل را تعیین تکلیف کنید.':e===428?'فیش قدیمی است. به مرحله اول برگردانید و پس از بررسی محاسبات دوباره ذخیره کنید.':e==='review'?'ابتدا متن و فایل همین نسخه را دریافت و مطالعه کنید و تیک تأیید را بزنید.':e===412?'برای این کد پرسنلی در این دوره قبلاً فیش ثبت شده است.':e===422?'برای یکی از مراحل، مسئول فعال و مجاز پیدا نشد. ثبت‌کننده نمی‌تواند تأییدکننده باشد.':e===417?'زمان جلسه با برنامه یکی از شرکت‌کنندگان تداخل دارد. زمان دیگری انتخاب کنید.':e===409?'نام یا شناسه تکراری است، مورد انتخابی وابستگی دارد یا اطلاعات تغییر کرده‌اند.':e===403?'مجوز تغییر ندارید.':e===429?'یک دقیقه بعد دوباره تلاش کنید.':e===400?'اطلاعات واردشده را بررسی کنید.':'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.');
       return false;
     }finally{setBusy(false);lock.current=false}
   }
@@ -209,12 +222,15 @@ export function Central(){
     });
   }
   const post=(url:string,body:object)=>run(async()=>{
-          await request(url,'POST',body,user?.id);
+          try{await request(url,'POST',body,user?.id)}catch(e){
+            if(e===412&&(url==='lifecycle'||url==='doc-sign'||url.startsWith('flows/')))throw 'review';
+            throw e
+          }
           if(url==='password'){clear();setMessage('رمز تغییر کرد. دوباره وارد شوید.');return}
           await load();setMessage('تغییرات ثبت شد.');
         });
   const alert=error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>;
-  if(!ready)return <main className="grid min-h-screen place-items-center">در حال بررسی نشست…</main>;
+  if(!ready)return <main className="sy-loader" role="status" aria-label="بررسی نشست"><i/><i/><i/></main>;
   if(!user&&sampleMode)return <main className="p-10 text-center">{alert}<a href="/">بازگشت به نسخه اصلی</a></main>;
   if(!user)return <LoginPage central={
     <form className="space-y-5" onSubmit={e=>{
@@ -330,8 +346,8 @@ export function Central(){
           <div key={location.pathname} className="mx-auto max-w-[1440px] animate-page-enter space-y-4">
           {sampleMode&&<span className="sr-only">نسخه نمایشی مشترک · اطلاعات واقعی وارد نکنید</span>}
 
-          {alert}{message&&<p role="status" className="text-teal-600">{message}</p>}
-          <Suspense fallback={<div role="status" className="p-6 text-center text-sm">در حال بارگذاری بخش…</div>}>
+          {alert}{message&&<p role="status" className="sy-toast"><span>✓</span>{message}<button aria-label="بستن" onClick={()=>setMessage('')}>×</button></p>}
+          <Suspense fallback={<div role="status" aria-label="در حال بارگذاری بخش" className="sy-loader"><i/><i/><i/></div>}>
           <Routes>
             <Route path="/guide" element={<section className="space-y-5">
               <div className="rounded-3xl bg-slate-950 p-7 text-white">
@@ -398,7 +414,7 @@ export function Central(){
             <Route path="/organization" element={<fieldset disabled={busy} className="min-w-0"><Organization key={location.search} projects={projects} items={items} user={user} data={data} post={post}/></fieldset>}/>
             <Route path="/connect" element={<Connect key={user.id} actor={user.id} admin={user.role==='ceo'}/>}/>
             <Route path="/desk" element={<><Link className="brand-text inline-block py-3 text-sm" to="/settings#team-settings">ویرایش چیدمان میز کار ←</Link><Tiles layout={layout} counts={{projects:projects.length,meetings:desk.today.length,work:schedule.work.filter(w=>w.assignee===user.id&&w.progress<100).length,inbox:pending.length,documents:office.documents.length,notices:feed?.items.filter(x=>!x.read&&(!x.until||x.until<=Date.now())).length??0}}/><DeskPage central={desk}/></>}/>
-            {can('documents')&&<Route path="/documents" element={<DocumentsPage key={location.search} remote={{people:data.people??[],provider:office.provider,documentControl:office.documentControl,folders:office.folders??[],rights:user.rights,documents:office.documents,id:user.id,viewer:user.role==='viewer'||!user.rights.includes('documents.create'),post,error,busy,
+            {can('documents')&&<Route path="/documents" element={<DocumentsPage key={location.search+office.documents.some(d=>d.id===new URLSearchParams(location.search).get("open"))} remote={{people:data.people??[],provider:office.provider,documentControl:office.documentControl,folders:office.folders??[],rights:user.rights,documents:office.documents,id:user.id,viewer:user.role==='viewer'||!user.rights.includes('documents.create'),post,error,busy,
               download:(id,name)=>run(async()=>{
                 const res=await fetch(apiBase+'documents/'+id,{headers:{'X-Account':user.id}});
                 if(!res.ok)throw res.status;

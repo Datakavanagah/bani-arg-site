@@ -6,7 +6,7 @@ import {Bell,Mail,FolderKanban,FileText,Megaphone,CheckCheck,X,Search} from 'luc
 import {useState} from 'react';
 import {useNavigate,useLocation} from 'react-router-dom';
 const levels=['فوری','عادی','اطلاع‌رسانی'];
-export type Feed={preferences?:{from:string;to:string;levels:string[];minutes:number};audience?:Record<string,number>;items:{id:string;level?:string;until?:number;meeting?:string;letter?:string;project?:string;mail?:boolean;body:string;at:number;read:boolean;author?:string}[];calendar:{version:number;enabled:boolean;off:number[];holidays:string[]}};
+export type Feed={preferences?:{from:string;to:string;levels:string[];minutes:number};audience?:Record<string,number>;items:{id:string;level?:string;until?:number;paper?:number;document?:string;meeting?:string;letter?:string;project?:string;mail?:boolean;body:string;at:number;read:boolean;author?:string}[];calendar:{version:number;enabled:boolean;off:number[];holidays:string[]}};
 const field='rounded-xl border border-slate-300 p-2 min-w-0';
 const btn='brand-btn text-white rounded-xl px-3 py-2';
 export function Notices({feed,admin,nodes,post,actor}:{feed:Feed;actor:string;admin:boolean;nodes:{id:string;name:string}[];post:(url:string,data:object)=>Promise<boolean>}){
@@ -61,9 +61,9 @@ export function Notices({feed,admin,nodes,post,actor}:{feed:Feed;actor:string;ad
  {!visible.length&&<p className="rounded-2xl bg-slate-400/10 p-6 text-center">{query?'اعلانی با این عبارت پیدا نشد.':only?'همه پیام‌ها خوانده شده‌اند.':'اعلانی ندارید.'}</p>}
  <div className="space-y-2">{visible.map(n=>{
  const Icon=n.mail?Mail:n.project?FolderKanban:n.letter?FileText:Megaphone
- const target=n.meeting?'/meetings#'+n.meeting:n.mail?'/connect#'+n.id.slice(4):n.project?'/projects/'+n.project:n.letter?'/inbox#'+n.letter:''
+ const target=n.document?'/documents?open='+n.document:n.paper?'/connect#paper-'+n.paper:n.meeting?'/meetings#'+n.meeting:n.mail?'/connect#'+n.id.slice(4):n.project?'/projects/'+n.project:n.letter?'/inbox#'+n.letter:''
  return <div key={n.id} className={'rounded-2xl border p-3 '+(n.read?'border-slate-400/20':'border-indigo-500/20 bg-indigo-500/5')}>
- <div className="mb-2 flex flex-wrap items-center gap-2 text-xs"><Icon size={16} className="brand-text"/><span className={n.level==='فوری'?'text-rose-500':'brand-text'}>{n.level}</span><b>{n.meeting?'جلسه':n.mail?'پیام':n.project?'پروژه':n.letter?'مکاتبه':'اطلاعیه'}</b>{!n.read&&<span className="brand-soft rounded-lg px-2 py-1">جدید</span>}<time className="ms-auto text-[11px] opacity-70">{new Date(n.at).toLocaleString('fa-IR',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Tehran'})}</time></div>
+ <div className="mb-2 flex flex-wrap items-center gap-2 text-xs"><Icon size={16} className="brand-text"/><span className={n.level==='فوری'?'text-rose-500':'brand-text'}>{n.level}</span><b>{n.document?'سند':n.paper?'گزارش و صورت‌جلسه':n.meeting?'جلسه':n.mail?'پیام':n.project?'پروژه':n.letter?'مکاتبه':'اطلاعیه'}</b>{!n.read&&<span className="brand-soft rounded-lg px-2 py-1">جدید</span>}<time className="ms-auto text-[11px] opacity-70">{new Date(n.at).toLocaleString('fa-IR',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Tehran'})}</time></div>
  <button className="block w-full whitespace-pre-wrap break-words text-start leading-7" disabled={saving||(!target&&n.read)} onClick={async()=>{if(!n.read&&!await mark(n.id))return;if(target){set('');go(target)}}}><span>{n.body}</span>{target&&<span className="brand-text block text-xs">مشاهده جزئیات ←</span>}</button>
  {!n.read&&<button disabled={saving} className="brand-text mt-2 py-1 text-xs" onClick={()=>mark(n.id)}>خوانده شد</button>}
  {!n.meeting&&<button className="ms-3 text-xs brand-text" onClick={()=>post('notices',{action:'later',id:n.id})}>۱۵ دقیقه دیگر یادآوری کن</button>}

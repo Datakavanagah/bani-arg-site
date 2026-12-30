@@ -1,3 +1,4 @@
+import {requireSign} from './papers.mjs';
 import {crm,crmData} from './crm.mjs';
 import {can,contacts} from './organization.mjs';
 import {specialties,operations} from './specialties.mjs';
@@ -64,6 +65,9 @@ export function office(app,db,certificateProvider){
         sharedWith:d.owner===u.id?shares.all(d.id).map(r=>r.member):[u.id],
         versions});
       decorate(u,d);
+      const requests=db.prepare('SELECT member,signed FROM doc_requests WHERE doc=? AND rev=?').all(d.id,versions[0].rev);
+      d.lifecycle.requests=requests.filter(r=>u.id===d.owner||r.member===u.id);
+      d.lifecycle.pending=requests.some(r=>r.member===u.id&&!r.signed);
     }
     const data=operations(db,u);
     if(can(u,'documents','read')&&u.sections.includes('documents')){
@@ -100,16 +104,27 @@ export function office(app,db,certificateProvider){
       if(!can(u,'documents','create'))return res.sendStatus(403);
       if(!tree.folders(u).some(f=>f.id===archiveId))return res.sendStatus(404);
     }
-    if(!valid(title,180)||!folders.includes(folder)||!['عادی','محرمانه','خیلی محرمانه'].includes(classification)||
+    if(!valid(title,180)||!folders.includes(folder)||!['عادی','محرمانه'].includes(classification)||
       typeof description!=='string'||description.length>2000||!valid(filename,200)||!valid(content,7000000))return res.sendStatus(400);
     const bytes=Buffer.from(content,'base64');
     if(!bytes.length||bytes.length>5242880||bytes.toString('base64')!==content)return res.sendStatus(400);
+    const recipients=req.body.members??[];
+    if(!Array.isArray(recipients)||recipients.length>100)return res.sendStatus(400);
+    if(recipients.length||req.body.managed===true){
+      if(!can(u,'documents','share')||(req.body.managed===true&&!can(u,'documents','download')))return res.sendStatus(403);
+      const ids=new Set(contacts(db,u).map(p=>p.id));
+      if(recipients.some(id=>!ids.has(id)))return res.sendStatus(403);
+    }
     const id=randomUUID();
     db.exec('BEGIN IMMEDIATE');
     try{
       db.prepare('INSERT INTO documents VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,u.org,u.id,title.trim(),folder,classification,description,Date.now(),filename,bytes);
       if(archiveId)db.prepare('INSERT INTO archive_links(member,doc,folder) VALUES(?,?,?)').run(u.id,id,archiveId);
-      if(req.body.managed===true)db.prepare("INSERT INTO doc_control VALUES(?,'draft','','','',0)").run(id);
+      if(req.body.managed===true)requireSign(db,id,1,u.id);
+      for(const member of new Set(recipients)){
+        db.prepare('INSERT INTO recipients VALUES(?,?)').run(id,member);
+        if(req.body.managed===true)requireSign(db,id,1,member);
+      }
       record(db,u,id,1,'ثبت اولیه');
       db.exec('COMMIT');
     }catch(error){db.exec('ROLLBACK');throw error}
@@ -142,6 +157,10 @@ export function office(app,db,certificateProvider){
         restore!=null?'بازیابی نسخه '+restore.toLocaleString('fa-IR'):note.trim());
       db.prepare('UPDATE documents SET filename=?,content=? WHERE id=?').run(file.filename,file.content,id);
       db.prepare('DELETE FROM archive_text WHERE doc=?').run(id);
+      if(db.prepare('SELECT 1 FROM doc_requests WHERE doc=? AND rev=?').get(id,base)){
+        requireSign(db,id,base+1,u.id);
+        for(const r of db.prepare('SELECT member FROM recipients WHERE doc=?').all(id))requireSign(db,id,base+1,r.member);
+      }
       newDraft(db,u,id,base+1);
       db.exec('COMMIT');
     }catch(error){db.exec('ROLLBACK');throw error}
@@ -158,8 +177,25 @@ export function office(app,db,certificateProvider){
   app.post('/api/documents/:id/share',(req,res)=>{
     const u=res.locals.user,{member,revoke}=req.body;
     if(!db.prepare('SELECT 1 FROM documents WHERE org=? AND id=? AND owner=?').get(u.org,req.params.id,u.id))return res.sendStatus(403);
+    if(req.body.releaseDraft===true){
+      const doc=req.params.id;
+      if(!can(u,'documents','create')||!can(u,'documents','download'))return res.sendStatus(403);
+      db.exec('BEGIN IMMEDIATE');
+      try{
+        const rev=revision(db,doc);
+        if(req.body.rev!==rev||!db.prepare("DELETE FROM doc_control WHERE doc=? AND state='draft' AND seq=0").run(doc).changes){
+          db.exec('ROLLBACK');return res.sendStatus(409);
+        }
+        requireSign(db,doc,rev,u.id);
+        for(const {member} of db.prepare('SELECT member FROM recipients WHERE doc=?').all(doc))requireSign(db,doc,rev,member);
+        record(db,u,doc,rev,'ارسال پیش‌نویس برای امضای مطالعه');
+        db.exec('COMMIT');
+      }catch(e){db.exec('ROLLBACK');throw e}
+      return res.sendStatus(204);
+    }
     if(revoke===true){
       if(!valid(member,40)||member===u.id)return res.sendStatus(400);
+      db.prepare('DELETE FROM doc_requests WHERE doc=? AND member=? AND signed=0').run(req.params.id,member);
       db.prepare('DELETE FROM recipients WHERE doc=? AND member=?').run(req.params.id,member);
       db.prepare('DELETE FROM archive_links WHERE doc=? AND member=?').run(req.params.id,member);
     }
@@ -171,7 +207,13 @@ export function office(app,db,certificateProvider){
       const insert=db.prepare('INSERT OR IGNORE INTO recipients VALUES(?,?)');
       db.exec('BEGIN IMMEDIATE');
       try{
-        for(const target of new Set(list))insert.run(req.params.id,target);
+        const doc=req.params.id,rev=revision(db,doc);
+        const need=req.body.requireSign===true||db.prepare('SELECT 1 FROM doc_requests WHERE doc=? AND rev=?').get(doc,rev);
+        if(need)requireSign(db,doc,rev,u.id);
+        for(const target of new Set(list)){
+          if(insert.run(doc,target).changes)record(db,u,doc,rev,'اشتراک با '+target);
+          if(need)requireSign(db,doc,rev,target);
+        }
         db.exec('COMMIT');
       }catch(e){db.exec('ROLLBACK');throw e}
     }

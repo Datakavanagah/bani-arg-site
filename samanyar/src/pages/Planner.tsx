@@ -18,7 +18,7 @@ export function Planner({data,open,settings,filters}:{filters?:React.ReactNode;d
  ...data.tasks.map(t=>({day:t.dueDate,label:t.projectTitle+' · '+t.title,id:t.id,kind:'سررسید پروژه'})),
  ...(data.deadlines||[]).map(r=>({day:r.day,label:r.title,id:r.path,kind:'مهلت رسیدگی'})),
  ...(data.leaves||[]).map(l=>({day:l.day,label:l.author+' '+l.slot,id:'',kind:'مرخصی'}))];
- return <section className="space-y-4 rounded-3xl border border-slate-400/25 p-3 sm:p-5">
+ return <section className="sy-calendar space-y-4 rounded-3xl border border-slate-400/25 p-3 sm:p-5">
  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-base">تقویم سازمانی</h2>
  <button className="brand-text p-2" onClick={settings}>تنظیم تعطیلات و مهلت‌ها</button></div>
  <div className="flex flex-wrap gap-2 items-center">
@@ -28,11 +28,11 @@ export function Planner({data,open,settings,filters}:{filters?:React.ReactNode;d
  <button className={button} onClick={()=>set(today())}>امروز</button>
  <button className={button} onClick={()=>set(iso(end))}>بعدی</button></div>
  <p aria-live="polite">{persianDate(iso(start))}{mode!==0?' تا '+persianDate(iso(end-DAY)):''} · ساعت تهران</p>
- <div className={mode?'grid gap-2 sm:grid-cols-2 lg:grid-cols-3':''}>
+ <div className={mode?'sy-days grid gap-2':''}>
  {Array.from({length:Math.round((end-start)/DAY)},(_,i)=>{
  const time=start+i*DAY,day=iso(time),rows=events.filter(e=>e.day===day);
  const holiday=data.calendar?.enabled&&(data.calendar.holidays.includes(day)||data.calendar.off.includes(new Date(time).getUTCDay()));
- return <section key={day} className={'min-w-0 rounded-2xl p-3 space-y-2 '+(day===today()?'brand-soft ring-1 ring-indigo-400':'bg-slate-400/10')}>
+ return <section data-today={day===today()} key={day} className={'min-w-0 rounded-2xl p-3 space-y-2 '+(day===today()?'brand-soft ring-1 ring-indigo-400':'bg-slate-400/10')}>
  <b>{new Date(time).toLocaleDateString('fa-IR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})}</b> {holiday&&<span className="text-rose-500">تعطیل</span>}
  {!rows.length&&<p className="text-xs opacity-70">بدون رویداد</p>}
  {rows.map((r,j)=><div className="border-s-2 border-indigo-400 ps-2 leading-6 [overflow-wrap:anywhere]" key={j}><small className="brand-text block">{r.kind}</small>

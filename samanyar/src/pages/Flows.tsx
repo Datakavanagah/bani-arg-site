@@ -902,7 +902,7 @@ export function Flows({ data, actor, role, rights, post }: Props) {
                           <>
                             {r.steps[r.index]?.signed && (
                               <label className="w-full">
-                                امضای دیجیتال داخلی با رمز ورود
+                                <input type="checkbox" name="reviewed" value="yes"/> متن و پیوست‌ها را کامل مطالعه کردم. برای امضا رمز ورود را وارد کنید.
                                 <input
                                   className={field + ' w-full'}
                                   name="signPassword"

@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {RemoteDocs} from './DocumentsPage';
 import type {DocumentItem} from '../types';
 
-export type State={state:string;seq:number;expires?:string;reviewer?:string;note?:string;dueSoon?:boolean};
+export type State={pending?:boolean;requests?:{member:string;signed:number}[];state:string;seq:number;expires?:string;reviewer?:string;note?:string;dueSoon?:boolean};
 const labels:Record<string,string>={normal:'عادی',draft:'پیش‌نویس',review:'منتظر تأیید',returned:'نیازمند اصلاح',approved:'آماده انتشار',published:'منتشرشده',expired:'منقضی',archived:'بایگانی‌شده'};
 const date=(day:string)=>new Date(day).toLocaleDateString('fa-IR');
 const time=(at:number)=>new Date(at).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'});
@@ -21,7 +21,8 @@ async function read(remote:RemoteDocs,doc:DocumentItem,action:string,base:number
 export function matches(d:DocumentItem,filter:string,user?:string){
   const c=d.lifecycle;
   if(!filter)return true;
-  if(filter==='mine')return c?.state==='review'&&c.reviewer===user;
+  if(filter==='received')return d.owner!==user;
+  if(filter==='mine')return c?.pending||c?.state==='review'&&c.reviewer===user;
   if(filter==='soon')return c?.dueSoon&&c.state!=='archived';
   return c?.state===filter;
 }
@@ -56,6 +57,8 @@ export function Verify({remote,doc,rev}:{remote:RemoteDocs;doc:DocumentItem;rev:
 }
 export function Lifecycle({remote,doc}:{remote:RemoteDocs;doc:DocumentItem}){
   const c=doc.lifecycle!,owner=remote.id===doc.owner,base=doc.versions[0].rev!;
+  const [received,mark]=useState(false);
+  const download=async()=>mark(await remote.download(doc.id,remote.documents.find(d=>d.id===doc.id)!.filename));
   const canEdit=owner&&!remote.viewer;
   const [events,set]=useState<EventRow[]>([]);
   const [error,fail]=useState(false);
@@ -74,10 +77,25 @@ export function Lifecycle({remote,doc}:{remote:RemoteDocs;doc:DocumentItem}){
   },[c.seq]);
   return <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-3 text-xs">
     <Stage c={c}/>
+    {canEdit&&c.state==='draft'&&c.seq===0&&remote.rights.includes('documents.share')&&<section className="sy-box">
+      <p>این پیش‌نویس هنوز ارسال نشده است. با ارسال مستقیم، فایل برای همهٔ گیرندگان فعلی در دسترس قرار می‌گیرد و امضای مطالعه از شما و آن‌ها درخواست می‌شود.</p>
+      <button className={btn} disabled={remote.busy} onClick={()=>remote.post('documents/'+doc.id+'/share',{releaseDraft:true,rev:base})}>ارسال مستقیم برای امضای مطالعه</button>
+    </section>}
+    {!!c.requests?.length&&<section className="sy-box"><strong>وضعیت امضای مطالعه · نسخه {doc.version}</strong>
+      {c.requests.map(r=><p key={r.member}>{r.member} · {r.signed?'امضا شد · '+time(r.signed):'منتظر امضا'}</p>)}
+      {c.pending&&<form className="grid gap-3" onSubmit={e=>{
+       e.preventDefault();const f=e.currentTarget;const password=new FormData(f).get('password');f.reset();void remote.post('doc-sign',{doc:doc.id,rev:base,password,reviewed:true})
+      }}>
+       <button type="button" className={btn} onClick={download}>دریافت نسخه برای مطالعه</button>
+       <label><input required type="checkbox"/> سند و فایل این نسخه را کامل خواندم.</label>
+       <input className={field} required type="password" autoComplete="current-password" name="password" placeholder="رمز حساب برای امضا"/>
+       <button className={btn} disabled={remote.busy||!received}>امضای مطالعه</button>
+      </form>}
+    </section>}
     {c.reviewer&&<p>تأییدکننده · {c.reviewer}</p>}
     {c.note&&<p>دلیل بازگشت · {c.note}</p>}
     {canEdit&&remote.rights.includes('documents.share')&&['normal','draft','returned'].includes(c.state)&&<details>
-      <summary className="cursor-pointer font-bold">ارسال برای تأیید و امضا</summary>
+      <summary className="cursor-pointer font-bold">گردش انتشار با تأیید مسئول مجاز</summary>
       <form className="space-y-2 mt-3" onSubmit={e=>{
         e.preventDefault();const d=new FormData(e.currentTarget);
         void send('submit',{reviewer:String(d.get('reviewer')).trim(),expires:d.get('expires')});
@@ -90,11 +108,12 @@ export function Lifecycle({remote,doc}:{remote:RemoteDocs;doc:DocumentItem}){
     </details>}
     {c.state==='review'&&c.reviewer===remote.id&&<>
       <form className="space-y-2" onSubmit={e=>{
-        e.preventDefault();const f=e.currentTarget;const password=new FormData(f).get('password');f.reset();void send('approve',remote.provider?{credential:password}:{password});
+        e.preventDefault();const f=e.currentTarget;const password=new FormData(f).get('password');f.reset();void send('approve',remote.provider?{credential:password,reviewed:true}:{password,reviewed:true});
       }}>
-        <p>پس از بررسی فایل، نسخه {doc.version} را با امضای داخلی حساب خود تأیید کنید.</p>
+        <button type="button" className={btn} onClick={download}>دریافت فایل برای تأیید</button>
+        <label><input type="checkbox" required/> فایل این نسخه را دریافت و کامل مطالعه کردم.</label><p>پس از بررسی فایل، نسخه {doc.version} را با امضای داخلی حساب خود تأیید کنید.</p>
         <input className={field} required type="password" autoComplete={remote.provider?"one-time-code":"current-password"} name="password" placeholder={remote.provider?"کد تأیید امضای "+remote.provider:"رمز حساب برای امضای داخلی"}/>
-        <button className={btn} disabled={remote.busy}>امضا و تأیید نسخه</button>
+        <button className={btn} disabled={remote.busy||!received}>امضا و تأیید نسخه</button>
       </form>
       <form className="flex gap-2" onSubmit={e=>{
         e.preventDefault();void send('reject',{note:new FormData(e.currentTarget).get('note')});

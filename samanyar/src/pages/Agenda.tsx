@@ -1,3 +1,4 @@
+import {Papers} from './Papers';
 import {Pencil,Trash2,RotateCcw,CalendarDays,UserRound,History} from 'lucide-react';
 import {Planner} from './Planner';
 import {apiBase} from '../environment';
@@ -131,6 +132,7 @@ export function Agenda({data,user,post,rights,calendarSlot,error,ceo}:{ceo:boole
       <div className="flex gap-4"><button className={button}>ثبت</button><button type="button" onClick={dismiss}>انصراف</button></div>
     </form></Modal>
     {view==='calendar'?<Planner data={data} open={id=>navigate('/meetings#'+id)} settings={()=>navigate('/meetings?calendar=1#calendar')} filters={calendarSlot}/>:view==='meetings'?<>
+      <Papers actor={user} minutes/>
       <Choices value={period} onChange={choosePeriod} items={[['all','تمام جلسات'],['today','امروز'],['next','از امروز به بعد'],['past','گذشته']]}/>
       {!calendar.length&&<EmptyPanel icon="CalendarDays" title="در این بازه جلسه‌ای ثبت نشده است." detail={meetings.length?'برای مرور برنامه، بازه زمانی را تغییر دهید.':'جلسات و مصوبات مرتبط با شما اینجا نمایش داده می‌شوند.'} action={meetings.length?'نمایش همه جلسات':rights.includes('meetings.create')&&people.length?'برنامه‌ریزی جلسه':undefined} run={()=>meetings.length?choosePeriod('all'):setForm('meeting')}/>}
       {calendar.map(m=><button type="button" key={m.id} onClick={()=>openMeeting(m.id)} className={card+' w-full text-start brand-card-hover'} aria-haspopup="dialog">
@@ -157,7 +159,7 @@ export function Agenda({data,user,post,rights,calendarSlot,error,ceo}:{ceo:boole
           <select disabled={!rights.includes('meetings.edit')} className={input} aria-label={'وضعیت '+t.title} value={t.status} onChange={e=>post('agenda/projects/'+t.project,{id:t.id,version:t.version,status:e.target.value})}>
             {stages.map(s=><option key={s}>{s}</option>)}</select>
         </div>)}</section>)}</div></section>}
-      <div className="flex flex-wrap items-center gap-2"><strong>{view==='mine'?'مصوبات و وظایف من':'نمایش'}</strong>
+      <div className="sy-tabs flex flex-wrap items-center gap-2"><strong>{view==='mine'?'مصوبات و وظایف من':'نمایش'}</strong>
         {Object.entries({all:'همه',open:'باز',late:'عقب‌افتاده'}).map(([key,title])=><button key={key} aria-pressed={filter===key} className="rounded-lg px-3 py-2 aria-pressed:bg-indigo-500/15 aria-pressed:text-indigo-500" onClick={()=>setFilter(key)}>{title}</button>)}</div>
       {!list.length&&<EmptyPanel icon="ClipboardList" title={filter==='late'?'در این فهرست کار معوقی ندارید':'برای این فیلتر موردی وجود ندارد.'} detail={view==='resolutions'?'برای ثبت مصوبه، جلسه مرتبط را باز کنید.':'با تغییر فیلتر، وضعیت کارهای دیگر را بررسی کنید.'} action={filter!=='all'?'حذف فیلتر':view==='resolutions'?'مرور جلسات':undefined} run={()=>filter!=='all'?setFilter('all'):setView('meetings')}/>}
       {list.map(w=><TaskCard key={w.id+':'+w.version} task={w} meeting={meetings.find(m=>m.id===w.meeting)} people={people} post={post} ceo={ceo} edit={rights.includes('meetings.edit')&&w.edit} linked={w.id===linkedWork} error={error}/>)}
@@ -199,7 +201,7 @@ function TaskCard({task:w,meeting,people,post,ceo,edit,linked,error}:{task:Work;
  const done=w.progress===100;
  const tone=done?'text-emerald-600 dark:text-emerald-300':overdue(w)?'text-rose-500':'brand-text';
  const field='w-full min-w-0 rounded-xl border border-slate-400/30 bg-transparent p-3';
- return <article id={'work-'+w.id} className={card+(linked?' brand-ring':'')+' min-w-0 [overflow-wrap:anywhere]'}>
+ return <article id={'work-'+w.id} className={'sy-task '+card+(linked?' brand-ring':'')+' min-w-0 [overflow-wrap:anywhere]'}>
  <div className="flex flex-wrap items-center gap-3"><span className="brand-soft rounded-lg px-3 py-1.5 text-xs">{meeting?.title||'وظیفه مستقل'}</span>
  <b className={tone}>{done?'تکمیل شده':overdue(w)?'گذشته از مهلت':w.progress?'در حال انجام':'شروع نشده'}</b>
  {ceo&&<div className="ms-auto flex gap-2 text-xs">
@@ -217,7 +219,7 @@ function TaskCard({task:w,meeting,people,post,ceo,edit,linked,error}:{task:Work;
  <label className="min-w-0 flex-1 basis-44">شرح پیشرفت<input className={field} name="note" maxLength={500}/></label>
  <button className={button}>ذخیره پیشرفت</button></form></details>}
  {!!w.history.length&&<details className="border-t border-slate-400/20 pt-3"><summary className="cursor-pointer"><History className="inline" size={16}/> سوابق پیشرفت · {w.history.length.toLocaleString('fa')}</summary>
- {w.history.slice().reverse().map((h,i)=><div className="my-3 border-s-2 border-indigo-400 ps-3" key={i}><div className="flex flex-wrap gap-3 text-xs"><b>{h.actor}</b><span className="brand-text">{h.progress.toLocaleString('fa')}٪</span><time className="opacity-75">{new Date(h.at).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})}</time></div><p dir="auto" className="mt-1">{h.note}</p></div>)}</details>}
+ {w.history.slice().reverse().map((h,i)=><div className="my-3 border-s-2 border-indigo-400 ps-3" key={i}><div className="flex flex-wrap gap-3 text-xs"><b>{h.actor}</b><span className="brand-text">{h.progress.toLocaleString('fa')}٪</span><time className="opacity-75">{new Date(h.at).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})}</time></div><p dir="auto" className="mt-1 text-start" style={{textAlign:"right"}}>{h.note}</p></div>)}</details>}
  {ceo&&<Modal open={!!mode} onClose={()=>set('')} title={mode==='edit'?'ویرایش وظیفه':'حذف وظیفه'}>
  {error&&<p role="alert" className="text-rose-500">{error}</p>}
  {mode==='archive'?<div className="space-y-4"><p>«{w.title}» از کارهای فعال حذف شود؟ سوابق آن برای بازیابی می‌ماند.</p>

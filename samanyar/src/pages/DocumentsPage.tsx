@@ -36,7 +36,7 @@ export type RemoteDocs={people:{id:string;unit:string;fullName?:string}[];provid
   folders:ArchiveFolder[];
   documents:(DocumentItem & {filename:string})[];id:string;viewer:boolean;rights:string[];error:string;busy:boolean;
   post:(url:string,data:object)=>Promise<boolean>;
-  download:(id:string,name:string)=>void
+  download:(id:string,name:string)=>Promise<boolean>
 }
 function NewVersion({doc,remote}:{doc:DocumentItem;remote:RemoteDocs}){
   const [message,setMessage]=useState('');
@@ -114,7 +114,7 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
     e.preventDefault();
     if (!docTitle.trim()) return warn('عنوان سند را وارد کنید.');
     if(remote){
-      const managed=new FormData(e.currentTarget as HTMLFormElement).has('managed');
+      const form=new FormData(e.currentTarget as HTMLFormElement),managed=form.has('managed'),members=form.getAll('recipient');
       const file=(e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('input[type=file]')?.files?.[0];
       if(!file?.size||file.size>5242880)return warn('یک فایل غیرخالی تا ۵ مگابایت انتخاب کنید.');
       warn('');
@@ -125,7 +125,7 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
         reader.readAsDataURL(file);
       });
       if(!content)return warn('خواندن فایل ممکن نشد.');
-      if(!await remote.post('documents',{managed,archiveId:branch,filename:file.name,title:docTitle,folder:docFolder,classification:docClass,description:docDesc,content}))return;
+      if(!await remote.post('documents',{managed,members,archiveId:branch,filename:file.name,title:docTitle,folder:docFolder,classification:docClass,description:docDesc,content}))return;
     }else uploadDemoDocument({
       title: docTitle.trim(),
       folder: docFolder,
@@ -234,12 +234,12 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
                 <option value="همه">همه سطوح محرمانگی</option>
                 <option value="عادی">عادی</option>
                 <option value="محرمانه">محرمانه</option>
-                <option value="خیلی محرمانه">خیلی محرمانه</option>
+
               </select>
             </div>
           </Card>
 
-          {remote?.documentControl&&<Choices value={stage} onChange={filterStage} items={[["","همه وضعیت‌ها"],["mine","منتظر امضای من"],["soon","نزدیک انقضا"],["expired","منقضی"]].map(([id,label])=>[id,label,documents.filter(d=>matches(d,id,remote.id)).length])}/>}
+          {remote?.documentControl&&<Choices value={stage} onChange={filterStage} items={[["","همه وضعیت‌ها"],["received","اشتراک با من"],["mine","منتظر امضای من"],["soon","نزدیک انقضا"],["expired","منقضی"]].map(([id,label])=>[id,label,documents.filter(d=>matches(d,id,remote.id)).length])}/>}
           {status&&<p role="alert">{status}</p>}
           {filtered.length === 0 ? (
             <EmptyPanel icon="FileCheck2" title={documents.length?'سندی مطابق فیلترهای فعلی یافت نشد':'سندی در دسترس شما نیست'} detail={documents.length?'پوشه، سطح محرمانگی یا عبارت جست‌وجو را تغییر دهید.':remote?.viewer?'پس از اشتراک‌گذاری، اسناد در این قسمت نمایش داده می‌شوند.':'از اینجا فایل جدید را همراه با مشخصات و سطح دسترسی ثبت کنید.'} action={documents.length?'نمایش همه اسناد':remote?.viewer?undefined:'افزودن اولین سند'} run={()=>{if(!documents.length){warn('');if(selectedFolder!=='همه')setDocFolder(selectedFolder);setUploadOpen(true);return}choose('');setSelectedFolder('همه');filterStage('');setClassificationFilter('همه');setSearch('')}}/>
@@ -248,6 +248,8 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
               {filtered.map((doc) => (
                 <Card key={doc.id} className="flex flex-col justify-between gap-4">
                   {hits.includes(doc.id+'-'+doc.versions[0]?.rev)&&<small className="text-teal-600">یافت‌شده در متن فایل</small>}
+                  {doc.lifecycle?.pending&&<strong className="sy-sign-label">نیازمند امضای شما</strong>}
+                  {remote&&<small>{doc.owner===remote.id?doc.sharedWith.length?'اشتراک با '+doc.sharedWith.length.toLocaleString('fa')+' نفر':'شخصی':'اشتراک با من'}</small>}
                   {doc.lifecycle&&doc.lifecycle.state!=='normal'&&<Stage c={doc.lifecycle}/>}
                   <div>
                     <div className="flex items-center justify-between gap-2 text-[11px] text-[#667085] dark:text-slate-400">
@@ -280,7 +282,7 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6366F1] hover:underline"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        <span>پیش‌نمایش و نسخه‌ها</span>
+                        <span>{doc.lifecycle?.pending?'مطالعه و امضا':'مشاهده، نسخه‌ها و اشتراک'}</span>
                       </button>
                       <button
                         type="button"
@@ -355,7 +357,7 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
             <div>
               <h4 className="mb-2 text-xs font-bold">اشتراک‌گذاری داخلی</h4>
               <div className="mb-2 text-[11px] text-[#667085]">
-                دسترسی فعلی: {livePreviewDoc.sharedWith.join('، ')}
+                {livePreviewDoc.lifecycle&&!['normal','published'].includes(livePreviewDoc.lifecycle.state)?'گیرندگان پس از تأیید و انتشار دسترسی دارند':'دسترسی فعلی'} · {livePreviewDoc.sharedWith.join('، ')||'فقط خودم'}
               </div>
               {remote&&remote.rights.includes('documents.share')&&remote.id===livePreviewDoc.owner&&livePreviewDoc.sharedWith.map(member=><button key={member} className="text-xs text-red-500 ml-2" onClick={()=>remote.post('documents/'+livePreviewDoc.id+'/share',{member,revoke:true})}>لغو دسترسی {member}</button>)}
               {remote?.error&&<p role="alert">{remote.error}</p>}
@@ -405,7 +407,7 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
               >
                 <option value="عادی">عادی</option>
                 <option value="محرمانه">محرمانه</option>
-                <option value="خیلی محرمانه">خیلی محرمانه</option>
+
               </select>
             </div>
           </div>
@@ -440,8 +442,11 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
             />
           </div>
           {remote?.documentControl&&remote.rights.includes('documents.share')&&<label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" name="managed"/> ثبت به‌صورت پیش‌نویس و الزام امضا پیش از انتشار
+            <input type="checkbox" name="managed"/> امضای مطالعه برای من و همه گیرندگان الزامی است
           </label>}
+          {remote?.rights.includes('documents.share')&&<details className="sy-box"><summary>اشتراک هم‌زمان با همکاران</summary>
+            {remote.people.filter(p=>p.id!==remote.id).map(p=><label className="flex items-center gap-2 py-2 text-xs" key={p.id}><input type="checkbox" value={p.id} name="recipient"/>{p.fullName||p.id} · {p.unit}</label>)}
+            <small>بدون انتخاب گیرنده، سند فقط در مخزن شما ثبت می‌شود.</small></details>}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" onClick={() => setUploadOpen(false)} className="rounded-xl border border-[#E7EAF2] px-4 py-2 text-xs dark:border-[#1E2642]">
               انصراف
@@ -464,7 +469,7 @@ function SharePicker({remote,doc,shared}:{remote:RemoteDocs;doc:string;shared:st
  const rows=options.filter(p=>[p.id,p.fullName,p.unit].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
  return <form className="mt-3 grid gap-3 text-sm" onSubmit={async e=>{
  e.preventDefault();
- if(chosen.length&&await remote.post('documents/'+doc+'/share',{members:chosen.map(p=>p.id)})){set([]);search('')}
+ if(chosen.length&&await remote.post('documents/'+doc+'/share',{requireSign:new FormData(e.currentTarget).has('sign'),members:chosen.map(p=>p.id)})){set([]);search('')}
  }}>
  <details className="rounded-xl border border-slate-400/30 p-3">
  <summary className="cursor-pointer">انتخاب همکاران · {chosen.length.toLocaleString('fa')} نفر</summary>
@@ -473,6 +478,7 @@ function SharePicker({remote,doc,shared}:{remote:RemoteDocs;doc:string;shared:st
  <input type="checkbox" checked={selection.includes(p.id)} disabled={chosen.length>=100&&!selection.includes(p.id)} onChange={e=>set(e.target.checked?[...selection,p.id]:selection.filter(id=>id!==p.id))}/>
  <span>{p.fullName||p.id}<small className="block opacity-75">{p.unit} · {p.id}</small></span></label>)}
  {!rows.length&&<p>{query?'نتیجه‌ای پیدا نشد.':'همکار جدیدی برای اشتراک در واحدهای مجاز نیست.'}</p>}</div></details>
+ <label><input type="checkbox" name="sign"/> درخواست امضای مطالعه از من و گیرندگان جدید</label>
  {!!chosen.length&&<p className="break-words">{chosen.map(p=>p.fullName||p.id).join('، ')}</p>}
  <button className="brand-btn text-white rounded-xl flex justify-center items-center gap-2 p-3 disabled:opacity-50" disabled={!chosen.length||remote.busy}><Share2 size={16}/>اشتراک با {chosen.length.toLocaleString('fa')} نفر</button>
  </form>
