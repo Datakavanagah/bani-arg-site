@@ -56,6 +56,8 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
   try{const next=[...JSON.parse(localStorage.getItem(key)||'[]'),d];localStorage.setItem(key,JSON.stringify(next));queue(next);text('');show('draft')}catch{warn('ذخیره در مرورگر ممکن نشد.')}
  }
  const [query,search]=useState(''),[unread,onlyUnread]=useState(false)
+ const [reply,respond]=useState<{actor:string;body:string}>();
+ useEffect(()=>{if(feed&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'center'})},[!!feed]);
  const incoming=feed?.items.filter(t=>t.channel==='internal'&&t.recipient===actor)??[]
  const rows=feed?.items.filter(t=>!unread||tab!=='in'||!t.seen).filter(t=>[t.body,t.actor,t.recipient].join(' ').includes(query.trim())).filter(t=>tab==='in'?t.channel==='internal'&&t.recipient===actor:t.actor===actor)??[];
  return <div className="space-y-4 text-sm">
@@ -72,15 +74,16 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
  <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
  <div className="space-y-4">
  <form className={card} onSubmit={async e=>{
-   e.preventDefault();const recipient=String(new FormData(e.currentTarget).get('recipient')||'');
-   if(await run({action:'queue',body:channel==='accounting'?'DEMO-001':body,channel,recipient})){text('');show('out')}
+   e.preventDefault();const recipient=reply?.actor||String(new FormData(e.currentTarget).get('recipient')||'');
+   if(await run({action:'queue',body:channel==='accounting'?'DEMO-001':reply?'↩ «'+reply.body.slice(0,90)+'»\n'+body:body,channel,recipient})){text('');respond(undefined);show('out')}
  }}>
  <h2 className="font-bold">{feed?.send?'پیام جدید':'یادداشت شخصی'}</h2>
- {feed?.send&&<><select aria-label="کانال ارتباط" className={field} value={channel} onChange={e=>choose(e.target.value)}>
+ {feed?.send&&<><select disabled={!!reply} aria-label="کانال ارتباط" className={field} value={channel} onChange={e=>choose(e.target.value)}>
  {Object.keys(names).filter(k=>k==='internal'||admin&&k!=='attendance').map(k=><option key={k} value={k}>{names[k]}</option>)}</select>
- {!['accounting','webhook'].includes(channel)&&<select className={field} name="recipient" aria-label="گیرنده" required defaultValue=""><option value="">انتخاب گیرنده</option>{feed.people.map(p=><option key={p.id} value={p.id}>{p.fullName||p.id} · {p.unit}</option>)}</select>}</>}
+ {!['accounting','webhook'].includes(channel)&&<select className={field} key={reply?.actor||"new"} name="recipient" aria-label="گیرنده" required defaultValue={reply?.actor||""} disabled={!!reply}><option value="">انتخاب گیرنده</option>{feed.people.map(p=><option key={p.id} value={p.id}>{p.fullName||p.id} · {p.unit}</option>)}</select>}</>}
  {channel==='accounting'?<p>فقط نمونه ثابت DEMO-001 با مبلغ ۱٬۰۰۰ ارسال می‌شود. هیچ سند مالی ثبت نمی‌شود.</p>:<>
- <textarea className={field} required value={body} onChange={e=>text(e.target.value)} maxLength={1500} placeholder="متن پیام یا پیش‌نویس" rows={4}/>
+  {reply&&<div className="rounded-xl brand-soft p-3 break-words">در پاسخ به {reply.actor} · {reply.body.slice(0,90)} <button type="button" onClick={()=>respond(undefined)}>لغو پاسخ</button></div>}
+ <textarea id="message-compose" aria-label="متن پیام" className={field} required value={body} onChange={e=>text(e.target.value)} maxLength={reply?1390:1500} placeholder="متن پیام یا پیش‌نویس" rows={4}/>
  <label className="block text-xs leading-6"><input type="checkbox" checked={remember} onChange={e=>consent(e.target.checked)}/> ذخیره آفلاین روی این مرورگر شخصی تا همگام‌سازی. برای متن محرمانه یا دستگاه مشترک فعال نکنید.</label>
  <button type="button" className="brand-text" disabled={busy||!body.trim()} onClick={draft}>ذخیره پیش‌نویس</button></>}
  {feed?.send&&<button className={btn+' ms-2'} disabled={busy||!online||channel!=='accounting'&&!body.trim()}>{channel==='internal'?'ارسال داخلی':'افزودن به صف'}</button>}
@@ -102,9 +105,10 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
  {tab==='in'&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={unread} onChange={e=>onlyUnread(e.target.checked)}/>فقط پیام‌های خوانده‌نشده</label>}
  <Find value={query} onChange={search} label="جست‌وجو در متن پیام یا نام کاربری"/>
  {!rows.length&&<p className="inside-empty">{query?'پیامی با این عبارت پیدا نشد.':'هنوز پیامی در این بخش نیست.'}</p>}
- {rows.map(t=><article key={t.id} className="border-t py-3 space-y-2 break-words">
+ {rows.map(t=><article id={t.id} key={t.id} className="border-t py-3 space-y-2 break-words">
  <b>{names[t.channel]} · {tab==='in'?t.actor:t.recipient} · {t.seen?'خوانده شد':states[t.state]}</b>
  <p className="whitespace-pre-wrap">{t.body}</p><small>{new Date(t.at).toLocaleString('fa-IR')} {t.receipt}</small>
+ {tab==='in'&&feed?.send&&feed.people.some(p=>p.id===t.actor)&&<button className="brand-text block p-2" onClick={()=>{choose('internal');respond(t);document.getElementById('message-compose')?.focus()}}>پاسخ به پیام</button>}
  {tab==='in'&&!t.seen&&<button disabled={busy} className="block brand-text" onClick={()=>run({action:'seen',id:t.id})}>علامت خوانده‌شده</button>}
  {['queued','failed'].includes(t.state)&&<div className="flex gap-3">
  <button className={btn} disabled={busy||!feed?.channels.includes(t.channel)} onClick={()=>{if(confirm('ارسال به درگاه '+names[t.channel]+' تأیید می‌شود؟'))run({action:'dispatch',id:t.id})}}>ارسال به درگاه</button>

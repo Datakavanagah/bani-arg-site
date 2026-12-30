@@ -1,3 +1,5 @@
+import {Planner} from './Planner';
+import {apiBase} from '../environment';
 import {Metrics,EmptyPanel} from './Interior';
 import {CalendarInput,persianDate} from './PersianField';
 import {useNavigate} from 'react-router-dom';
@@ -8,11 +10,11 @@ import {Choices} from './Choices';
 import {useEffect,useState,type FormEvent} from 'react';
 import {roles,type Member} from './Workflow';
 
-type Meeting={id:string;title:string;day:string;time:string;place:string;agenda:string;participants:string[];manage:boolean};
+type Meeting={duration?:number;id:string;title:string;day:string;time:string;place:string;agenda:string;participants:string[];manage:boolean};
 type Work={id:string;title:string;owner:string;assignee:string;deadline:string;meeting:string|null;progress:number;version:number;edit:boolean;
   history:{actor:string;at:number;progress:number;note:string}[]};
 type Task={id:string;title:string;project:string;projectTitle:string;version:number;dueDate:string;status:string};
-export type Schedule={calendar?:{enabled:boolean;off:number[];holidays:string[]};leaves?:{day:string;author:string;slot:string}[];people:Member[];meetings:Meeting[];work:Work[];tasks:Task[]};
+export type Schedule={deadlines?:{day:string;title:string;path:string}[];calendar?:{enabled:boolean;off:number[];holidays:string[]};leaves?:{day:string;author:string;slot:string}[];people:Member[];meetings:Meeting[];work:Work[];tasks:Task[]};
 export const emptySchedule:Schedule={people:[],meetings:[],work:[],tasks:[]};
 const input='min-w-0 rounded-xl border border-slate-300 p-2.5 bg-white text-slate-900';
 const button='rounded-xl brand-btn px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50';
@@ -23,12 +25,12 @@ const overdue=(w:Work)=>w.progress<100&&w.deadline<today();
 const stages=['انجام‌نشده','در حال انجام','بازبینی','تکمیل‌شده'];
 type Post=(url:string,body:object)=>Promise<boolean>;
 
-export function Agenda({data,user,post,rights,calendarSlot}:{calendarSlot?:React.ReactNode;rights:string[];data:Schedule;user:string;post:Post}){
+export function Agenda({data,user,post,rights,calendarSlot,error}:{error?:string;calendarSlot?:React.ReactNode;rights:string[];data:Schedule;user:string;post:Post}){
   const linkedWork=window.location.hash.startsWith('#work-')?window.location.hash.slice(6):'';
   const navigate=useNavigate();
   const hash=window.location.hash;
   const linkedView=data.work.find(w=>w.id===linkedWork)?.meeting?'resolutions':'tasks';
-  const [view,setView]=useState(linkedWork?linkedView:hash==='#mine'?'mine':hash==='#tasks'||hash==='#new-task'?'tasks':hash==='#resolutions'?'resolutions':'meetings');
+  const [view,setView]=useState(hash==='#calendar'?'calendar':linkedWork?linkedView:hash==='#mine'?'mine':hash==='#tasks'||hash==='#new-task'?'tasks':hash==='#resolutions'?'resolutions':'meetings');
   useEffect(()=>{ if(linkedWork)setView(linkedView) },[linkedWork,linkedView]);
   function clearLink(target:string){
     if(hash==='#new-task'||data.meetings.some(m=>'#'+m.id===hash)){
@@ -53,14 +55,29 @@ export function Agenda({data,user,post,rights,calendarSlot}:{calendarSlot?:React
   const owners=people.filter(p=>p.role!=='viewer'&&(!meeting||meeting.participants.includes(p.id)));
   const list=work.filter(w=>view==='resolutions'?!!w.meeting:view==='mine'?w.assignee===user:!w.meeting)
     .filter(w=>filter==='late'?overdue(w):filter==='open'?w.progress<100:true);
+  const draftKey='agenda:'+user+':'+form;
+  const [available,show]=useState(''),[saved,save]=useState(false);
+  useEffect(()=>{show('');save(false)},[form]);
+  function remember(f:HTMLFormElement){
+    try{sessionStorage.setItem(draftKey,JSON.stringify(Array.from(new FormData(f).entries())));save(true)}catch{save(false)}
+  }
+  async function check(f:HTMLFormElement){
+    const d=new FormData(f);
+    try{
+      const response=await fetch(apiBase+'agenda/availability',{method:'POST',headers:{'X-Account':user,'X-Samanyar':'projects','Content-Type':'application/json'},body:JSON.stringify({day:d.get('day'),time:d.get('time'),duration:Number(d.get('duration'))})});
+      if(!response.ok)throw Error();
+      const names:string[]=await response.json();
+      show('همکاران آزاد در نوبت اول · '+(names.filter(x=>x!==user).join('، ')||'هیچ‌کس'));
+    }catch{show('تاریخ، ساعت و مدت را بررسی و دوباره تلاش کنید.')}
+  }
   async function create(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const fields=new FormData(e.currentTarget);
     const values=Object.fromEntries(fields);
     const ok=form==='meeting'
-      ?await post('agenda/meetings',{...values,participants:fields.getAll('participants')})
+      ?await post('agenda/meetings',{...values,count:Number(values.count),interval:Number(values.interval),duration:Number(values.duration),participants:fields.getAll('participants')})
       :await post('agenda/work',{...values,meeting:meeting?.id??null});
-    if(ok){const target=meeting?'resolutions':form==='meeting'?'meetings':'tasks';setView(target);setForm('');setFilter('all');choosePeriod('all');clearLink(target)}
+    if(ok){try{sessionStorage.removeItem(draftKey)}catch{}const target=meeting?'resolutions':form==='meeting'?'meetings':'tasks';setView(target);setForm('');setFilter('all');choosePeriod('all');clearLink(target)}
   }
   return <section className="mx-auto max-w-5xl space-y-5 text-sm">
     <Module area="meetings" title="جلسات و وظایف" kicker="برنامه کاری" hint={meetings.filter(m=>m.day===today()).length.toLocaleString('fa')+' جلسه امروز · '+work.filter(w=>w.assignee===user&&overdue(w)).length.toLocaleString('fa')+' کار معوق برای شما'}>
@@ -75,24 +92,33 @@ export function Agenda({data,user,post,rights,calendarSlot}:{calendarSlot?:React
       ['FileCheck2','مصوبات باز',work.filter(w=>w.meeting&&w.progress<100).length,()=>{setView('resolutions');setFilter('open')}],
       ['AlarmClock','معوق من',work.filter(w=>w.assignee===user&&overdue(w)).length,()=>{setView('mine');setFilter('late')}]
     ]}/>
-    {calendarSlot}
+
     <Choices value={view} onChange={id=>{setView(id);setForm('');setFilter('all')}} items={[
-      ['mine','کارهای من',work.filter(w=>w.assignee===user&&w.progress<100).length+tasks.filter(t=>t.status!=='تکمیل‌شده').length],
+      ['calendar','تقویم سازمانی'],['mine','کارهای من',work.filter(w=>w.assignee===user&&w.progress<100).length+tasks.filter(t=>t.status!=='تکمیل‌شده').length],
       ['meetings','جلسات',meetings.length],['resolutions','مصوبات',work.filter(w=>w.meeting).length],['tasks','وظایف مستقل',work.filter(w=>!w.meeting).length]]}/>
 
 
 
 
+
     <Modal open={!!form} onClose={dismiss} title={meeting?'مصوبه جلسه «'+meeting.title+'»':form==='meeting'?'جلسه جدید':'وظیفه مستقل'}>
-      <form key={form} onSubmit={create} className="space-y-4">
+      <form key={form} onChange={e=>{show('');remember(e.currentTarget)}} onSubmit={create} className="space-y-4">
+      {error&&<p role="alert" className="rounded-xl bg-rose-50 text-rose-800 p-3">{error}</p>}
+      <Draft key={draftKey} storage={draftKey} saved={saved} clear={()=>save(false)}/>
       <input className={input+' w-full'} required pattern=".*\S.*" aria-label="عنوان" name="title" placeholder="عنوان" maxLength={150}/>
       {form==='meeting'?<>
         <div className="flex flex-wrap items-end gap-3">
           <label>تاریخ شمسی<CalendarInput className={input+' block'} required type="date" name="day" defaultValue={today()}/></label>
           <label>ساعت تهران<input className={input+' block'} required type="time" name="time"/></label>
-          <input required className={input+' min-w-0 flex-1 basis-44'} name="place" placeholder="محل جلسه" maxLength={150}/>
+          <input required className={input+' min-w-0 flex-1 basis-44'} aria-label="محل جلسه" name="place" placeholder="محل جلسه" maxLength={150}/>
         </div>
-        <textarea required className={input+' w-full'} name="agenda" placeholder="دستور جلسه" maxLength={1500}/>
+        <textarea required className={input+' w-full'} aria-label="دستور جلسه" name="agenda" placeholder="دستور جلسه" maxLength={1500}/>
+        <div className="flex flex-wrap gap-3">
+        <label>مدت (دقیقه)<input className={input+' block w-28'} name="duration" type="number" defaultValue={60} min={5} max={480} required/></label>
+        <label>تعداد نوبت<input className={input+' block w-24'} type="number" name="count" defaultValue={1} min={1} max={12} required/></label>
+        <label>فاصله نوبت‌ها<select className={input+' block'} name="interval" defaultValue="7"><option value="1">هر روز</option><option value="7">هر هفته</option><option value="14">دو هفته</option></select></label></div>
+        <button type="button" className="brand-text" onClick={e=>check(e.currentTarget.form!)}>بررسی زمان آزاد همکاران</button>
+        <p role="status">{available}</p>
         <p>شرکت‌کنندگان · شما به‌عنوان برگزارکننده اضافه می‌شوید.</p>
         <div className="flex flex-wrap gap-4">{people.filter(p=>p.id!==user).map(p=>
           <label key={p.id}><input type="checkbox" name="participants" value={p.id}/> {p.id} · {roles[p.role]} · {p.unit}</label>)}</div>
@@ -103,11 +129,11 @@ export function Agenda({data,user,post,rights,calendarSlot}:{calendarSlot?:React
       </div>}
       <div className="flex gap-4"><button className={button}>ثبت</button><button type="button" onClick={dismiss}>انصراف</button></div>
     </form></Modal>
-    {view==='meetings'?<>
+    {view==='calendar'?<Planner data={data} open={id=>navigate('/meetings#'+id)} settings={()=>navigate('/meetings?calendar=1#calendar')} filters={calendarSlot}/>:view==='meetings'?<>
       <Choices value={period} onChange={choosePeriod} items={[['all','تمام جلسات'],['today','امروز'],['next','از امروز به بعد'],['past','گذشته']]}/>
       {!calendar.length&&<EmptyPanel icon="CalendarDays" title="در این بازه جلسه‌ای ثبت نشده است." detail={meetings.length?'برای مرور برنامه، بازه زمانی را تغییر دهید.':'جلسات و مصوبات مرتبط با شما اینجا نمایش داده می‌شوند.'} action={meetings.length?'نمایش همه جلسات':rights.includes('meetings.create')&&people.length?'برنامه‌ریزی جلسه':undefined} run={()=>meetings.length?choosePeriod('all'):setForm('meeting')}/>}
       {calendar.map(m=><button type="button" key={m.id} onClick={()=>openMeeting(m.id)} className={card+' w-full text-start brand-card-hover'} aria-haspopup="dialog">
-        <span className="flex flex-wrap justify-between gap-2"><b>{m.title}</b><span className="brand-text">{fa(m.day)} · {m.time} · {m.place}</span></span>
+        <span className="flex flex-wrap justify-between gap-2"><b>{m.title}</b><span className="brand-text">{fa(m.day)} · {m.time} · {(m.duration??60).toLocaleString('fa')} دقیقه · {m.place}</span></span>
         <span className="flex justify-between gap-3 text-xs text-slate-500"><span>{m.participants.length.toLocaleString('fa')} نفر · {work.filter(w=>w.meeting===m.id).length.toLocaleString('fa')} مصوبه</span><span className="brand-text">مشاهده جلسه ←</span></span>
       </button>)}
       <Drawer open={!!activeMeeting} title={activeMeeting?.title??''} subtitle={activeMeeting&&[fa(activeMeeting.day),activeMeeting.time,activeMeeting.place].join(' · ')} onClose={dismiss}>
@@ -124,11 +150,12 @@ export function Agenda({data,user,post,rights,calendarSlot}:{calendarSlot?:React
       </Drawer>
     </>:<>
       {view==='mine'&&!!tasks.length&&<section className={card}><h2 className="font-bold">وظایف کانبان پروژه‌ها</h2>
-        {tasks.map(t=><div key={t.id} className="flex flex-wrap items-center justify-between gap-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{stages.map(stage=><section key={stage} className="space-y-3 rounded-xl bg-slate-400/10 p-3"><b>{stage} · {tasks.filter(t=>t.status===stage).length}</b>
+        {tasks.filter(t=>t.status===stage).map(t=><div key={t.id} className="flex flex-wrap items-center justify-between gap-2">
           <span>{t.title} · {t.projectTitle} · {persianDate(t.dueDate)}</span>
           <select disabled={!rights.includes('meetings.edit')} className={input} aria-label={'وضعیت '+t.title} value={t.status} onChange={e=>post('agenda/projects/'+t.project,{id:t.id,version:t.version,status:e.target.value})}>
             {stages.map(s=><option key={s}>{s}</option>)}</select>
-        </div>)}</section>}
+        </div>)}</section>)}</div></section>}
       <div className="flex flex-wrap items-center gap-2"><strong>{view==='mine'?'مصوبات و وظایف من':'نمایش'}</strong>
         {Object.entries({all:'همه',open:'باز',late:'عقب‌افتاده'}).map(([key,title])=><button key={key} aria-pressed={filter===key} className="rounded-lg px-3 py-2 aria-pressed:bg-indigo-500/15 aria-pressed:text-indigo-500" onClick={()=>setFilter(key)}>{title}</button>)}</div>
       {!list.length&&<EmptyPanel icon="ClipboardList" title={filter==='late'?'در این فهرست کار معوقی ندارید':'برای این فیلتر موردی وجود ندارد.'} detail={view==='resolutions'?'برای ثبت مصوبه، جلسه مرتبط را باز کنید.':'با تغییر فیلتر، وضعیت کارهای دیگر را بررسی کنید.'} action={filter!=='all'?'حذف فیلتر':view==='resolutions'?'مرور جلسات':undefined} run={()=>filter!=='all'?setFilter('all'):setView('meetings')}/>}
@@ -149,3 +176,27 @@ export function Agenda({data,user,post,rights,calendarSlot}:{calendarSlot?:React
   </section>
 }
 
+
+function Draft({storage,saved,clear}:{storage:string;saved:boolean;clear:()=>void}){
+ const [exists,set]=useState(()=>{try{return !!sessionStorage.getItem(storage)}catch{return false}});
+ return <div className="flex flex-wrap gap-3 text-xs" role="status">
+ {saved?'پیش‌نویس در همین تب ذخیره شد':exists?<button className="brand-text" type="button" onClick={e=>{
+ const form=e.currentTarget.form!;
+ const values=new FormData();
+ for(const [k,v] of JSON.parse(sessionStorage.getItem(storage)||'[]'))values.append(k,v);
+ for(const field of Array.from(form.elements)){
+ if(!(field instanceof HTMLInputElement||field instanceof HTMLTextAreaElement||field instanceof HTMLSelectElement))continue;
+ if(field instanceof HTMLInputElement&&field.type==='checkbox')field.checked=values.getAll(field.name).includes(field.value);
+ else if(values.has(field.name)){
+ const value=String(values.get(field.name));
+ if(field.type==='date'){
+ Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(field,value);
+ field.dispatchEvent(new Event('input',{bubbles:true}))
+ }else field.value=value
+ }
+ }
+ try{sessionStorage.setItem(storage,JSON.stringify(Array.from(new FormData(form).entries())))}catch{}
+ set(false)
+ }}>بازیابی پیش‌نویس</button>:null}
+ {(saved||exists)&&<button type="button" onClick={()=>{sessionStorage.removeItem(storage);set(false);clear()}}>حذف پیش‌نویس</button>}</div>
+}

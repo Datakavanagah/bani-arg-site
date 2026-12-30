@@ -120,9 +120,12 @@ export const SmartAssistantDrawer = ({tools,answer,cloud}:{cloud?:()=>Promise<st
     if (!trimmed||waiting) return;
     wait(true);
     setInput('');
+    const last=messages.slice().reverse().find(m=>m.sender==='user'&&/جلس|کارها|وظایف|برنامه|تقویم/.test(m.text));
+    const follow=/^(پس |و )?(فردا|امروز|این هفته|هفته آینده)( چی)?[ ؟?]*$/.test(trimmed);
+    const question=answer&&follow?(last&&/جلس/.test(last.text)?'جلسات ':last&&/کارها|وظایف/.test(last.text)?'وظایف ':'برنامه ')+trimmed:trimmed;
     const draft=draftIntent(trimmed);
     let reply:string;
-    try{reply=draft?(draft.kind?'مشخصات را بررسی و موضوع را تکمیل کنید.':'چه نوع سندی و با چه موضوعی می‌خواهید؟')+' پیش‌نویس‌ها فقط در این پنجره هستند و ثبت یا ارسال نمی‌شوند.':await buildSmartAnswer(trimmed)}catch{reply='دریافت اطلاعات ممکن نشد. صفحه را تازه کنید.'}
+    try{reply=draft?(draft.kind?'مشخصات را بررسی و موضوع را تکمیل کنید.':'چه نوع سندی و با چه موضوعی می‌خواهید؟')+' پیش‌نویس‌ها فقط در این پنجره هستند و ثبت یا ارسال نمی‌شوند.':await buildSmartAnswer(question)}catch{reply='دریافت اطلاعات ممکن نشد. صفحه را تازه کنید.'}
     wait(false);
     setMessages((prev) => [
       ...prev,
@@ -184,7 +187,7 @@ export const SmartAssistantDrawer = ({tools,answer,cloud}:{cloud?:()=>Promise<st
       widthClass="max-w-lg"
     >
       <div className="flex h-full flex-col gap-4">
-        {assistantOpen&&tools}
+        {assistantOpen&&tools&&<details className="shrink-0"><summary className="cursor-pointer text-sm brand-text">ابزارهای نگارش و تنظیمات ابری</summary>{tools}</details>}
         <div>
           <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#667085] dark:text-slate-400">
             <Sparkles className="h-3.5 w-3.5 text-[#6366F1]" />
@@ -206,7 +209,7 @@ export const SmartAssistantDrawer = ({tools,answer,cloud}:{cloud?:()=>Promise<st
           </div>
         </div>
 
-        <div ref={log} className="flex-1 space-y-3 overflow-y-auto rounded-2xl border border-[#E7EAF2] bg-[#F5F7FB]/70 p-3.5 dark:border-[#1D2642] dark:bg-[#080C18]/70">
+        <div ref={log} role="log" aria-label="گفتگو با دستیار" className="min-h-36 flex-1 space-y-3 overflow-y-auto rounded-2xl border border-[#E7EAF2] bg-[#F5F7FB]/70 p-3.5 dark:border-[#1D2642] dark:bg-[#080C18]/70">
           {messages.map((m) => (
             <div
               key={m.id}
@@ -252,6 +255,7 @@ export const SmartAssistantDrawer = ({tools,answer,cloud}:{cloud?:()=>Promise<st
           ))}
         </div>
 
+        {answer&&<div className="flex flex-wrap gap-2 text-xs">{['فردا چی؟','اعلان‌ها','راهنما'].map(q=><button key={q} className="brand-soft rounded-xl p-2" disabled={waiting} onClick={()=>handleSend(q)}>{q}</button>)}</div>}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -261,13 +265,13 @@ export const SmartAssistantDrawer = ({tools,answer,cloud}:{cloud?:()=>Promise<st
         >
           <input
             type="text"
-            value={input}
+            aria-label="سؤال از دستیار" value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={waiting} placeholder={waiting?"در حال بررسی…":"سؤال مدیریتی یا درخواست نگارش…"}
             className="min-w-0 flex-1 rounded-xl border border-[#E7EAF2] bg-white px-3.5 py-2.5 text-xs text-[#151A2D] focus:border-[#6366F1] focus:outline-none dark:border-[#1D2642] dark:bg-[#080C18] dark:text-slate-100"
           />
           <button
-            type="submit"
+            type="submit" disabled={waiting||!input.trim()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#5558E6]"
           >
             <Send className="h-3.5 w-3.5" />

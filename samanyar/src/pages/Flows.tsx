@@ -217,7 +217,8 @@ function FlowMonitor({rows,visit}:{rows:RecordItem[];visit:(id:string)=>void}) {
       </div>)}
     </div>
     <div className="flex flex-wrap justify-between gap-2 text-sm">
-      <b>مراحل در انتظار به ترتیب تعداد معوق</b>
+      <b>گزارش تأخیر تأیید درخواست‌ها</b>
+      {waiting.some(overdue)&&<span>میانگین تأخیر موارد معوق · {duration(waiting.filter(overdue).reduce((s,r)=>s+now-r.due,0)/waiting.filter(overdue).length)}</span>}
       <label><input type="checkbox" checked={onlyLate} onChange={e=>toggle(e.target.checked)}/> فقط معوق‌ها</label>
     </div>
     {!ordered.length&&<p className="text-sm">پرونده‌ای با این وضعیت وجود ندارد.</p>}

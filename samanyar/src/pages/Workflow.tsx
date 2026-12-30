@@ -54,8 +54,8 @@ export function Workflow({tab,data,role,post,actor,acting,rights}:{actor:string;
     {mode==="add"&&<section className={card}>
       <h2 className="text-xl font-bold">ساخت حساب مرکزی</h2>
       <form className="flex flex-wrap gap-3" onSubmit={submit('users')}>
-        <input required name="id" className={input} placeholder="شناسه انگلیسی" autoComplete="off" pattern="[a-zA-Z][a-zA-Z0-9._\-]{2,39}"/>
-        <input required name="unit" list="units" maxLength={60} className={input} placeholder="واحد سازمانی"/>
+        <input required aria-label="شناسه حساب" name="id" className={input} placeholder="شناسه انگلیسی" autoComplete="off" pattern="[a-zA-Z][a-zA-Z0-9._\-]{2,39}"/>
+        <input required aria-label="واحد سازمانی" name="unit" list="units" maxLength={60} className={input} placeholder="واحد سازمانی"/>
         <datalist id="units">{[...new Set(["معاونت فنی","معاونت اداری و مالی","معاونت فناوری","معاونت حقوقی","معاونت بازرگانی",...(data.nodes??[]).map(n=>n.name),...data.users.map(u=>u.unit)])].map(u=><option key={u} value={u}/>)}</datalist>
         <select name="role" className={input} aria-label="نقش" defaultValue="expert">{Object.entries(roles).filter(([id])=>id!=='ceo').map(([id,label])=><option value={id} key={id}>{label}</option>)}</select>
         <Secret/>
@@ -85,6 +85,7 @@ export function Workflow({tab,data,role,post,actor,acting,rights}:{actor:string;
       </>}
     </div>)}</section>}
     {mode==="history"&&    <section className={card}><h2 className="font-bold">آخرین فعالیت‌های حساب‌ها و کارتابل</h2>
+      {!data.events.length&&<p role="status">هنوز تغییری ثبت نشده است. پس از ویرایش حساب‌ها یا رسیدگی به درخواست‌ها، زمان و نام انجام‌دهنده اینجا نمایش داده می‌شود.</p>}
       {data.events.map((e,i)=><p key={i} className="break-all">{date(e.at)} · {e.actor} · {e.action} · {e.target}</p>)}
     </section>}
   </div>;

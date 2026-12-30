@@ -104,7 +104,7 @@ export const SIDEBAR_NAVIGATION: NavItem[] = [
       { id: 'fin-treasury', label: 'خزانه‌داری', path: '/deputies/finance/treasury' },
       { id: 'fin-pnl', label: 'خرید، فروش و درآمد', path: '/deputies/finance/revenue' },
       { id: 'fin-budget', label: 'بودجه', path: '/deputies/finance/budget' },
-      { id: 'fin-hr', label: 'منابع انسانی', path: '/deputies/finance/hr' },
+      { id: 'fin-hr', label: 'پرسنل معاونت مالی', path: '/deputies/finance/hr' },
       { id: 'fin-personnel', label: 'پرسنلی', path: '/deputies/finance/personnel' },
       { id: 'fin-payroll', label: 'حقوق و دستمزد', path: '/deputies/finance/payroll' },
       { id: 'fin-sec', label: 'دبیرخانه', path: '/deputies/finance/secretariat' },

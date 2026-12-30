@@ -62,13 +62,13 @@ const guideText:Record<string,string>={
   profile:'مشخصات سازمانی خود را ببینید و از گزینه تغییر رمز برای مدیریت رمز حساب استفاده کنید.'
 };
 type Display={accent:string;sidebar:string;density:string};
-type User={studio?:StudioEntry[];logins?:{at:number;browser:string}[];display?:Display;rights:string[];assigned:string[];fullName?:string;acting:{leader:string;scope?:string}[];unit:string;id:string;name:string;role:DeskModel['role'];sections:string[]};
+type User={studio?:StudioEntry[];logins?:{id:number;at:number;browser:string;device?:string;last?:number;current:number;active:number;expires?:number;ip?:string}[];display?:Display;rights:string[];assigned:string[];fullName?:string;acting:{leader:string;scope?:string}[];unit:string;id:string;name:string;role:DeskModel['role'];sections:string[]};
 const navigation:NavItem[]=[
   ['inbox','کارتابل و درخواست‌ها','Inbox'],
   ['projects','پروژه‌ها','FolderKanban'],
-  ['meetings','جلسات و وظایف','CalendarCheck'],
+  ['meetings','تقویم، جلسات و وظایف','CalendarCheck'],
   ['supply','انبار و تدارکات','Package'],
-  ['hr','منابع انسانی','Users'],
+  ['hr','منابع انسانی و تردد','Users'],
   ['organization','چارت و ساختار سازمانی','Network'],
   ['users','کاربران و دسترسی‌ها','ShieldCheck'],
   ['password','تغییر رمز','Settings'],
@@ -133,7 +133,7 @@ export function Central(){
   const [message,setMessage]=useState('');
   const [office,setOffice]=useState<OfficeData>({activities:[],documents:[],schemas:{},records:[]});
   const [feed,setFeed]=useState<Feed>();
-  const clear=()=>{setFeed(undefined);setOffice({activities:[],documents:[],schemas:{},records:[]});setAssistantOpen(false);setSchedule(emptySchedule);setUser(null);setReveal(false);challenge(false);setProjects([]);setMenu(null);setData({users:[],events:[],tickets:[]})};
+  const clear=()=>{try{for(const k of Object.keys(sessionStorage))if(k.startsWith('agenda:'))sessionStorage.removeItem(k)}catch{}setFeed(undefined);setOffice({activities:[],documents:[],schemas:{},records:[]});setAssistantOpen(false);setSchedule(emptySchedule);setUser(null);setReveal(false);challenge(false);setProjects([]);setMenu(null);setData({users:[],events:[],tickets:[]})};
   async function load(){
     const member:User=await request('session');
     const read=(path:string)=>request(path,'GET',undefined,member.id);
@@ -153,7 +153,7 @@ export function Central(){
     catch(e){
       if(e===401)clear();
       if(e===409) {try{await load()}catch{clear()}}
-      setError(login&&e===428?'کد برنامه احراز هویت یا کد بازیابی را وارد کنید.':login&&e===422?'کد تأیید نامعتبر یا قبلاً استفاده شده است.':e===401?(login?'نام حساب یا رمز مرکزی نادرست است.':''):e===424?'کدینگ حساب‌ها کامل نیست یا تغییر کرده است. نگاشت حساب‌های مبدأ و فعال بودن معین و تفصیلی را بررسی کنید.':e===423?'دوره مالی تاریخ ثبت بسته است.':e===406?'رمز امضای تصمیم صحیح نیست.':e===425?'ابتدا فیش‌های باز ماه‌های قبل را تعیین تکلیف کنید.':e===428?'فیش قدیمی است. به مرحله اول برگردانید و پس از بررسی محاسبات دوباره ذخیره کنید.':e===412?'برای این کد پرسنلی در این دوره قبلاً فیش ثبت شده است.':e===422?'برای یکی از مراحل، مسئول فعال و مجاز پیدا نشد. ثبت‌کننده نمی‌تواند تأییدکننده باشد.':e===409?'نام یا شناسه تکراری است، مورد انتخابی وابستگی دارد یا اطلاعات تغییر کرده‌اند.':e===403?'مجوز تغییر ندارید.':e===429?'یک دقیقه بعد دوباره تلاش کنید.':e===400?'اطلاعات واردشده را بررسی کنید.':'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.');
+      setError(login&&e===428?'کد برنامه احراز هویت یا کد بازیابی را وارد کنید.':login&&e===422?'کد تأیید نامعتبر یا قبلاً استفاده شده است.':e===401?(login?'نام حساب یا رمز مرکزی نادرست است.':''):e===424?'کدینگ حساب‌ها کامل نیست یا تغییر کرده است. نگاشت حساب‌های مبدأ و فعال بودن معین و تفصیلی را بررسی کنید.':e===423?'دوره مالی تاریخ ثبت بسته است.':e===406?'رمز امضای تصمیم صحیح نیست.':e===425?'ابتدا فیش‌های باز ماه‌های قبل را تعیین تکلیف کنید.':e===428?'فیش قدیمی است. به مرحله اول برگردانید و پس از بررسی محاسبات دوباره ذخیره کنید.':e===412?'برای این کد پرسنلی در این دوره قبلاً فیش ثبت شده است.':e===422?'برای یکی از مراحل، مسئول فعال و مجاز پیدا نشد. ثبت‌کننده نمی‌تواند تأییدکننده باشد.':e===417?'زمان جلسه با برنامه یکی از شرکت‌کنندگان تداخل دارد. زمان دیگری انتخاب کنید.':e===409?'نام یا شناسه تکراری است، مورد انتخابی وابستگی دارد یا اطلاعات تغییر کرده‌اند.':e===403?'مجوز تغییر ندارید.':e===429?'یک دقیقه بعد دوباره تلاش کنید.':e===400?'اطلاعات واردشده را بررسی کنید.':'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.');
       return false;
     }finally{setBusy(false);lock.current=false}
   }
@@ -184,6 +184,7 @@ export function Central(){
           await run(load);
           return;
         }
+        if(location.pathname.endsWith('/profile'))setUser(current);
         const updates=await request("notices","GET",undefined,user.id);if(stopped||lock.current)return;setFeed(updates);if(!user.sections.includes("inbox"))return;
         const flows=await request("flows","GET",undefined,user.id);
         if(!stopped&&!lock.current)setData(d=>({...d,flows}));
@@ -193,8 +194,13 @@ export function Central(){
     const timer=setInterval(verify,30000);
     window.addEventListener('focus',verify);
     return ()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',verify)};
-  },[user]);
+  },[user,location.pathname]);
   useEffect(()=>{setMenu(null);setError('');setMessage('');window.scrollTo(0,0)},[location.pathname]);
+  useEffect(()=>{
+    if(!['#sessions','#team-settings'].includes(location.hash))return;
+    const frame=requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'center'}));
+    return ()=>cancelAnimationFrame(frame);
+  },[location.key,user?.id]);
   function save(id:string,data:object){
     return run(async()=>{
       const row:Row=id?await request('projects/'+id,'PATCH',{...data,version:projects.find(p=>p.id===id)?.version},user?.id):await request('projects','POST',data,user?.id);
@@ -234,6 +240,10 @@ export function Central(){
   })}));
   items.unshift({id:'desk',section:'top',path:'/desk',label:'میز کار من',iconName:'LayoutDashboard'});
   items.push(...[['connect','ارتباطات سازمانی','Inbox'],['profile','پروفایل من','UserRound'],['settings','تنظیمات ظاهر','Settings'],['guide','راهنمای سامانه','BookOpen']].map(([id,label,iconName])=>({id,label,iconName,path:'/'+id,section:'tools' as const})));
+  const deadlines=[
+    ...office.records.filter(r=>!['accounting','payroll'].includes(r.kind)&&r.step>=0&&r.step+1<(office.schemas[r.deputy]?.[r.kind]?.steps.length??0)).map(r=>({day:r.deadline,title:r.title,path:'/deputies/'+r.deputy+'/'+r.kind+'#'+r.id})),
+    ...(data.flows?.cases??[]).filter(f=>f.state==='waiting'&&f.due).map(f=>({day:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'}).format(f.due),title:f.title,path:'/inbox#'+f.id}))
+  ];
   const pending=[...(data.flows?.cases.filter(f=>f.actionable||f.state==="returned"&&f.author===user.id)??[]),...data.tickets.filter(t=>user.role==='ceo'?t.stage==='final':(user.role==='unit_manager'||user.acting.some(c=>c.scope!=='flows'))?t.stage==='review'&&t.author!==user.id:false)];
   const rows:DeskModel['rows']=[
     ...pending.map(t=>({title:t.title,detail:t.author+' · '+t.unit,value:('notice' in t&&t.notice)||'نیازمند بررسی',path:'/inbox'})),
@@ -257,6 +267,11 @@ export function Central(){
   ];
   const current=matches.find(i=>i.path===location.pathname)??items.find(i=>location.pathname.startsWith(i.path+'/'));
   const commands:CommandItem[]=menu==='search'?[
+    ...(user.role==='ceo'?[{id:'cover',title:'جانشین موقت در مرخصی',keywords:'تفویض اختیار جانشینی کارتابل',category:'سازمان',icon:FileText,action:()=>{setMenu(null);navigate('/organization?cover=1')}}]:[]),
+    {id:'customize',title:'چیدمان ویجت‌های میز کار',keywords:'شخصی سازی داشبورد جابه‌جایی تنظیمات',category:'حساب',icon:FileText,action:()=>{setMenu(null);navigate('/settings#team-settings')}},
+    {id:'alerts',title:'اعلان‌ها و ساعات سکوت',keywords:'پیام هشدار اطلاعیه یادآوری نوتیفیکیشن',category:'حساب',icon:FileText,action:()=>{setMenu(null);navigate('/desk?alerts=1')}},
+    {id:'sessions',title:'ورودهای موفق و دستگاه‌های من',keywords:'امنیت لاگ نشست ورود خروج دستگاه تاریخچه آی پی',category:'حساب',icon:FileText,action:()=>{setMenu(null);navigate('/profile#sessions')}},
+    ...(can('meetings')?[{id:'calendar',title:'تقویم سازمانی',keywords:'برنامه روزانه هفتگی ماهانه جلسه جلسات وظیفه مرخصی سررسید تقویم',category:'برنامه',icon:FileText,action:()=>{setMenu(null);navigate('/meetings#calendar')}}]:[]),
     {id:'tour',title:'تور آشنایی با سامانه',category:'راهنما',icon:Compass,action:()=>setMenu('tour')},
     {id:'theme',title:theme==='light'?'فعال کردن حالت تاریک':'فعال کردن حالت روشن',category:'ظاهر',icon:Moon,action:()=>{toggleTheme();setMenu(null)}},
     ...(can('assistant')?[{id:'assistant',title:'دستیار هوشمند',category:'اقدام سریع',icon:Bot,action:()=>{setAssistantOpen(true);setMenu(null)}}]:[]),
@@ -274,6 +289,12 @@ export function Central(){
     <ContextualHelpModal open={menu==='page'||menu==='tour'} initialMode={menu==='tour'?'tour':'page'} onClose={()=>setMenu(null)} allowedPaths={matches.map(i=>i.path)}/>
     <div key={user.id} data-accent={accent} data-density={display.density} className="central-ui app-canvas-bg flex min-h-screen text-[#151A2D] dark:text-slate-100">
       {can('assistant')&&<SmartAssistantDrawer key={user.id} cloud={sampleMode?undefined:async()=>(await request('copilot','POST',{action:'ask',job:'letter',scope:'general'},user.id)).reply} tools={!sampleMode&&<Copilot admin={user.role==='ceo'} schedule={schedule} post={post} create={user.rights.includes('meetings.create')} api={body=>request('copilot',body?'POST':'GET',body,user.id)}/>} answer={async q=>{
+        const plain=q.replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[؟?‌]/g,' ').trim();
+        if(/^(سلام|درود|راهنما|کمک|چه کار می کنی|چیکار میکنی)$/.test(plain))return 'سلام! می‌خواهید برنامه امروز را ببینیم، کارهای عقب‌افتاده را مرور کنیم یا یک سند پیدا کنیم؟';
+        if(/نشست|دستگاه|ورودهای/.test(plain))return 'از پروفایل من ← ورودهای موفق اخیر، دستگاه و زمان ورود را ببینید. برای بستن دسترسی دستگاه دیگر «پایان نشست» را بزنید.';
+        if(/تقویم|جلسه/.test(plain)&&/کجا|چطور|چگونه|ثبت کنم/.test(plain))return 'در «تقویم، جلسات و وظایف» نمای تقویم سازمانی را باز کنید. برای ثبت، تاریخ و ساعت را انتخاب کنید و «بررسی زمان آزاد همکاران» را بزنید.';
+        if(/اعلان|نوتیف|ساعت سکوت/.test(plain))return 'از زنگ بالای صفحه ← تنظیمات، سطح اعلان و ساعات سکوت را تعیین کنید. '+(feed?.items.filter(n=>!n.read&&(!n.until||n.until<=Date.now())).length??0).toLocaleString('fa')+' اعلان خوانده‌نشده دارید.';
+        if(/^(جلسات|جلسه|کارها|وظایف|برنامه|تقویم)( من)?$/.test(plain))q=plain.replace('تقویم','برنامه')+' امروز';
         if(q.startsWith('جستجوی سند ')&&user.rights.includes('documents.download')){
           const term=q.slice('جستجوی سند '.length).trim().slice(0,180);
           const hits:{doc:string}[]=await request('archive/read','POST',{action:'search',q:term},user.id);
@@ -302,7 +323,7 @@ export function Central(){
           settings={{organizationName:sampleMode?'نمایشی · داده آزمایشی':brand?.title||user.name,accentTheme:accent as typeof ACCENT_PALETTES[number]['id'],sidebarStyle:display.sidebar as typeof SIDEBAR_STYLES[number]['id'],tableDensity:display.density==='compact'?'compact':'comfortable'}}
           updateSettings={prefs=>changeDisplay({accent:prefs.accentTheme??accent,sidebar:prefs.sidebarStyle??display.sidebar,density:prefs.tableDensity??display.density})}
           assistant={can('assistant')} setAssistantOpen={setAssistantOpen} search={()=>setMenu('search')}
-          refresh={()=>void run(load)} openHelpModal={mode=>setMenu(mode??'page')}
+          refresh={()=>void run(async()=>{await load();setMessage('اطلاعات حساب و کارتابل تازه شد · '+new Date().toLocaleTimeString('fa-IR'))})} openHelpModal={mode=>setMenu(mode??'page')}
           notices={feed&&<Notices feed={feed} nodes={data.nodes??[]} actor={user.id} admin={user.role==='ceo'} post={post}/>}
           logout={()=>void run(async()=>{await request('logout','POST',{},user.id);clear();navigate('/login',{replace:true})})}/>
         <main data-workspace={location.pathname.split('/')[1]} className="flex-1 p-4 sm:p-6 lg:p-7">{(brand?.logo||brand?.title)&&<div className="mx-auto mb-4 flex max-w-[1440px] items-center gap-3 text-sm font-bold">{brand.logo&&<img alt="نشان سازمان" width="36" src={brand.logo}/>}{brand.title||user.name}</div>}
@@ -346,8 +367,12 @@ export function Central(){
                     <button className="brand-btn rounded-xl p-3" disabled={busy}>ذخیره اطلاعات تماس</button>
                     <Link to="/settings" className="brand-soft rounded-xl p-3 text-center">تنظیمات ظاهر</Link>
                   </form>
-                  <details><summary className="cursor-pointer font-bold">ورودهای موفق اخیر</summary>
-                    {user.logins?.length?user.logins.map((login,i)=><div key={i} className="login-history flex flex-wrap justify-between gap-2 border-b py-3 text-sm"><span>{login.browser}</span><time>{new Date(login.at).toLocaleString('fa-IR')}</time></div>):<p>هنوز ورودی ثبت نشده است.</p>}
+                  <details id="sessions" open={location.hash==="#sessions"||undefined}><summary className="cursor-pointer font-bold">ورودهای موفق اخیر</summary>
+                    {user.logins?.length?user.logins.map((login,i)=><div key={i} className="login-history flex flex-wrap justify-between gap-2 border-b py-3 text-sm"><div><b dir="ltr">{login.browser} / {login.device||'—'}</b>
+                    <p className={login.active?'text-emerald-600':'opacity-75'}>{login.current?'دستگاه فعلی':login.active?'فعال':!login.expires?'وضعیت نامشخص':login.expires<=Date.now()?'منقضی':'پایان‌یافته'}</p></div>
+                    <div className="space-y-1"><p>آخرین درخواست · {login.last?new Date(login.last).toLocaleString('fa-IR'):'—'}</p>
+                    <details><summary className="cursor-pointer brand-text">جزئیات ورود</summary>ورود · {new Date(login.at).toLocaleString('fa-IR')}<p>IP اتصال (احتمالاً پراکسی) · <bdi>{login.ip||'—'}</bdi></p></details></div>
+                    {!!login.active&&!login.current&&<button disabled={busy} className="text-rose-600" onClick={()=>{if(confirm('نشست این دستگاه پایان یابد؟'))void post('session/end',{id:login.id})}}>پایان نشست</button>}</div>):<p>هنوز ورودی ثبت نشده است.</p>}
                     <button disabled={busy} className="mt-4 text-sm text-rose-500" onClick={()=>{if(confirm('نشست‌های دیگر حساب شما بسته شوند؟'))void post('logout-others',{})}}>خروج از سایر دستگاه‌ها</button>
                   </details>
                 </>}
@@ -372,7 +397,7 @@ export function Central(){
             {can('hr')&&<Route path="/hr" element={<fieldset disabled={busy}><Personnel key={user.id} user={user} post={post}/></fieldset>}/>}
             <Route path="/organization" element={<fieldset disabled={busy} className="min-w-0"><Organization key={location.search} projects={projects} items={items} user={user} data={data} post={post}/></fieldset>}/>
             <Route path="/connect" element={<Connect key={user.id} actor={user.id} admin={user.role==='ceo'}/>}/>
-            <Route path="/desk" element={<><Tiles layout={layout} counts={{projects:projects.length,meetings:desk.today.length,work:schedule.work.filter(w=>w.assignee===user.id&&w.progress<100).length,inbox:pending.length,documents:office.documents.length,notices:feed?.items.filter(x=>!x.read).length??0}}/><DeskPage central={desk}/></>}/>
+            <Route path="/desk" element={<><Link className="brand-text inline-block py-3 text-sm" to="/settings#team-settings">ویرایش چیدمان میز کار ←</Link><Tiles layout={layout} counts={{projects:projects.length,meetings:desk.today.length,work:schedule.work.filter(w=>w.assignee===user.id&&w.progress<100).length,inbox:pending.length,documents:office.documents.length,notices:feed?.items.filter(x=>!x.read&&(!x.until||x.until<=Date.now())).length??0}}/><DeskPage central={desk}/></>}/>
             {can('documents')&&<Route path="/documents" element={<DocumentsPage key={location.search} remote={{provider:office.provider,documentControl:office.documentControl,folders:office.folders??[],rights:user.rights,documents:office.documents,id:user.id,viewer:user.role==='viewer'||!user.rights.includes('documents.create'),post,error,busy,
               download:(id,name)=>run(async()=>{
                 const res=await fetch(apiBase+'documents/'+id,{headers:{'X-Account':user.id}});
@@ -382,7 +407,7 @@ export function Central(){
               })}}/>}/>}
             {items.filter(i=>i.section==='deputy'||i.id==='reports').map(i=><Route key={i.id} path={i.path+'/*'} element={<fieldset disabled={busy} className="min-w-0">{i.section==='deputy'?<Department key={location.pathname+location.search} model={model} item={i} post={post} busy={busy} error={error}/>:<Office model={model} post={post} tools={<>{!sampleMode&&data.flows&&<FormReport entries={user.studio??[]} flows={data.flows} post={post}/>}<Intelligence model={model} post={post}/></>}/>}</fieldset>}/>)}
             {can('projects')&&<><Route path="/projects" element={<ProjectsPage initialToggle={!sampleMode&&location.pathname==="/projects"&&<button className="brand-soft rounded-xl px-3 py-2 text-xs" onClick={()=>{const k="legacy-projects:"+user.id;sessionStorage.setItem(k,sessionStorage.getItem(k)==="1"?"0":"1");void run(load)}}>{sessionStorage.getItem("legacy-projects:"+user.id)==="1"?"پنهان کردن پروژه‌های اولیه":"نمایش پروژه‌های اولیه"}</button>}/>}/><Route path="/projects/:id" element={<ProjectDetailPage/>}/></>}
-            {can('meetings')&&<Route path="/meetings" element={<fieldset disabled={busy} className="min-w-0"><Agenda calendarSlot={<Queue model={model}/>} rights={user.rights} key={location.hash} data={schedule} user={user.id} post={post}/></fieldset>}/>}
+            {can('meetings')&&<Route path="/meetings" element={<fieldset disabled={busy} className="min-w-0"><Agenda error={error} calendarSlot={<Queue model={model}/>} rights={user.rights} key={location.hash} data={{...schedule,deadlines}} user={user.id} post={post}/></fieldset>}/>}
             {items.filter(i=>['users','password','inbox'].includes(i.id)).map(i=><Route key={i.id} path={i.path} element={
               <fieldset disabled={busy} className="min-w-0"><Workflow actor={user.id} acting={!!user.acting.some(c=>c.scope!=='flows')} rights={user.rights} key={i.id+location.hash} tab={i.id} role={user.role} data={data} post={post}/></fieldset>
             }/>)}

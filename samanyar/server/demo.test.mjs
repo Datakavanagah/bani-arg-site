@@ -35,6 +35,16 @@ test('login, project access, collaboration, restart and logout',async t=>{
   }
   assert.equal((await call('')).code,401);
   assert.equal((await call('','login',{username:'managerA',password:'incorrect'})).code,401);
+  const other=await login('managerA');
+  const current=await login('managerA');
+  const entries=(await call(current,'session')).data.logins;
+  const previous=entries.find(x=>x.active&&!x.current);
+  assert.ok(previous.ip && !('sid' in previous));
+  assert.equal((await call(current,'session/end',{id:entries.find(x=>x.current).id})).code,404);
+  assert.equal((await call(await login('viewerA'),'session/end',{id:previous.id})).code,404);
+  assert.equal((await call(current,'session/end',{id:previous.id})).code,204);
+  assert.equal((await call(other,'session')).code,401);
+  assert.equal((await call(current,'session')).code,200);
   const a=await login('managerA'),v=await login('viewerA'),b=await login('managerB');
   {
   const ceo=await login('ceoA');
@@ -377,6 +387,14 @@ test('meetings, resolutions, independent and project tasks',async t=>{
   assert.equal((await send('viewerA')).meetings.length,1);
   assert.equal((await send('managerA')).meetings.length,0);
   assert.equal((await send('ceoB')).meetings.length,0);
+  await send('leadA','agenda/meetings',{...fields,day:'2025-12-27',count:2},417);
+  assert.equal((await send('viewerA')).meetings.length,1);
+  const slot={day:fields.day,time:'10:00',duration:30};
+  assert.ok(!(await send('leadA','agenda/availability',slot)).includes('expertA'));
+  await send('expertA','agenda/availability',slot,403);
+  await send('leadA','agenda/meetings',{...fields,count:13},400);
+  const series=await send('leadA','agenda/meetings',{...fields,participants:[],time:'10:30',count:2},201);
+  assert.equal(series.count,2);
   const task={meeting,title:'گزارش',deadline:'2026-01-04',assignee:'expertA'};
   await send('leadA','agenda/work',{...task,assignee:'managerA'},403);
   await send('leadA','agenda/work',{...task,assignee:'viewerA'},403);
@@ -697,6 +715,16 @@ test('confidential copies, calendar and notices',async t=>{
  await call(admin,'calendar',cal,204);
  await call(admin,'notices',{action:'publish',node:'',days:1,body:'news'},204);
  assert.equal((await call(b,'notices')).items.length,0);
+ const bulletin=(await call(admin,'notices')).items.find(n=>n.body==='news');
+ assert.ok((await call(admin,'notices')).audience.all>0);
+ await call(b,'notices',{action:'later',id:bulletin.id},404);
+ await call(admin,'notices',{action:'later',id:bulletin.id},204);
+ assert.ok((await call(admin,'notices')).items.find(n=>n.id===bulletin.id).until>Date.now());
+ const prefs={action:'preferences',levels:[],minutes:30,from:'22:00',to:'07:00'};
+ await call(admin,'notices',{...prefs,from:'99:00'},400);
+ await call(admin,'notices',prefs,204);
+ assert.ok((await call(admin,'notices')).items.every(n=>n.muted));
+ assert.equal((await call(b,'notices')).preferences.minutes,15);
  await call(admin,'flows/forms',{name:'letter',category:'نامه داخلی',steps,fields:[],enabled:true},204);
  const input={form:(await call(worker,'flows')).forms[0].id,version:1,answers:[],priority:'عادی',value:1,title:'secret',body:'text',party:'unit',classification:'محرمانه',cc:['managerA']};
  await call(worker,'flows',{...input,cc:['ceoB']},400);

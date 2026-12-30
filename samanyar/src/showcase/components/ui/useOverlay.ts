@@ -24,6 +24,7 @@ export function useOverlay(open: boolean, close: () => void) {
     if (!node.contains(previous)) (focusable()[0] ?? node).focus({preventScroll:true});
     function keyboard(e: KeyboardEvent) {
       if (e.defaultPrevented || e.isComposing || layers.at(-1) !== node) return;
+      if (document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         latest.current();

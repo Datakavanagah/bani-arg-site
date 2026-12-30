@@ -18,7 +18,7 @@ export function push(app,db,sessionKey,resolveUser,send=webpush.sendNotification
   db.prepare('INSERT INTO push_identity VALUES(1,?,?)').run(pair.publicKey,pair.privateKey)
  }
  const options={TTL:300,urgency:'high',timeout:8000,vapidDetails:{subject:'https://app.bamarak.com',...pair}}
- const ids=u=>app.locals.noticeList(u).filter(n=>!n.read).slice(0,200).map(n=>n.id)
+ const ids=u=>app.locals.noticeList(u).filter(n=>!n.read&&!n.muted&&n.until<=Date.now()).slice(0,200).map(n=>n.id)
  const drop=db.prepare('DELETE FROM push_devices WHERE endpoint=? AND session=?')
  let stopped=false,running=false
  async function deliver(d,seen){

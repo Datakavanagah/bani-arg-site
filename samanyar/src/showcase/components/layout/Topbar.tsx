@@ -474,7 +474,7 @@ function SharedTopbar({central,local}:{central?:CentralBar;local?:Shell}) {
                     <span>تنظیمات حساب و سامانه</span>
                   </button>
                   {central&&<>
-                      <button className="w-full rounded-xl px-3 py-2 text-start text-xs brand-soft-hover" onClick={()=>{closeAllMenus();central.refresh()}}>به‌روزرسانی</button>
+                      <button className="w-full rounded-xl px-3 py-2 text-start text-xs brand-soft-hover" onClick={()=>{closeAllMenus();central.refresh()}} title="دریافت دوباره اطلاعات حساب و کارتابل از سرور">تازه‌سازی اطلاعات حساب</button>
                       <button className="w-full rounded-xl px-3 py-2 text-start text-xs brand-soft-hover" onClick={()=>{closeAllMenus();navigate('/password')}}>تغییر رمز</button>
                       {central.sample&&<a href="/" className="block rounded-xl px-3 py-2 text-xs brand-soft-hover">ورود به نسخه اصلی</a>}
                     </>}

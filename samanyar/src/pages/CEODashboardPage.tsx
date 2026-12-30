@@ -122,7 +122,7 @@ export const CEODashboardPage: React.FC<{model?:Model}> = ({model}) => {
     const rows=model.office.records.filter(r=>r.deputy===d.key&&r.step>=0);
     const open=rows.filter(r=>r.step<model.office.schemas[r.deputy][r.kind].steps.length-1);
     const done=rows.length?Math.round(100*(rows.length-open.length)/rows.length):0;
-    return {...d,headName:'',health:done,openTasks:open.length,pendingApprovals:open.filter(r=>r.step>0).length,
+    return {...d,headName:'',hasRecords:rows.length>0,health:done,openTasks:open.length,pendingApprovals:open.filter(r=>r.step>0).length,
       activeProjects:projects.filter(p=>p.deputyKey===d.key&&p.status!=='تکمیل‌شده').length,topAlert:open.find(r=>r.deadline<day)?.title??'مورد معوقی ثبت نشده',trend:[],trendDelta:'',budgetUtilization:0,route:'/deputies/'+d.key+'/dashboard'};
   }):local.deputies;
   const requests=model?[]:local.requests;
@@ -139,8 +139,9 @@ export const CEODashboardPage: React.FC<{model?:Model}> = ({model}) => {
   const [cashflowMode, setCashflowMode] = useState<'flow' | 'cash'>('flow');
 
 
+  const measured=deputies.filter(d=>!('hasRecords' in d)||d.hasRecords);
   const avgHealth = Math.round(
-    deputies.reduce((sum, d) => sum + d.health, 0) / Math.max(1, deputies.length)
+    measured.reduce((sum, d) => sum + d.health, 0) / Math.max(1, measured.length)
   );
   const activeProjects = projects.filter((p) => p.status !== 'تکمیل‌شده');
   const pendingRequests = model?[...model.data.tickets.filter(t=>t.stage==='final').map(t=>({id:t.id,title:t.title,code:t.id.slice(0,8),type:'درخواست',unit:t.unit,requester:t.author,priority:'عادی',amount:0})),...(model.data.flows?.cases.filter(r=>r.actionable).map(r=>({id:r.id,title:r.title,code:r.number,type:r.category,unit:r.unit,requester:r.author,priority:r.priority,amount:r.value/1e6}))??[])]:requests.filter((r) => r.status === 'در انتظار تأیید');
@@ -202,7 +203,7 @@ export const CEODashboardPage: React.FC<{model?:Model}> = ({model}) => {
   const deputyChartData = deputies.map((d) => ({
     name: d.title.replace('معاونت ', ''),
     route: d.route,
-    سلامت: d.health,
+    سلامت: 'hasRecords' in d&&!d.hasRecords?null:d.health,
     بهره‌وری: d.budgetUtilization,
   }));
 
@@ -227,8 +228,8 @@ export const CEODashboardPage: React.FC<{model?:Model}> = ({model}) => {
   const kpiCards = [
     {
       label: model?'تکمیل پرونده‌ها':'سلامت کلی سازمان',
-      value: formatPercent(avgHealth),
-      sub: model?'میانگین معاونت‌ها':'+۳.۲٪ نسبت به ماه گذشته',
+      value: measured.length?formatPercent(avgHealth):'بدون داده',
+      sub: model?'فقط معاونت‌های دارای پرونده':'+۳.۲٪ نسبت به ماه گذشته',
       subTone: 'text-[#1E9E75] dark:text-[#34C99A]',
       Icon: TrendingUp,
       iconBg: 'bg-[#34C99A]/12 text-[#1E9E75] dark:text-[#34C99A]',
@@ -501,7 +502,7 @@ export const CEODashboardPage: React.FC<{model?:Model}> = ({model}) => {
             <h3 className="text-sm font-bold text-[#151A2D] dark:text-white">جلسات امروز</h3>
             <button
               type="button"
-              onClick={() => navigate('/meetings')}
+              onClick={() => navigate('/meetings#calendar')}
               className="text-xs font-semibold text-[#6366F1] hover:underline"
             >
               تقویم
@@ -647,7 +648,7 @@ export const CEODashboardPage: React.FC<{model?:Model}> = ({model}) => {
                     </div>
                     <div className="text-left shrink-0">
                       <span className="text-base font-extrabold text-[#6366F1] dark:text-[#818CF8] tabular-nums">
-                        {formatPercent(dep.health)}
+                        {('hasRecords' in dep&&!dep.hasRecords)?'بدون پرونده':formatPercent(dep.health)}
                       </span>
                     </div>
                   </div>
@@ -967,7 +968,7 @@ export const CEODashboardPage: React.FC<{model?:Model}> = ({model}) => {
         <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
             <div className="shrink-0">
-              <RadialGauge value={avgHealth} size={102} strokeWidth={8} label="سلامت کل" />
+              {measured.length?<RadialGauge value={avgHealth} size={102} strokeWidth={8} label="سلامت کل" />:<span>بدون داده</span>}
             </div>
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#18B6A4]">
@@ -976,7 +977,7 @@ export const CEODashboardPage: React.FC<{model?:Model}> = ({model}) => {
               </div>
               <p className="max-w-3xl text-sm leading-relaxed text-slate-200">
                 وضعیت کلی «{settings.organizationName}» با {model?"میانگین تکمیل پرونده‌ها":"شاخص سلامت"}{' '}
-                <span className="font-bold text-white tabular-nums">{formatPercent(avgHealth)}</span>{' '}
+                <span className="font-bold text-white tabular-nums">{measured.length?formatPercent(avgHealth):'هنوز داده‌ای ثبت نشده'}</span>{' '}
                 {model?"گزارش شده است. امروز":"در مدار رشد پایدار است. امروز"}{' '}
                 <span className="font-bold text-white tabular-nums">
                   {toPersianDigits(pendingRequests.length)}

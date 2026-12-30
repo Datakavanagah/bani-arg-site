@@ -18,6 +18,7 @@ export function agenda(app,db){
       owner TEXT NOT NULL REFERENCES members(id), title TEXT NOT NULL,
       day TEXT NOT NULL, time TEXT NOT NULL, place TEXT NOT NULL, agenda TEXT NOT NULL,
       participants TEXT NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS meeting_length(id TEXT PRIMARY KEY REFERENCES meetings(id) ON DELETE CASCADE, minutes INTEGER NOT NULL) STRICT;
     CREATE INDEX IF NOT EXISTS meeting_org ON meetings(org,day);
     CREATE TABLE IF NOT EXISTS work(
       id TEXT PRIMARY KEY, org TEXT NOT NULL REFERENCES organizations(id),
@@ -27,6 +28,8 @@ export function agenda(app,db){
       version INTEGER NOT NULL DEFAULT 1, history TEXT NOT NULL DEFAULT '[]') STRICT;
     CREATE INDEX IF NOT EXISTS work_org ON work(org,assignee);
   `);
+  const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+  const duration=id=>db.prepare('SELECT minutes FROM meeting_length WHERE id=?').get(id)?.minutes??60;
   const audit=(u,action,id)=>db.prepare('INSERT INTO events VALUES(?,?,?,?,?)').run(u.org,u.id,action,id,Date.now());
   const canManage=(u,row)=>u.role==='ceo'||row.owner===u.id;
   app.get('/api/agenda',(req,res)=>{
@@ -56,9 +59,32 @@ export function agenda(app,db){
         for(const day of h.days)leaves.push({day,author:row.author,slot:h.kind===4?h.entry+' – '+h.exit:''});
       }
     }
+    for(const m of meetings)m.duration=duration(m.id);
     res.json({people,meetings,work,tasks,calendar,leaves});
   });
 
+  function busy(org,day,time,length){
+    const from=minutes(time), ids=new Set();
+    for(const m of db.prepare('SELECT id,time,participants FROM meetings WHERE org=? AND day=?').all(org,day)){
+      const start=minutes(m.time);
+      if(start<from+length&&start+duration(m.id)>from)for(const id of JSON.parse(m.participants))ids.add(id);
+    }
+    for(const row of db.prepare("SELECT author,json_extract(payload,'$.hr') hr FROM correspondence WHERE org=? AND json_extract(payload,'$.state')='approved' AND json_extract(payload,'$.hr.kind') IN (1,2,4)").all(org)){
+      const h=JSON.parse(row.hr);
+      if(h.days?.includes(day)&&(h.kind!==4||!h.entry||!h.exit||minutes(h.entry)<from+length&&minutes(h.exit)>from))ids.add(row.author);
+    }
+    return ids;
+  }
+  function validSlot(day,time,length){
+    return date(day)&&typeof time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(time)&&Number.isInteger(length)&&length>=5&&length<=480&&minutes(time)+length<=1440;
+  }
+  app.post('/api/agenda/availability',(req,res)=>{
+    const u=res.locals.user,{day,time,duration}=req.body;
+    if(!manager(u))return res.sendStatus(403);
+    if(!validSlot(day,time,duration))return res.sendStatus(400);
+    const taken=busy(u.org,day,time,duration);
+    res.json(directory(db,u).filter(p=>!taken.has(p.id)).map(p=>p.id));
+  });
   app.post('/api/agenda/meetings',(req,res)=>{
     const u=res.locals.user;
     if(!manager(u))return res.sendStatus(403);
@@ -67,10 +93,22 @@ export function agenda(app,db){
        !text(place,150)||!text(agenda,1500)||!Array.isArray(participants))return res.sendStatus(400);
     const ids=new Set(directory(db,u).map(p=>p.id));
     if(!participants.every(id=>ids.has(id)))return res.sendStatus(403);
-    const id=randomUUID();
-    db.prepare('INSERT INTO meetings VALUES(?,?,?,?,?,?,?,?,?)').run(id,u.org,u.id,title.trim(),day,time,place,agenda,JSON.stringify([...new Set([u.id,...participants])]));
-    audit(u,'ثبت جلسه',id);
-    res.status(201).json({id});
+    const {duration:length=60,count=1,interval=7}=req.body;
+    if(!validSlot(day,time,length)||![1,7,14].includes(interval)||!Number.isInteger(count)||count<1||count>12)return res.sendStatus(400);
+    const attendees=[...new Set([u.id,...participants])];
+    const series=Array.from({length:count},(_,i)=>({id:randomUUID(),day:new Date(Date.parse(day)+i*interval*86400000).toISOString().slice(0,10)}));
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      for(const slot of series){
+        const taken=busy(u.org,slot.day,time,length);
+        if(attendees.some(a=>taken.has(a))){db.exec('ROLLBACK');return res.sendStatus(417)}
+        db.prepare('INSERT INTO meetings VALUES(?,?,?,?,?,?,?,?,?)').run(slot.id,u.org,u.id,title.trim(),slot.day,time,place,agenda,JSON.stringify(attendees));
+        db.prepare('INSERT INTO meeting_length VALUES(?,?)').run(slot.id,length);
+        audit(u,'ثبت جلسه',slot.id);
+      }
+      db.exec('COMMIT');
+    }catch(error){db.exec('ROLLBACK');throw error}
+    res.status(201).json({id:series[0].id,count});
   });
 
   app.post('/api/agenda/work',(req,res)=>{

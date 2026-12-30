@@ -19,6 +19,9 @@ export function deadline(at,days,calendar){
 
 export function secretariat(app,db,{audit,atomic,visible,targets,get}){
  db.exec(`CREATE TABLE IF NOT EXISTS work_calendar(org TEXT PRIMARY KEY,version INTEGER NOT NULL,config TEXT NOT NULL) STRICT;
+ CREATE TABLE IF NOT EXISTS notice_settings(member TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,config TEXT NOT NULL) STRICT;
+ CREATE TABLE IF NOT EXISTS notice_later(member TEXT,id TEXT,until INTEGER,PRIMARY KEY(member,id)) STRICT;
+ CREATE TABLE IF NOT EXISTS notice_level(id TEXT PRIMARY KEY,level TEXT NOT NULL) STRICT;
  CREATE TABLE IF NOT EXISTS bulletins(id TEXT PRIMARY KEY,org TEXT NOT NULL,node TEXT NOT NULL,author TEXT NOT NULL,body TEXT NOT NULL,at INTEGER NOT NULL,expires INTEGER NOT NULL) STRICT;
  CREATE TABLE IF NOT EXISTS notice_reads(org TEXT,member TEXT,id TEXT,at INTEGER NOT NULL,PRIMARY KEY(org,member,id)) STRICT;
  CREATE TABLE IF NOT EXISTS copy_receipts(org TEXT,member TEXT,letter TEXT,at INTEGER NOT NULL,PRIMARY KEY(org,member,letter)) STRICT;
@@ -71,9 +74,11 @@ export function secretariat(app,db,{audit,atomic,visible,targets,get}){
    else return res.sendStatus(400);
    res.sendStatus(204);
  });
+ const levelsAllowed=['فوری','عادی','اطلاع‌رسانی'];
+ const preferences=u=>JSON.parse(db.prepare('SELECT config FROM notice_settings WHERE member=?').get(u.id)?.config||'null')??{from:'',to:'',minutes:15,levels:levelsAllowed};
  function list(u){
    const now=Date.now();
-   const notices=db.prepare(`SELECT b.id,b.body,b.at,b.author FROM bulletins b LEFT JOIN org_nodes n ON b.node=n.id AND b.org=n.org
+   const notices=db.prepare(`SELECT b.id,b.body,b.at,b.author,p.level FROM bulletins b LEFT JOIN notice_level p ON p.id=b.id LEFT JOIN org_nodes n ON b.node=n.id AND b.org=n.org
     WHERE b.org=? AND b.expires>? AND (b.node='' OR n.name=? OR b.author=?)`).all(u.org,now,u.unit,u.id);
    if(can(u,'inbox','read')){
     for(const row of db.prepare('SELECT id FROM correspondence WHERE org=?').all(u.org)){
@@ -84,7 +89,7 @@ export function secretariat(app,db,{audit,atomic,visible,targets,get}){
      if(!isCopy&&last.actor===u.id)continue;
      const label=isCopy?'رونوشت جدید':targets(u,f)?f.notice||'برای اقدام':last.action;
      const title=f.registry&&f.registry.classification!=='عادی'?'مکاتبه محرمانه':f.title;
-     notices.push({id:f.id+'-'+f.version,letter:f.id,at:last.at,body:label+' · '+f.number+' · '+title});
+     notices.push({id:f.id+'-'+f.version,letter:f.id,level:f.priority==='فوری'?'فوری':'عادی',at:last.at,body:label+' · '+f.number+' · '+title});
     }
    }
    if(can(u,'projects','read')){
@@ -97,26 +102,58 @@ export function secretariat(app,db,{audit,atomic,visible,targets,get}){
      const mail=db.prepare("SELECT id,actor,at FROM comm_jobs WHERE org=? AND recipient=? AND channel='internal' AND seen=0 ORDER BY at DESC LIMIT 100").all(u.org,u.id);
      for(const m of mail)notices.push({id:'msg-'+m.id,mail:true,at:m.at,body:'پیام داخلی از '+m.actor});
    }
+   const prefs=preferences(u);
+   if(prefs.minutes&&can(u,'meetings','read')){
+     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'}).format(now);
+     for(const m of db.prepare('SELECT * FROM meetings WHERE org=? AND day>=? AND day<=? AND EXISTS(SELECT 1 FROM json_each(participants) WHERE value=?)').all(u.org,today,new Date(now+2*day).toISOString().slice(0,10),u.id)){
+       const start=Date.parse(m.day+'T'+m.time+':00+03:30'),at=start-prefs.minutes*60000;
+       if(at<=now&&now<start)notices.push({id:'meeting-'+m.id,meeting:m.id,level:'عادی',at,body:'جلسه '+m.time+' · '+m.title});
+     }
+   }
+   const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
+   const {from,to}=prefs;
+   const quiet=from<to?time>=from&&time<to:from>to&&(time>=from||time<to);
+   const later=new Map(db.prepare('SELECT id,until FROM notice_later WHERE member=?').all(u.id).map(r=>[r.id,r.until]));
    const read=new Set(db.prepare('SELECT id FROM notice_reads WHERE org=? AND member=?').all(u.org,u.id).map(r=>r.id));
-   return notices.sort((a,b)=>b.at-a.at).map(n=>({...n,read:read.has(n.id)}));
+   return notices.map(n=>{
+     const level=n.level||(n.project?'فوری':n.mail?'عادی':'اطلاع‌رسانی');
+     const until=later.get(n.id)||0;
+     return {...n,level,at:Math.max(n.at,until),muted:quiet||!prefs.levels.includes(level),until,read:read.has(n.id)};
+   }).sort((a,b)=>b.at-a.at);
  }
  app.locals.noticeList=list;
  app.get('/api/notices',(req,res)=>{
    const u=res.locals.user;
-   res.json({items:list(u),calendar:calendar(u.org)});
+   const audience=u.role==='ceo'?Object.fromEntries(db.prepare("SELECT n.id,count(m.id) total FROM org_nodes n LEFT JOIN members m ON m.unit=n.name AND m.org=n.org AND m.active=1 WHERE n.org=? GROUP BY n.id").all(u.org).map(n=>[n.id,n.total])):undefined;
+   if(audience)audience.all=db.prepare('SELECT count(*) total FROM members WHERE org=? AND active=1').get(u.org).total;
+   res.json({items:list(u),preferences:preferences(u),audience,calendar:calendar(u.org)});
  });
  app.post('/api/notices',(req,res)=>{
    const u=res.locals.user,{action,node,body,days,id}=req.body;
-   if(action==='read'){
+   if(action==='preferences'){
+     const {minutes,levels,from,to}=req.body;
+     if(![0,5,15,30,60,1440].includes(minutes)||!Array.isArray(levels)||levels.length>3||!levels.every(l=>levelsAllowed.includes(l))||
+       !((from===''&&to==='')||[from,to].every(t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t))))return res.sendStatus(400);
+     db.prepare('INSERT OR REPLACE INTO notice_settings VALUES(?,?)').run(u.id,JSON.stringify({minutes,levels,from,to}));
+   }else if(action==='later'){
+     if(!list(u).some(n=>n.id===id))return res.sendStatus(404);
+     atomic(()=>{
+       db.prepare('DELETE FROM notice_reads WHERE org=? AND member=? AND id=?').run(u.org,u.id,id);
+       db.prepare('INSERT OR REPLACE INTO notice_later VALUES(?,?,?)').run(u.id,id,Date.now()+15*60000);
+     });
+   }else if(action==='read'){
      const items=list(u).filter(n=>!n.read&&(id==='all'||id===n.id));
      const mark=db.prepare('INSERT OR IGNORE INTO notice_reads VALUES(?,?,?,?)');
      atomic(()=>{for(const n of items)mark.run(u.org,u.id,n.id,Date.now())});
    }else if(action==='publish'){
      if(u.role!=='ceo')return res.sendStatus(403);
      if(!short(body,500)||!body.trim()||!Number.isInteger(days)||days<1||days>365||!short(node,60)||node&&!db.prepare('SELECT 1 FROM org_nodes WHERE org=? AND id=?').get(u.org,node))return res.sendStatus(400);
+     const level=req.body.level??'اطلاع‌رسانی';
+     if(!levelsAllowed.includes(level))return res.sendStatus(400);
      const now=Date.now(),key=randomUUID();
      atomic(()=>{
       db.prepare('INSERT INTO bulletins VALUES(?,?,?,?,?,?,?)').run(key,u.org,node,u.id,body.trim(),now,now+days*day);
+      db.prepare('INSERT INTO notice_level VALUES(?,?)').run(key,level);
       audit(u,'انتشار اطلاعیه',key);
      });
    }else if(action==='expire'&&u.role==='ceo'&&short(id,60)){

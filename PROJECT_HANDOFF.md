@@ -94,3 +94,10 @@ Ubuntu Node 24 npm ci reported EUSAGE for missing TypeScript 7.0.2 platform entr
 
 ## 2026-12-29 — Samanyar installation preflight
 The PaaS log stopped at an add list. Reproduced npm running postinstall in dry-run locally. runtime/install-samanyar.mjs now skips only simulated installs and reports real install/build phases and exit failures. Both local mount tests passed. CI checks the preflight before real npm ci. Confirm production build complete and /app/ separately.
+
+## 2026-12-29 — سامان‌یار، تقویم و حساب کاربری
+- در runtime/samanyar-mount و server/demo آدرس اتصال مستقیم، دستگاه، آخرین درخواست و پایان نشست متعلق به خود کاربر اضافه شد. پشت پراکسی ممکن است IP واسط باشد. نشست‌های قدیمی فاقد این جزئیات‌اند. بازخوانی خودکار هم یک درخواست محسوب می‌شود.
+- Agenda، Planner، PersianField و server/agenda شامل نماهای شمسی، تداخل جلسه و مرخصی، بررسی آزادی نوبت اول، سری اتمی تا ۱۲ نوبت و پیش‌نویس تب برای جلسه، وظیفه و مصوبه هستند. مدت جلسات قدیمی ۶۰ دقیقه فرض می‌شود.
+- Notices، secretariat و push تنظیمات هر عضو، ساعات سکوت، یادآوری جلسه، تعویق ۱۵ دقیقه‌ای اطلاعیه و انتخاب صریح مخاطب با تعداد فعال را پوشش می‌دهند. اعلان دستگاه مستلزم فعال‌سازی مرورگر است. تغییرات دیتابیس افزایشی‌اند.
+- Central، Connect، SmartAssistantDrawer، Flows و داشبوردها شامل جست‌وجو، پاسخ نقل‌قولی داخلی، پیگیری موضوع برنامه در گفت‌وگوی محلی، میانگین تأخیر موارد باز و وضعیت بدون داده هستند. ویجت‌ها و جانشینی از امکانات موجود استفاده می‌کنند.
+- محلی، ۳۰ تست API، دو تست اتصال، TypeScript و build موفق. آزمایش مرورگر با دیتابیس موقت شامل Escape و سؤال فردا بود. تست موبایل واقعی، تحویل Push و انتشار هنوز تأیید نشده‌اند. قبل از استقرار بکاپ پایدار بررسی شود.

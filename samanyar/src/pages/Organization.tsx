@@ -27,7 +27,7 @@ export function Organization({data,user,post,projects,items}:Props){
  const admin=user.role==='ceo';
  const memberId=new URLSearchParams(window.location.search).get('member');
  const requested=admin&&data.users.find(u=>u.id===memberId)?.id||'';
- const [page,show]=useState(requested?'members':'orbit'),[query,search]=useState(''),[target,choose]=useState(requested);
+ const [page,show]=useState(requested?'members':admin&&window.location.search==='?cover=1'?'cover':'orbit'),[query,search]=useState(''),[target,choose]=useState(requested);
  const [parent,under]=useState('');
  const {nodes=[],people=[],matrix={},roles:custom=[],cover=[]}=data;
  const node=nodes.find(n=>n.id===target);

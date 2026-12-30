@@ -102,7 +102,7 @@ export function Queue({model,unit}:{model:Model;unit?:string}){
  const list=events.filter(e=>(filter==='همه'||filter===e.kind)&&(!q||e.day===q)).sort((a,b)=>a.day.localeCompare(b.day));
  const [count,more]=useState(8);
  return <details className={panel+" queue-panel"}>
-  <summary className="cursor-pointer font-bold"><span><CalendarDays size={20}/></span><span>{unit?'صف پیگیری معاونت':'تقویم سازمانی'}<small>{new Date().toLocaleDateString('fa-IR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Tehran'})}</small></span><b>{events.filter(e=>e.day===today()).length.toLocaleString('fa')} مورد امروز</b><ChevronDown size={16}/></summary>
+  <summary className="cursor-pointer font-bold"><span><CalendarDays size={20}/></span><span>{unit?'صف پیگیری معاونت':'فهرست و فیلتر رویدادها'}<small>{new Date().toLocaleDateString('fa-IR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Tehran'})}</small></span><b>{events.filter(e=>e.day===today()).length.toLocaleString('fa')} مورد امروز</b><ChevronDown size={16}/></summary>
   {!unit&&<p className="text-xs">{cal?.enabled?"تعطیلات ثبت‌شده و تعطیلی هفتگی ۹۰ روز آینده · برای روزهای دیگر تاریخ انتخاب کنید":"تقویم کاری سازمان غیرفعال است"} · مرخصی‌های مصوب</p>}
   <div className="flex flex-wrap gap-2">
    <select className={field+' sm:max-w-44'} aria-label="نوع رویداد" value={filter} onChange={e=>pick(e.target.value)}>{Array.from(new Set(['همه',...events.map(e=>e.kind)])).map(k=><option key={k}>{k}</option>)}</select>

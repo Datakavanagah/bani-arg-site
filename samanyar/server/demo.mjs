@@ -110,9 +110,13 @@ export function demo(file,{hosted=false,pushSender,ai,automatic=false,certificat
       const token=randomBytes(32).toString('hex');
       db.prepare('DELETE FROM sessions WHERE hash=? OR expiry<=?').run(sessionKey(req),now);
       db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(createHash('sha256').update(token).digest('hex'),row.member,now+ttl);
+      const ua=req.get('user-agent')||'';
+      const device=/Android/.test(ua)?'Android':/iPhone|iPad/.test(ua)?'iOS':/Windows/.test(ua)?'Windows':/Macintosh/.test(ua)?'macOS':/Linux/.test(ua)?'Linux':'—';
+      const ip=production&&cookiePath==='/app/api'?req.get('x-samanyar-peer'):req.socket.remoteAddress;
       const browser=/Edg\//.test(req.get('user-agent'))?'Edge':req.get('user-agent')?.match(/Firefox|Chrome|Safari/)?.[0]??'—';
-      db.prepare('INSERT INTO member_logins(member,at,browser) VALUES(?,?,?)').run(row.member,now,browser);
-      db.prepare('DELETE FROM member_logins WHERE member=? AND id NOT IN (SELECT id FROM member_logins WHERE member=? ORDER BY id DESC LIMIT 10)').run(row.member,row.member);
+      const entry=db.prepare('INSERT INTO member_logins(member,at,browser) VALUES(?,?,?)').run(row.member,now,browser);
+      db.prepare('INSERT INTO login_devices VALUES(?,?,?,?,?,?)').run(entry.lastInsertRowid,createHash('sha256').update(token).digest('hex'),device,ip||'',now,now+ttl);
+      db.prepare('DELETE FROM member_logins WHERE member=? AND id NOT IN (SELECT id FROM member_logins WHERE member=? ORDER BY id DESC LIMIT 10) AND id NOT IN (SELECT d.login FROM login_devices d JOIN sessions s ON d.sid=s.hash)').run(row.member,row.member);
       res.cookie(cookie,token,{...options,maxAge:ttl}).sendStatus(204);
     } catch(e){next(e)}
   });
@@ -136,6 +140,7 @@ export function demo(file,{hosted=false,pushSender,ai,automatic=false,certificat
   app.use('/api',(req,res,next)=>{
     const user=resolveUser(sessionKey(req))
     if(!user||(req.get('X-Account')&&req.get('X-Account')!==user.id))return res.sendStatus(401)
+    db.prepare('UPDATE login_devices SET last=? WHERE sid=? AND last<?').run(Date.now(),sessionKey(req),Date.now()-60000);
     res.locals.user=user
     next();
   });
@@ -147,12 +152,19 @@ export function demo(file,{hosted=false,pushSender,ai,automatic=false,certificat
     member TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
     accent TEXT NOT NULL, sidebar TEXT NOT NULL, density TEXT NOT NULL
   ) STRICT`);
+  db.exec('CREATE TABLE IF NOT EXISTS login_devices(login INTEGER PRIMARY KEY REFERENCES member_logins(id) ON DELETE CASCADE,sid TEXT UNIQUE,device TEXT,ip TEXT,last INTEGER,expires INTEGER) STRICT');
+  app.post('/api/session/end',(req,res)=>{
+    const id=req.body?.id;
+    if(!Number.isSafeInteger(id))return res.sendStatus(400);
+    const result=db.prepare(`DELETE FROM sessions WHERE member=? AND hash<>? AND hash=(SELECT sid FROM login_devices WHERE login=?)`).run(res.locals.user.id,sessionKey(req),id);
+    res.sendStatus(result.changes?204:404);
+  });
   const tickPush=sample?undefined:push(app,db,sessionKey,resolveUser,pushSender);
   const preferences=studio(app,db);
   app.get('/api/session',(req,res)=>{
     const user=res.locals.user;
     const display=db.prepare('SELECT accent,sidebar,density FROM member_display WHERE member=?').get(user.id);
-    const logins=db.prepare('SELECT at,browser FROM member_logins WHERE member=? ORDER BY id DESC LIMIT 10').all(user.id);
+    const logins=db.prepare('SELECT l.id,l.at,l.browser,d.device,d.ip,d.last,d.expires,coalesce(d.sid=?,0) AS current,coalesce(s.expiry>?,0) AS active FROM member_logins l LEFT JOIN login_devices d ON d.login=l.id LEFT JOIN sessions s ON s.hash=d.sid AND s.member=l.member WHERE l.member=? ORDER BY active DESC,l.id DESC').all(sessionKey(req),Date.now(),user.id);
     res.json({...user,display,logins,studio:preferences(user)});
   });
   app.post('/api/display',(req,res)=>{
