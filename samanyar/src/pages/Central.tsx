@@ -1,4 +1,5 @@
 import './refine.css';
+import {Security} from './Security';
 import {GuideIndex} from './Interior';
 import {briefing} from './Briefing';
 import {PushControl} from './PushControl';
@@ -95,6 +96,7 @@ async function request(path:string,method='GET',data?:unknown,account=''){
   throw new Error('Unexpected API response');
 }
 export function Central(){
+  const [enroll,requireSetup]=useState('');
   const [user,setUser]=useState<User|null>(null);
   const shell=useApp();
   const layout=dashboard(user?.studio??[],user?.sections??[]);
@@ -140,7 +142,7 @@ export function Central(){
   useEffect(()=>{if(message){const timer=setTimeout(()=>setMessage(''),4300);return ()=>clearTimeout(timer)}},[message]);
   const [office,setOffice]=useState<OfficeData>({activities:[],documents:[],schemas:{},records:[]});
   const [feed,setFeed]=useState<Feed>();
-  const clear=()=>{try{for(const k of Object.keys(sessionStorage))if(k.startsWith('agenda:'))sessionStorage.removeItem(k)}catch{}setFeed(undefined);setOffice({activities:[],documents:[],schemas:{},records:[]});setAssistantOpen(false);setSchedule(emptySchedule);setUser(null);setReveal(false);challenge(false);setProjects([]);setMenu(null);setData({users:[],events:[],tickets:[]})};
+  const clear=()=>{requireSetup('');try{for(const k of Object.keys(sessionStorage))if(k.startsWith('agenda:'))sessionStorage.removeItem(k)}catch{}setFeed(undefined);setOffice({activities:[],documents:[],schemas:{},records:[]});setAssistantOpen(false);setSchedule(emptySchedule);setUser(null);setReveal(false);challenge(false);setProjects([]);setMenu(null);setData({users:[],events:[],tickets:[]})};
   useEffect(()=>{
     if(!user||location.pathname!=='/documents')return;
     let current=true;
@@ -148,7 +150,9 @@ export function Central(){
     return ()=>{current=false}
   },[location.pathname,location.search,user?.id]);
   async function load(){
-    const member:User=await request('session');
+    const member:User & {enroll?:boolean}=await request('session');
+    if(member.enroll){clear();requireSetup(member.id);return}
+    requireSetup('');
     const read=(path:string)=>request(path,'GET',undefined,member.id);
     const [rows,tickets,admin,agenda,extra,structure,flows,notifications]=await Promise.all([
       member.sections.includes('projects')?read('projects'):[],
@@ -231,6 +235,12 @@ export function Central(){
         });
   const alert=error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>;
   if(!ready)return <main className="sy-loader" role="status" aria-label="بررسی نشست"><i/><i/><i/></main>;
+  if(enroll)return <main dir="rtl" className="mx-auto max-w-lg p-6 space-y-4">
+    <h1 className="font-bold text-xl">محافظت از حساب سازمانی</h1>
+    <p>برای ورود به بخش مدیریت و مالی، ورود دومرحله‌ای را با برنامه‌ای مانند Google Authenticator فعال کنید. پس از تأیید، کدهای بازیابی را جدا از گوشی ذخیره کنید.</p>
+    {alert}<Security actor={enroll} complete={()=>void run(load)}/>
+    <button onClick={()=>void run(async()=>{await request('logout','POST',{},enroll);clear()})}>خروج از حساب</button>
+  </main>
   if(!user&&sampleMode)return <main className="p-10 text-center">{alert}<a href="/">بازگشت به نسخه اصلی</a></main>;
   if(!user)return <LoginPage central={
     <form className="space-y-5" onSubmit={e=>{

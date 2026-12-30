@@ -1,3 +1,4 @@
+import {continuity} from './continuity.mjs';
 import {randomUUID,scryptSync,timingSafeEqual} from 'node:crypto';
 
 export function migrate(db,{sample=true}={}){
@@ -50,6 +51,7 @@ export function workflow(app,db,units){
     res.sendStatus(204);
   });
   app.use('/api/users',(req,res,next)=>res.locals.user.role==='ceo'?next():res.sendStatus(403));
+  continuity(app,db,{atomic,audit});
   app.get('/api/users',(req,res)=>{
     const {org}=res.locals.user;
     res.json({...adminData(db,org),

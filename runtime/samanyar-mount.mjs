@@ -24,7 +24,7 @@ export async function createSamanyarMount(env=process.env){
    if(!existsSync(keyFile)||readFileSync(keyFile).length!==32)throw Error('backup_key_required');mkdirSync(backupDir,{recursive:true});
    const db=new DatabaseSync(file,{readOnly:true});try{if(Object.values(db.prepare('PRAGMA quick_check').get())[0]!=='ok'||!db.prepare("SELECT 1 FROM members m JOIN credentials c ON m.id=c.member WHERE m.role='ceo' AND m.active=1").get())throw Error('approved_database_required');}finally{db.close();}
    const {demo}=await import('../samanyar/server/demo.mjs');const {localBridge}=await import('../samanyar/server/connect.mjs');
-   internal=demo(file,{hosted:true,empty:true,production:true,automatic:true,publicOrigin,cookiePath:'/app/api',bridge:localBridge()}).server;
+   internal=demo(file,{hosted:true,requireMfa:true,empty:true,production:true,automatic:true,publicOrigin,cookiePath:'/app/api',bridge:localBridge()}).server;
    internal.listen(0,'127.0.0.1');await once(internal,'listening');state='ready';
   }
  }catch{console.error('samanyar_setup_required');state='setup_required';if(internal)internal.close();internal=undefined;}

@@ -19,10 +19,12 @@ import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
-export function demo(file,{hosted=false,pushSender,ai,automatic=false,certificateProvider,bridge,sample=false,empty=false,production=false,publicOrigin="https://app.bamarak.com",cookiePath="/api"}={}) {
+export function demo(file,{hosted=false,requireMfa=false,pushSender,ai,automatic=false,certificateProvider,bridge,sample=false,empty=false,production=false,publicOrigin="https://app.bamarak.com",cookiePath="/api"}={}) {
   if(sample&&file!==':memory:')throw Error('Sample requires memory');
   const db = new DatabaseSync(file);
   db.exec(`
+    PRAGMA busy_timeout=5000;
+    PRAGMA synchronous=FULL;
     PRAGMA foreign_keys=ON;
     CREATE TABLE IF NOT EXISTS organizations(id TEXT PRIMARY KEY, name TEXT NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS members(id TEXT PRIMARY KEY, org TEXT NOT NULL REFERENCES organizations(id),
@@ -118,10 +120,12 @@ export function demo(file,{hosted=false,pushSender,ai,automatic=false,certificat
       const entry=db.prepare('INSERT INTO member_logins(member,at,browser) VALUES(?,?,?)').run(row.member,now,browser);
       db.prepare('INSERT INTO login_devices VALUES(?,?,?,?,?,?)').run(entry.lastInsertRowid,createHash('sha256').update(token).digest('hex'),device,ip||'',now,now+ttl);
       db.prepare('DELETE FROM member_logins WHERE member=? AND id NOT IN (SELECT id FROM member_logins WHERE member=? ORDER BY id DESC LIMIT 10) AND id NOT IN (SELECT d.login FROM login_devices d JOIN sessions s ON d.sid=s.hash)').run(row.member,row.member);
+      db.prepare("INSERT INTO events SELECT org,id,'ورود به حساب',?,? FROM members WHERE id=?").run(browser+' / '+device,now,row.member);
       res.cookie(cookie,token,{...options,maxAge:ttl}).sendStatus(204);
     } catch(e){next(e)}
   });
   app.post('/api/logout',(req,res)=>{
+    db.prepare("INSERT INTO events SELECT org,id,'خروج از حساب','',? FROM members JOIN sessions ON member=id WHERE hash=? AND expiry>?").run(Date.now(),sessionKey(req),Date.now());
     db.prepare('DELETE FROM sessions WHERE hash=?').run(sessionKey(req));
     res.clearCookie(cookie,options).sendStatus(204);
   });
@@ -142,7 +146,13 @@ export function demo(file,{hosted=false,pushSender,ai,automatic=false,certificat
     const user=resolveUser(sessionKey(req))
     if(!user||(req.get('X-Account')&&req.get('X-Account')!==user.id))return res.sendStatus(401)
     db.prepare('UPDATE login_devices SET last=? WHERE sid=? AND last<?').run(Date.now(),sessionKey(req),Date.now()-60000);
-    res.locals.user=user
+    res.locals.user=user;
+    const sensitive=user.role==='ceo'||user.deputies.includes('finance')||user.rights.includes('payroll.read')||['معاونت مالی','معاونت اداری و مالی'].includes(user.unit);
+    res.locals.required=!!requireMfa&&sensitive&&!sample;
+    if(res.locals.required&&!db.prepare('SELECT 1 FROM factors WHERE member=?').get(user.id)){
+      if(req.path==='/session'&&req.method==='GET')return res.json({id:user.id,role:user.role,enroll:true});
+      if(req.path!=='/factor')return res.sendStatus(428);
+    }
     next();
   });
   db.exec(`CREATE TABLE IF NOT EXISTS member_logins(

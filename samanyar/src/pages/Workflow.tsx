@@ -1,3 +1,4 @@
+import {ActivityLog,Handover} from './Continuity';
 import {Find} from './Interior';
 import {Permissions,unitLabel} from './Permissions';
 import {Security,Health} from './Security';
@@ -76,6 +77,7 @@ export function Workflow({tab,data,role,post,actor,acting,rights}:{actor:string;
           <div className="brand-soft rounded-xl p-4">{u.id} · {u.active?'فعال':'غیرفعال'}</div>
           <p>سمت · {u.position||'ثبت نشده'}</p><p>ایمیل · {u.email||'ثبت نشده'}</p><p>تلفن · {u.phone||'ثبت نشده'}</p>
           {role==='ceo'&&<Link className="brand-soft block rounded-xl p-3" to={'/organization?member='+encodeURIComponent(u.id)}>ویرایش مشخصات، واحد و دسترسی‌ها ←</Link>}
+          {account===u.id&&<Handover actor={actor} user={u} users={data.users} post={post} close={()=>showAccount('')}/>}
           <p>نقش‌های تکمیلی · {u.roles?.join('، ')||'ندارد'}</p>
           {u.role!=='ceo'&&<button className={btn} onClick={()=>{showAccount('');setReset(u.id)}}>تعیین رمز جدید</button>}
         </div>
@@ -83,13 +85,12 @@ export function Workflow({tab,data,role,post,actor,acting,rights}:{actor:string;
       <span className={u.active?'member-state bg-teal-500/10 text-teal-600':'member-state bg-rose-500/10 text-red-500'}>{u.active?'فعال':'غیرفعال'}</span>
       {u.role!=='ceo'&&<><button className="mr-auto" onClick={()=>setReset(reset===u.id?'':u.id)}>تعیین رمز</button>
         <button onClick={()=>post('users/'+u.id,{action:'revoke'})}>بستن نشست‌ها</button>
-        <button className="text-indigo-500" onClick={()=>post('users/'+u.id,{action:u.active?'disable':'enable'})}>{u.active?'غیرفعال‌سازی':'فعال‌سازی'}</button>
+        <button className="text-indigo-500" onClick={()=>u.active?showAccount(u.id):post('users/'+u.id,{action:'enable'})}>{u.active?'غیرفعال‌سازی':'فعال‌سازی'}</button>
         {reset===u.id&&<form className="flex flex-wrap gap-2" onSubmit={submit('users/'+u.id)}><input type="hidden" name="action" value="reset"/><Secret/><button className={btn}>ذخیره و بستن نشست‌ها</button></form>}
       </>}
     </div>)}</section>}
     {mode==="history"&&    <section className={card}><h2 className="font-bold">آخرین فعالیت‌های حساب‌ها و کارتابل</h2>
-      {!data.events.length&&<p role="status">هنوز تغییری ثبت نشده است. پس از ویرایش حساب‌ها یا رسیدگی به درخواست‌ها، زمان و نام انجام‌دهنده اینجا نمایش داده می‌شود.</p>}
-      {data.events.map((e,i)=><p key={i} className="break-all">{date(e.at)} · {e.actor} · {e.action} · {e.target}</p>)}
+      <ActivityLog actor={actor} users={data.users}/>
     </section>}
   </div>;
   const canSubmit=rights.includes('inbox.create')&&['expert','project_manager'].includes(role);

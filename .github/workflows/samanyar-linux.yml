@@ -32,4 +32,4 @@ jobs:
             grep -Ei 'error|missing:|failed|cannot|resolve|invalid:' "$RUNNER_TEMP/build.log" | head -20 | cut -c1-300 | sed 's/^/::error::/' || true
             exit 1
           }
-      - run: node --test tests/samanyar-mount.test.mjs
+      - run: node --test tests/samanyar-mount.test.mjs samanyar/server/continuity.test.mjs samanyar/server/phase24.test.mjs

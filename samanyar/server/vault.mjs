@@ -35,13 +35,21 @@ export async function snapshot(file){
   writeFileSync(out+'.part',Buffer.concat([magic,iv]),{mode:0o600,flag:'wx'});
   await pipeline(createReadStream(temp),cipher,createWriteStream(out+'.part',{flags:'a'}));
   writeFileSync(out+'.part',cipher.getAuthTag(),{flag:'a'});
+  unlinkSync(temp);
+  await verifyArchive(out+'.part');
   renameSync(out+'.part',out);
   return out;
  }finally{for(const p of [temp,out+'.part'])if(existsSync(p))unlinkSync(p)}
 }
-export async function restore(file,destination){
- if(existsSync(destination))throw Error('Use a new destination');
- const temp=join(dirname(destination),randomUUID()+'.restore');
+export function restore(file,destination){
+ return decryptAndCheck(file,destination);
+}
+export function verifyArchive(file){
+ return decryptAndCheck(file,null);
+}
+async function decryptAndCheck(file,destination){
+ if(destination!==null&&existsSync(destination))throw Error('Use a new destination');
+ const temp=join(destination===null?folder:dirname(destination),randomUUID()+'.restore');
  const header=Buffer.alloc(magic.length+12),tag=Buffer.alloc(16),size=statSync(file).size;
  const fd=openSync(file,'r');
  try{readSync(fd,header,0,header.length,0);readSync(fd,tag,0,16,size-16)}finally{closeSync(fd)}
@@ -51,12 +59,13 @@ export async function restore(file,destination){
  try{
   await pipeline(createReadStream(file,{start:header.length,end:size-17}),decipher,createWriteStream(temp,{mode:0o600,flags:'wx'}));
   validate(temp,false);
-  copyFileSync(temp,destination,constants.COPYFILE_EXCL);
+  if(destination!==null)copyFileSync(temp,destination,constants.COPYFILE_EXCL);
  }finally{if(existsSync(temp))unlinkSync(temp)}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const [, ,action,file,target]=process.argv;
  if(action==='snapshot')console.log(await snapshot(file));
+ else if(action==='verify')await verifyArchive(file);
  else if(action==='restore')await restore(file,target);
  else throw Error('Use snapshot <source> or restore <archive> <new-file>');
 }

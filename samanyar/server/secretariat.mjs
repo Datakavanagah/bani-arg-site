@@ -115,6 +115,7 @@ export function secretariat(app,db,{audit,atomic,visible,targets,get}){
    const quiet=from<to?time>=from&&time<to:from>to&&(time>=from||time<to);
    const later=new Map(db.prepare('SELECT id,until FROM notice_later WHERE member=?').all(u.id).map(r=>[r.id,r.until]));
    const read=new Set(db.prepare('SELECT id FROM notice_reads WHERE org=? AND member=?').all(u.org,u.id).map(r=>r.id));
+   notices.push(...(app.locals.healthNotices?.(u)??[]));
    notices.push(...(app.locals.paperNotices?.(u)??[]));
    return notices.map(n=>{
      const level=n.level||(n.project?'فوری':n.mail?'عادی':'اطلاع‌رسانی');

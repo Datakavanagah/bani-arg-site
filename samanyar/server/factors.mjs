@@ -26,7 +26,7 @@ export function factors(app,db,sessionKey,sample){
  }
  app.get('/api/factor',(req,res)=>{
   const row=read.get(res.locals.user.id);
-  res.json({enabled:!!row,remaining:row?JSON.parse(row.recovery).length:0});
+  res.json({required:res.locals.required,enabled:!!row,remaining:row?JSON.parse(row.recovery).length:0});
  });
  app.post('/api/factor',async(req,res)=>{
   if(sample)return res.sendStatus(403);
@@ -35,6 +35,7 @@ export function factors(app,db,sessionKey,sample){
   let limit=limits.get(id);
   if(!limit||limit.until<=now)limits.set(id,limit={until:now+60000,count:0});
   if(++limit.count>8)return res.sendStatus(429);
+  if(action==='disable'&&res.locals.required)return res.sendStatus(403);
   if(action==='confirm'){
    const setup=pending.get(id);
    if(!setup||setup.sid!==sid||setup.until<now||read.get(id))return res.sendStatus(409);
@@ -42,6 +43,7 @@ export function factors(app,db,sessionKey,sample){
    if(delta===null)return res.sendStatus(422);
    const codes=Array.from({length:8},()=>randomBytes(10).toString('hex').toUpperCase());
    db.prepare('INSERT INTO factors VALUES(?,?,?,?)').run(id,setup.key,Math.floor(now/30000)+delta,JSON.stringify(codes.map(hash)));
+   db.prepare('INSERT INTO events VALUES(?,?,?,?,?)').run(res.locals.user.org,id,'فعال‌سازی ورود دومرحله‌ای','',now);
    pending.delete(id);
    db.prepare('DELETE FROM sessions WHERE member=? AND hash<>?').run(id,sid);
    return res.json({codes});
