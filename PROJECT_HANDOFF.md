@@ -101,3 +101,6 @@ The PaaS log stopped at an add list. Reproduced npm running postinstall in dry-r
 - Notices، secretariat و push تنظیمات هر عضو، ساعات سکوت، یادآوری جلسه، تعویق ۱۵ دقیقه‌ای اطلاعیه و انتخاب صریح مخاطب با تعداد فعال را پوشش می‌دهند. اعلان دستگاه مستلزم فعال‌سازی مرورگر است. تغییرات دیتابیس افزایشی‌اند.
 - Central، Connect، SmartAssistantDrawer، Flows و داشبوردها شامل جست‌وجو، پاسخ نقل‌قولی داخلی، پیگیری موضوع برنامه در گفت‌وگوی محلی، میانگین تأخیر موارد باز و وضعیت بدون داده هستند. ویجت‌ها و جانشینی از امکانات موجود استفاده می‌کنند.
 - محلی، ۳۰ تست API، دو تست اتصال، TypeScript و build موفق. آزمایش مرورگر با دیتابیس موقت شامل Escape و سؤال فردا بود. تست موبایل واقعی، تحویل Push و انتشار هنوز تأیید نشده‌اند. قبل از استقرار بکاپ پایدار بررسی شود.
+
+## 2026-12-30 — Samanyar browser favicon
+Use the existing transparent samanyar-brand.png in samanyar/index.html instead of the navy browser icons. Apple touch and installed app icons stay unchanged. Checked PNG alpha locally.
