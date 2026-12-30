@@ -393,12 +393,12 @@ export function Central(){
             <Route path="/central/*" element={<Navigate to={legacy||'/desk'} replace/>}/>
             {can('ceo')&&<><Route path="/ceo" element={<><Intelligence compact model={model} post={post}/><CEODashboardPage model={model}/></>}/><Route path="/ceo/details" element={<Executive model={model}/>}/></>}
             {['/','/login'].map(path=><Route key={path} path={path} element={<Navigate to={'/'+layout.start} replace/>}/>)}
-            {can('supply')&&<Route path="/supply" element={<fieldset disabled={busy}><Supply key={user.id} user={user} post={post}/></fieldset>}/>}
+            {can('supply')&&<Route path="/supply" element={<fieldset disabled={busy}><Supply notice={error} key={user.id} user={user} post={post}/></fieldset>}/>}
             {can('hr')&&<Route path="/hr" element={<fieldset disabled={busy}><Personnel key={user.id} user={user} post={post}/></fieldset>}/>}
             <Route path="/organization" element={<fieldset disabled={busy} className="min-w-0"><Organization key={location.search} projects={projects} items={items} user={user} data={data} post={post}/></fieldset>}/>
             <Route path="/connect" element={<Connect key={user.id} actor={user.id} admin={user.role==='ceo'}/>}/>
             <Route path="/desk" element={<><Link className="brand-text inline-block py-3 text-sm" to="/settings#team-settings">ویرایش چیدمان میز کار ←</Link><Tiles layout={layout} counts={{projects:projects.length,meetings:desk.today.length,work:schedule.work.filter(w=>w.assignee===user.id&&w.progress<100).length,inbox:pending.length,documents:office.documents.length,notices:feed?.items.filter(x=>!x.read&&(!x.until||x.until<=Date.now())).length??0}}/><DeskPage central={desk}/></>}/>
-            {can('documents')&&<Route path="/documents" element={<DocumentsPage key={location.search} remote={{provider:office.provider,documentControl:office.documentControl,folders:office.folders??[],rights:user.rights,documents:office.documents,id:user.id,viewer:user.role==='viewer'||!user.rights.includes('documents.create'),post,error,busy,
+            {can('documents')&&<Route path="/documents" element={<DocumentsPage key={location.search} remote={{people:data.people??[],provider:office.provider,documentControl:office.documentControl,folders:office.folders??[],rights:user.rights,documents:office.documents,id:user.id,viewer:user.role==='viewer'||!user.rights.includes('documents.create'),post,error,busy,
               download:(id,name)=>run(async()=>{
                 const res=await fetch(apiBase+'documents/'+id,{headers:{'X-Account':user.id}});
                 if(!res.ok)throw res.status;
@@ -407,7 +407,7 @@ export function Central(){
               })}}/>}/>}
             {items.filter(i=>i.section==='deputy'||i.id==='reports').map(i=><Route key={i.id} path={i.path+'/*'} element={<fieldset disabled={busy} className="min-w-0">{i.section==='deputy'?<Department key={location.pathname+location.search} model={model} item={i} post={post} busy={busy} error={error}/>:<Office model={model} post={post} tools={<>{!sampleMode&&data.flows&&<FormReport entries={user.studio??[]} flows={data.flows} post={post}/>}<Intelligence model={model} post={post}/></>}/>}</fieldset>}/>)}
             {can('projects')&&<><Route path="/projects" element={<ProjectsPage initialToggle={!sampleMode&&location.pathname==="/projects"&&<button className="brand-soft rounded-xl px-3 py-2 text-xs" onClick={()=>{const k="legacy-projects:"+user.id;sessionStorage.setItem(k,sessionStorage.getItem(k)==="1"?"0":"1");void run(load)}}>{sessionStorage.getItem("legacy-projects:"+user.id)==="1"?"پنهان کردن پروژه‌های اولیه":"نمایش پروژه‌های اولیه"}</button>}/>}/><Route path="/projects/:id" element={<ProjectDetailPage/>}/></>}
-            {can('meetings')&&<Route path="/meetings" element={<fieldset disabled={busy} className="min-w-0"><Agenda error={error} calendarSlot={<Queue model={model}/>} rights={user.rights} key={location.hash} data={{...schedule,deadlines}} user={user.id} post={post}/></fieldset>}/>}
+            {can('meetings')&&<Route path="/meetings" element={<fieldset disabled={busy} className="min-w-0"><Agenda ceo={user.role==='ceo'} error={error} calendarSlot={<Queue model={model}/>} rights={user.rights} key={location.hash} data={{...schedule,deadlines}} user={user.id} post={post}/></fieldset>}/>}
             {items.filter(i=>['users','password','inbox'].includes(i.id)).map(i=><Route key={i.id} path={i.path} element={
               <fieldset disabled={busy} className="min-w-0"><Workflow actor={user.id} acting={!!user.acting.some(c=>c.scope!=='flows')} rights={user.rights} key={i.id+location.hash} tab={i.id} role={user.role} data={data} post={post}/></fieldset>
             }/>)}

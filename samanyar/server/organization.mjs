@@ -13,6 +13,8 @@ const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinit
 export function initOrganization(db,units){
  db.exec(`CREATE TABLE IF NOT EXISTS org_nodes(
  id TEXT PRIMARY KEY, org TEXT NOT NULL REFERENCES organizations(id),name TEXT NOT NULL,parent TEXT REFERENCES org_nodes(id),kind TEXT NOT NULL,department TEXT,UNIQUE(org,name)) STRICT;
+ CREATE TABLE IF NOT EXISTS communication_units(member TEXT REFERENCES members(id) ON DELETE CASCADE,node TEXT REFERENCES org_nodes(id) ON DELETE CASCADE,PRIMARY KEY(member,node)) STRICT;
+ CREATE TABLE IF NOT EXISTS personal_permissions(member TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,rights TEXT NOT NULL) STRICT;
  CREATE TABLE IF NOT EXISTS staff_profiles(
  member TEXT PRIMARY KEY REFERENCES members(id),fullName TEXT NOT NULL,position TEXT NOT NULL,email TEXT NOT NULL,phone TEXT NOT NULL) STRICT;
  CREATE TABLE IF NOT EXISTS org_roles(id TEXT PRIMARY KEY,org TEXT NOT NULL REFERENCES organizations(id),name TEXT NOT NULL,rights TEXT NOT NULL,UNIQUE(org,name)) STRICT;
@@ -24,6 +26,8 @@ export function initOrganization(db,units){
    const fresh=!db.prepare('SELECT 1 FROM org_nodes WHERE org=?').get(id);
    for(const {unit} of db.prepare('SELECT DISTINCT unit FROM members WHERE org=?').all(id))ensureUnit(db,id,unit,units);
    if(fresh)seedDepartments(db,id,units);
+   const titles=nodes(db,id).map(n=>n.name);
+   for(const name of ['منابع انسانی','دبیرخانه',...(titles.includes('مدیریت')?[]:['مدیرعامل'])])ensureUnit(db,id,name,units);
  }
 }
 function seedDepartments(db,id,units){
@@ -32,17 +36,44 @@ function seedDepartments(db,id,units){
  }
 }
 export function ensureUnit(db,org,name,units){
- const key=Object.keys(units).find(k=>[k,units[k],units[k].replace('معاونت ','')].includes(name));
+ const key=name==='معاونت مالی'?'finance':Object.keys(units).find(k=>[k,units[k],units[k].replace('معاونت ','')].includes(name));
  db.prepare('INSERT OR IGNORE INTO org_nodes VALUES(?,?,?,NULL,?,?)').run(randomUUID(),org,name,key?'معاونت':'واحد',key??null);
 }
 function nodes(db,org){
  return db.prepare('SELECT id,name,parent,kind,department FROM org_nodes WHERE org=? ORDER BY name').all(org);
 }
+export function contacts(db,u){
+ return db.prepare(`SELECT m.id,m.unit,m.role,p.fullName,p.position FROM members m
+ LEFT JOIN staff_profiles p ON p.member=m.id
+ WHERE m.org=? AND m.active=1 AND m.id<>? AND (?='ceo' OR EXISTS(
+ SELECT 1 FROM communication_units c JOIN org_nodes n ON n.id=c.node
+ WHERE c.member=? AND n.org=m.org AND n.name=m.unit)) ORDER BY m.unit,m.id`).all(u.org,u.id,u.role,u.id);
+}
+export function validPermissions(db,org,b){
+ const chart=nodes(db,org);
+ if(b.contactUnits!==undefined&&(!Array.isArray(b.contactUnits)||b.contactUnits.some(id=>!chart.some(n=>n.id===id))))return false;
+ if(b.personal!==undefined&&b.personal!==null){
+   const keys=Object.entries(matrix).flatMap(([k,list])=>list.map(a=>k+'.'+a));
+   if(!Array.isArray(b.personal)||b.personal.length>keys.length||b.personal.some(r=>!keys.includes(r)||!b.personal.includes(r.split('.')[0]+'.read')))return false;
+ }
+ return true;
+}
+export function savePermissions(db,member,b){
+ if(b.contactUnits!==undefined){
+   db.prepare('DELETE FROM communication_units WHERE member=?').run(member);
+   for(const id of new Set(b.contactUnits))db.prepare('INSERT INTO communication_units VALUES(?,?)').run(member,id);
+ }
+ if(b.personal!==undefined){
+   db.prepare('DELETE FROM personal_permissions WHERE member=?').run(member);
+   if(b.personal!==null)db.prepare('INSERT INTO personal_permissions VALUES(?,?)').run(member,JSON.stringify([...new Set(b.personal)]));
+ }
+}
 function getRoles(db,id){
  return db.prepare('SELECT r.id,r.name,r.rights FROM staff_roles s JOIN org_roles r ON r.id=s.role JOIN members m ON m.id=s.member AND m.org=r.org WHERE m.id=?').all(id);
 }
 export function access(db,user,sections,deputies){
- const roles=getRoles(db,user.id);
+ const individual=db.prepare('SELECT rights FROM personal_permissions WHERE member=?').get(user.id);
+ const roles=individual?[{name:'دسترسی فردی',rights:individual.rights}]:getRoles(db,user.id);
  const root=user.role==='ceo';
  const chart=nodes(db,user.org);
  let current=chart.find(n=>n.name===user.unit);
@@ -100,7 +131,8 @@ export function authorize(req,res,next){
 export function adminData(db,org){
  const roles=db.prepare('SELECT * FROM org_roles WHERE org=? ORDER BY name').all(org).map(r=>({...r,rights:JSON.parse(r.rights)}));
  const users=db.prepare('SELECT m.id,m.role,m.unit,m.active,p.fullName,p.position,p.email,p.phone FROM members m LEFT JOIN staff_profiles p ON p.member=m.id WHERE m.org=? ORDER BY m.rowid DESC').all(org)
-   .map(m=>({...m,roles:getRoles(db,m.id).map(r=>r.id)}));
+   .map(m=>({...m,contactUnits:db.prepare('SELECT node FROM communication_units WHERE member=?').all(m.id).map(r=>r.node),
+     personal:JSON.parse(db.prepare('SELECT rights FROM personal_permissions WHERE member=?').get(m.id)?.rights??'null'),roles:getRoles(db,m.id).map(r=>r.id)}));
  return {users,roles,matrix,cover:db.prepare("SELECT c.*,coalesce(s.scope,'all') scope FROM cover c LEFT JOIN cover_scope s ON s.leader=c.leader WHERE c.org=?").all(org)};
 }
 export function organization(app,db,units,{audit,atomic,password,passwordOK}){
@@ -113,8 +145,7 @@ export function organization(app,db,units,{audit,atomic,password,passwordOK}){
  const cancel=id=>db.prepare('DELETE FROM cover WHERE leader=? OR substitute=?').run(id,id);
  app.get('/api/organization',(req,res)=>{
    const u=res.locals.user;
-   const people=db.prepare(`SELECT m.id,m.unit,m.role,p.fullName,p.position FROM members m LEFT JOIN staff_profiles p ON p.member=m.id
-    WHERE m.org=? AND m.active=1 AND (?='ceo' OR m.unit=?) ORDER BY m.id`).all(u.org,u.role,u.unit);
+   const people=u.role!=='ceo'?contacts(db,u):db.prepare('SELECT m.id,m.unit,m.role,p.fullName,p.position FROM members m LEFT JOIN staff_profiles p ON p.member=m.id WHERE m.org=? AND m.active=1 ORDER BY m.id').all(u.org);
    res.json({nodes:nodes(db,u.org),people,company:u.role==='ceo'?company(u.org):undefined,profile:db.prepare('SELECT * FROM staff_profiles WHERE member=?').get(u.id)});
  });
  app.post('/api/organization',(req,res)=>{
@@ -215,12 +246,14 @@ export function organization(app,db,units,{audit,atomic,password,passwordOK}){
      if(!self){
        if(!clean(b.fullName,80)||!clean(b.position,80)||!chart.some(n=>n.name===b.unit))return fail();
        if(m.role==='ceo'?(b.role!=='ceo'||b.roles?.length):!['expert','unit_manager','viewer','project_manager'].includes(b.role))return fail();
+       if(m.role!=='ceo'&&!validPermissions(db,org,b))return fail();
        const available=db.prepare('SELECT id FROM org_roles WHERE org=?').all(org);
        if(!Array.isArray(b.roles)||b.roles.some(id=>!available.some(r=>r.id===id)))return fail();
      }
      return done(self?'اطلاعات تماس':'تغییر مشخصات و دسترسی',m.id,()=>{
        db.prepare('INSERT OR REPLACE INTO staff_profiles VALUES(?,?,?,?,?)').run(m.id,self?prev?.fullName??'':b.fullName,self?prev?.position??'':b.position,b.email,b.phone);
        if(self)return;
+       if(m.role!=='ceo')savePermissions(db,m.id,b);
        db.prepare('UPDATE members SET unit=?,role=? WHERE id=?').run(b.unit,b.role,m.id);
        db.prepare('DELETE FROM staff_roles WHERE member=?').run(m.id);
        for(const id of new Set(b.roles))db.prepare('INSERT INTO staff_roles VALUES(?,?)').run(m.id,id);
@@ -233,7 +266,7 @@ export function organization(app,db,units,{audit,atomic,password,passwordOK}){
      const leader=member(b.leader),sub=member(b.substitute);
      if(!leader||leader.role!=='unit_manager'||!leader.active)return fail();
      if(sub){
-       const rules=getRoles(db,sub.id);
+       const personal=db.prepare('SELECT rights FROM personal_permissions WHERE member=?').get(sub.id);const rules=personal?[personal]:getRoles(db,sub.id);
        if(rules.length&&!rules.some(r=>JSON.parse(r.rights).includes('inbox.approve')))return fail();
      }
      if(b.substitute&&(!sub||sub.id===leader.id||!sub.active||sub.unit!==leader.unit||!['expert','project_manager'].includes(sub.role)||!date(b.start)||!date(b.finish)||b.finish<b.start))return fail();

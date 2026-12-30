@@ -1,4 +1,5 @@
 import {Find} from './Interior';
+import {Permissions,unitLabel} from './Permissions';
 import {Security,Health} from './Security';
 import {Support} from './Coordination';
 import {Drawer} from '../components/ui/Drawer';
@@ -12,7 +13,7 @@ export const roles:Record<string,string>={ceo:'مدیرعامل',unit_manager:'�
 const stages:Record<string,string>={review:'در انتظار مدیر واحد',final:'در انتظار مدیرعامل',approved:'تأیید نهایی',rejected:'رد شده'};
 type Event={actor:string;action:string;target:string;at:number};
 type Ticket={id:string;title:string;body:string;author:string;stage:string;unit:string;history:{actor:string;at:number;stage:string;note?:string}[]};
-export type Member={roles?:string[];fullName?:string;position?:string;phone?:string;email?:string;id:string;unit:string;role:string;active:number};
+export type Member={contactUnits?:string[];personal?:string[]|null;roles?:string[];fullName?:string;position?:string;phone?:string;email?:string;id:string;unit:string;role:string;active:number};
 import {Flows,type FlowData} from './Flows';
 export type Data=Partial<Structure>&{users:Member[];events:Event[];flows?:FlowData;docs?:{id:string;title:string;owner:string}[];tickets:Ticket[]};
 const input='rounded-xl border border-slate-300 px-3 py-2.5 bg-transparent min-w-0 dark:border-slate-600';
@@ -36,7 +37,7 @@ export function Workflow({tab,data,role,post,actor,acting,rights}:{actor:string;
       const fields=Object.fromEntries(new FormData(form));
       const button=(e.nativeEvent as SubmitEvent).submitter;
       if(button instanceof HTMLButtonElement && button.name)fields[button.name]=button.value;
-      if(await post(url,url==='users'?{...fields,roles:new FormData(form).getAll('roles')}:fields)){form.reset();setReset('')}
+      if(await post(url,url==='users'?{...fields,roles:new FormData(form).getAll('roles'),contactUnits:new FormData(form).getAll('contactUnits'),personal:new FormData(form).has('individual')?new FormData(form).getAll('personal'):null}:fields)){form.reset();setReset('');if(url==='users')setMode('list')}
     };
   }
   const [status,pickStatus]=useState('all')
@@ -55,11 +56,13 @@ export function Workflow({tab,data,role,post,actor,acting,rights}:{actor:string;
       <h2 className="text-xl font-bold">ساخت حساب مرکزی</h2>
       <form className="flex flex-wrap gap-3" onSubmit={submit('users')}>
         <input required aria-label="شناسه حساب" name="id" className={input} placeholder="شناسه انگلیسی" autoComplete="off" pattern="[a-zA-Z][a-zA-Z0-9._\-]{2,39}"/>
-        <input required aria-label="واحد سازمانی" name="unit" list="units" maxLength={60} className={input} placeholder="واحد سازمانی"/>
-        <datalist id="units">{[...new Set(["معاونت فنی","معاونت اداری و مالی","معاونت فناوری","معاونت حقوقی","معاونت بازرگانی",...(data.nodes??[]).map(n=>n.name),...data.users.map(u=>u.unit)])].map(u=><option key={u} value={u}/>)}</datalist>
+        <select required aria-label="واحد سازمانی" name="unit" className={input} defaultValue=""><option value="">انتخاب واحد سازمانی</option>
+          {data.nodes?.map(n=><option key={n.id} value={n.name}>{unitLabel(n.name)}</option>)}
+        </select>
         <select name="role" className={input} aria-label="نقش" defaultValue="expert">{Object.entries(roles).filter(([id])=>id!=='ceo').map(([id,label])=><option value={id} key={id}>{label}</option>)}</select>
         <Secret/>
         {!!data.roles?.length&&<div className="w-full flex flex-wrap gap-3"><span>نقش‌های اختصاصی جایگزین پیش‌فرض</span>{data.roles.map(r=><label key={r.id}><input type="checkbox" name="roles" value={r.id}/> {r.name}</label>)}</div>}
+        <Permissions selected={{id:'حساب جدید',role:'expert',unit:'',active:1}} nodes={data.nodes??[]} matrix={data.matrix??{}}/>
         <button className={btn}>ایجاد حساب</button>
       </form>
       <p>برای گردش درخواست، نام واحد کارشناس و مدیر واحد باید یکسان باشد.</p>

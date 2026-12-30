@@ -31,7 +31,7 @@ const FOLDERS: ('همه' | DocumentItem['folder'])[] = [
 ];
 
 import {Tree,Inspector,inside,useMatches,type Folder as ArchiveFolder} from './Archive';
-export type RemoteDocs={provider?:string;
+export type RemoteDocs={people:{id:string;unit:string;fullName?:string}[];provider?:string;
   documentControl?:boolean;
   folders:ArchiveFolder[];
   documents:(DocumentItem & {filename:string})[];id:string;viewer:boolean;rights:string[];error:string;busy:boolean;
@@ -359,31 +359,8 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
               </div>
               {remote&&remote.rights.includes('documents.share')&&remote.id===livePreviewDoc.owner&&livePreviewDoc.sharedWith.map(member=><button key={member} className="text-xs text-red-500 ml-2" onClick={()=>remote.post('documents/'+livePreviewDoc.id+'/share',{member,revoke:true})}>لغو دسترسی {member}</button>)}
               {remote?.error&&<p role="alert">{remote.error}</p>}
-              {(!remote||remote.rights.includes('documents.share')&&remote.id===livePreviewDoc.owner)&&<form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if(remote){
-                    if(!await remote.post('documents/'+livePreviewDoc.id+'/share',{member:shareTarget.trim()}))return;
-                  }else shareDocument(livePreviewDoc.id, shareTarget);
-                  setShareTarget('');
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  type="text"
-                  value={shareTarget}
-                  onChange={(e) => setShareTarget(e.target.value)}
-                  required placeholder={remote?'نام کاربری همکار':'نام واحد یا فرد'}
-                  className="flex-1 rounded-xl border border-[#E7EAF2] bg-[#F5F7FB] px-3 py-2 text-xs dark:border-[#1E2642] dark:bg-[#0B1020]"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] px-3.5 py-2 text-xs font-medium text-white"
-                >
-                  <Share2 className="h-3.5 w-3.5" />
-                  <span>اشتراک</span>
-                </button>
-              </form>}
+              {remote?remote.rights.includes('documents.share')&&remote.id===livePreviewDoc.owner&&<SharePicker key={livePreviewDoc.id} remote={remote} doc={livePreviewDoc.id} shared={livePreviewDoc.sharedWith}/>:<form className="flex gap-2" onSubmit={e=>{e.preventDefault();shareDocument(livePreviewDoc.id,shareTarget);setShareTarget('')}}>
+              <input aria-label="نام واحد یا فرد" required value={shareTarget} onChange={e=>setShareTarget(e.target.value)}/><button>اشتراک</button></form>}
             </div>
           </div>
         )}
@@ -479,3 +456,24 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
     </div>
   );
 };
+
+function SharePicker({remote,doc,shared}:{remote:RemoteDocs;doc:string;shared:string[]}){
+ const [selection,set]=useState<string[]>([]),[query,search]=useState('');
+ const options=remote.people.filter(p=>p.id!==remote.id&&!shared.includes(p.id));
+ const chosen=options.filter(p=>selection.includes(p.id));
+ const rows=options.filter(p=>[p.id,p.fullName,p.unit].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+ return <form className="mt-3 grid gap-3 text-sm" onSubmit={async e=>{
+ e.preventDefault();
+ if(chosen.length&&await remote.post('documents/'+doc+'/share',{members:chosen.map(p=>p.id)})){set([]);search('')}
+ }}>
+ <details className="rounded-xl border border-slate-400/30 p-3">
+ <summary className="cursor-pointer">انتخاب همکاران · {chosen.length.toLocaleString('fa')} نفر</summary>
+ <input type="search" className="w-full rounded-xl bg-slate-400/10 p-3 my-2" aria-label="جست‌وجوی همکار" placeholder="نام، شناسه یا واحد" value={query} onChange={e=>search(e.target.value)}/>
+ <div className="max-h-56 overflow-y-auto">{rows.map(p=><label key={p.id} className="flex gap-2 items-center p-2 rounded-lg hover:bg-slate-400/10">
+ <input type="checkbox" checked={selection.includes(p.id)} disabled={chosen.length>=100&&!selection.includes(p.id)} onChange={e=>set(e.target.checked?[...selection,p.id]:selection.filter(id=>id!==p.id))}/>
+ <span>{p.fullName||p.id}<small className="block opacity-75">{p.unit} · {p.id}</small></span></label>)}
+ {!rows.length&&<p>{query?'نتیجه‌ای پیدا نشد.':'همکار جدیدی برای اشتراک در واحدهای مجاز نیست.'}</p>}</div></details>
+ {!!chosen.length&&<p className="break-words">{chosen.map(p=>p.fullName||p.id).join('، ')}</p>}
+ <button className="brand-btn text-white rounded-xl flex justify-center items-center gap-2 p-3 disabled:opacity-50" disabled={!chosen.length||remote.busy}><Share2 size={16}/>اشتراک با {chosen.length.toLocaleString('fa')} نفر</button>
+ </form>
+}

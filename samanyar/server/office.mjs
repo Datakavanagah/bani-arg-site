@@ -1,5 +1,5 @@
 import {crm,crmData} from './crm.mjs';
-import {can} from './organization.mjs';
+import {can,contacts} from './organization.mjs';
 import {specialties,operations} from './specialties.mjs';
 import {randomUUID} from 'node:crypto';
 import express from 'express';
@@ -51,7 +51,7 @@ export function office(app,db,certificateProvider){
   app.get('/api/office',(req,res)=>{
     const u=res.locals.user;
     const activities=db.prepare('SELECT * FROM activities WHERE org=? ORDER BY created DESC').all(u.org).filter(a=>u.deputies.includes(a.deputy));
-    const documents=db.prepare(`SELECT id,owner,title,folder,classification,description,created,filename,length(content) AS bytes FROM documents WHERE ${visible(u)} ORDER BY created DESC`).all(u.org,u.id,u.id);
+    const documents=!can(u,'documents','read')?[]:db.prepare(`SELECT id,owner,title,folder,classification,description,created,filename,length(content) AS bytes FROM documents WHERE ${visible(u)} ORDER BY created DESC`).all(u.org,u.id,u.id);
     const shares=db.prepare('SELECT member FROM recipients WHERE doc=?');
     for(const d of documents){
       tree.decorate(u,d);
@@ -158,14 +158,22 @@ export function office(app,db,certificateProvider){
   app.post('/api/documents/:id/share',(req,res)=>{
     const u=res.locals.user,{member,revoke}=req.body;
     if(!db.prepare('SELECT 1 FROM documents WHERE org=? AND id=? AND owner=?').get(u.org,req.params.id,u.id))return res.sendStatus(403);
-    if(!valid(member,40)||member===u.id)return res.sendStatus(400);
     if(revoke===true){
+      if(!valid(member,40)||member===u.id)return res.sendStatus(400);
       db.prepare('DELETE FROM recipients WHERE doc=? AND member=?').run(req.params.id,member);
       db.prepare('DELETE FROM archive_links WHERE doc=? AND member=?').run(req.params.id,member);
     }
     else {
-      if(!db.prepare('SELECT 1 FROM members WHERE org=? AND id=? AND active=1').get(u.org,member))return res.sendStatus(400);
-      db.prepare('INSERT OR IGNORE INTO recipients VALUES(?,?)').run(req.params.id,member);
+      const list=req.body.members??[member];
+      if(!Array.isArray(list)||!list.length||list.length>100||list.some(id=>!valid(id,40)||id===u.id))return res.sendStatus(400);
+      const scoped=new Set(contacts(db,u).map(p=>p.id));
+      if(list.some(id=>!scoped.has(id)))return res.sendStatus(400);
+      const insert=db.prepare('INSERT OR IGNORE INTO recipients VALUES(?,?)');
+      db.exec('BEGIN IMMEDIATE');
+      try{
+        for(const target of new Set(list))insert.run(req.params.id,target);
+        db.exec('COMMIT');
+      }catch(e){db.exec('ROLLBACK');throw e}
     }
     res.sendStatus(204);
   });

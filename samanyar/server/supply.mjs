@@ -15,6 +15,16 @@ export function supply(app,db,{store,eligible,audit,atomic}){
  const snapshot=org=>stockSnapshot(db,org);
  const members=org=>db.prepare('SELECT id,unit FROM members WHERE org=? AND active=1').all(org);
  const requests=org=>db.prepare("SELECT id,payload FROM correspondence WHERE org=? AND json_extract(payload,'$.supply') IS NOT NULL ORDER BY rowid DESC").all(org).map(x=>JSON.parse(x.payload));
+ function approval(u){
+   const org=u.org;
+   const node=db.prepare('SELECT id FROM org_nodes WHERE org=? AND name=?').get(org,u.unit);
+   const local={target:'own',node:node?.id,label:'تأیید مدیر واحد',days:2};
+   const ceo={target:'ceo',label:'تأیید مدیرعامل',days:2};
+   const steps=[...(node&&eligible(org,local,u.id)?[local]:[]),...(eligible(org,ceo,u.id)?[ceo]:[])];
+   const alternatives=steps.length||u.role!=='ceo'?[]:db.prepare("SELECT id,unit FROM members WHERE org=? AND active=1 AND role='unit_manager'").all(org)
+    .filter(p=>eligible(org,{target:'person',person:p.id},u.id));
+   return {steps,alternatives};
+ }
  const enabled=u=>u.role!=='viewer'&&can(u,'supply','read');
  app.get('/api/supply',(req,res)=>{
  const u=res.locals.user;if(!enabled(u))return res.sendStatus(403);
@@ -22,7 +32,8 @@ export function supply(app,db,{store,eligible,audit,atomic}){
  const manage=can(u,'supply','edit'),execute=can(u,'supply','approve'),staff=manage||execute;
  const orders=requests(u.org).filter(f=>staff||f.author===u.id).map(f=>({id:f.id,title:f.title,state:f.state,author:f.author,number:f.number,...f.supply,receipt:events.find(e=>e.request===f.id)?.receipt}));
  const journals=staff&&u.deputies.includes('finance')&&can(u,'finance','read')?Object.fromEntries(db.prepare("SELECT origin,id FROM operations WHERE org=? AND json_extract(fields,'$.sourceKind')='supply'").all(u.org).map(r=>[r.origin,r.id])):{};
- res.json({journals,assetApprove:allowedAsset(u),month:period(Date.now()),catalog:staff?catalog:catalog.map(c=>({...c,detail:''})),lots:staff?lots:[],events:staff?events.reverse():[],orders,people:staff?members(u.org):[],manage,execute,create:can(u,'supply','create')&&can(u,'inbox','create')});
+ const {steps,alternatives}=approval(u);
+ res.json({needsApprover:!steps.length,alternatives,journals,assetApprove:allowedAsset(u),month:period(Date.now()),catalog:staff?catalog:catalog.map(c=>({...c,detail:''})),lots:staff?lots:[],events:staff?events.reverse():[],orders,people:staff?members(u.org):[],manage,execute,create:can(u,'supply','create')&&can(u,'inbox','create')});
  });
  app.post('/api/supply',(req,res)=>{
  const u=res.locals.user,b=req.body,org=u.org;
@@ -125,9 +136,8 @@ export function supply(app,db,{store,eligible,audit,atomic}){
  }
  const item=find(d.item,'stock','asset');
  add('انبار',find(d.warehouse,'warehouse').name);add('کد',item.code);if(d.tag)add('پلاک',d.tag);
- const ceo={target:'ceo',label:'تأیید مدیرعامل',days:2},node=db.prepare('SELECT id FROM org_nodes WHERE org=? AND name=?').get(org,u.unit);
- const local={target:'own',node:node?.id,label:'تأیید مدیر واحد',days:2};
- const steps=[...(node&&eligible(org,local,u.id)?[local]:[]),...(eligible(org,ceo,u.id)?[ceo]:[])];
+ const {steps,alternatives}=approval(u);
+ if(b.type==='buy'&&!steps.length&&alternatives.some(p=>p.id===b.approver))steps.push({target:'person',person:b.approver,label:'تأیید مستقل خرید',days:2});
  if(!steps.length)return res.sendStatus(422);
  const f={id:randomUUID(),supply:d,author:u.id,unit:u.unit,organization:u.name,title:names[d.type]+' · '+item.name,body:b.note,party:u.unit,priority:'عادی',value:d.amount,form:'supply',formVersion:1,category:'درخواست',name:'انبار و تدارکات',fields,answers,steps,state:'waiting',index:0,log:[]};
  store(u,f,'ثبت','');res.status(201).json({id:f.id});

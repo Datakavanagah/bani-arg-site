@@ -1,3 +1,4 @@
+import {Permissions,unitLabel} from './Permissions';
 import {CalendarInput} from './PersianField';
 import {Module} from './Module';
 import {Choices} from './Choices';
@@ -51,7 +52,7 @@ export function Organization({data,user,post,projects,items}:Props){
  const save=(action:string,id='')=>async(e:FormEvent<HTMLFormElement>)=>{
    e.preventDefault();
    const form=e.currentTarget,d=new FormData(form);
-   const payload={action,id,...Object.fromEntries(d),rights:d.getAll('rights'),roles:d.getAll('roles')};
+   const payload={action,id,...(action==='profile'&&selected?.role!=='ceo'?{contactUnits:d.getAll('contactUnits'),personal:d.has('individual')?d.getAll('personal'):null}:{}),...Object.fromEntries(d),rights:d.getAll('rights'),roles:d.getAll('roles')};
    if(await post('organization',payload)){form.reset();start('')}
  };
  const contact=(m?:Profile)=><>
@@ -106,10 +107,11 @@ export function Organization({data,user,post,projects,items}:Props){
      <label>نام و نام خانوادگی<input className={field} name="fullName" maxLength={80} defaultValue={selected.fullName??''}/></label>
      <label>سمت<input className={field} name="position" maxLength={80} defaultValue={selected.position??''}/></label>
      {contact(selected)}
-     <label>واحد<select className={field} name="unit" defaultValue={selected.unit}>{nodes.map(n=><option key={n.id}>{n.name}</option>)}</select></label>
+     <label>واحد<select className={field} name="unit" defaultValue={selected.unit}>{nodes.map(n=><option key={n.id} value={n.name}>{unitLabel(n.name)}</option>)}</select></label>
      <label>نقش پایه<select className={field} name="role" defaultValue={selected.role}>{Object.entries(roles).filter(([r])=>(r==='ceo')===(selected.role==='ceo')).map(([id,n])=><option key={id} value={id}>{n}</option>)}</select></label>
     </div>
     {selected.role!=='ceo'&&<>
+     <Permissions selected={selected} matrix={matrix} nodes={nodes}/>
      <p className={muted}>بدون نقش اختصاصی، دسترسی پیش‌فرض اعمال می‌شود. در صورت انتخاب، مجموع مجوزهای تیک‌خورده جایگزین فهرست پیش‌فرض می‌شود. محدودیت‌های نقش پایه و مالکیت همچنان برقرارند. ذخیره، نشست‌ها و جانشینی این فرد را می‌بندد.</p>
      <div className="flex flex-wrap gap-4">{custom.map(r=><label key={r.id}><input type="checkbox" name="roles" value={r.id} defaultChecked={selected.roles?.includes(r.id)}/> {r.name}</label>)}</div>
     </>}
@@ -167,3 +169,4 @@ export function Organization({data,user,post,projects,items}:Props){
     <p>{user.assigned.join(' · ')}</p><div className={grid}>{contact(data.profile)}</div><button className={btn}>ذخیره اطلاعات تماس</button></form>}
  </div>
 }
+

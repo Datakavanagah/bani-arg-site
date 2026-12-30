@@ -26,6 +26,7 @@ export function agenda(app,db){
       meeting TEXT REFERENCES meetings(id), title TEXT NOT NULL, deadline TEXT NOT NULL,
       progress INTEGER NOT NULL DEFAULT 0 CHECK(progress BETWEEN 0 AND 100),
       version INTEGER NOT NULL DEFAULT 1, history TEXT NOT NULL DEFAULT '[]') STRICT;
+    CREATE TABLE IF NOT EXISTS archived_work(id TEXT PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE,actor TEXT NOT NULL,at INTEGER NOT NULL) STRICT;
     CREATE INDEX IF NOT EXISTS work_org ON work(org,assignee);
   `);
   const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
@@ -38,7 +39,7 @@ export function agenda(app,db){
     const meetings=db.prepare(`SELECT * FROM meetings WHERE org=? AND
       (?='ceo' OR EXISTS(SELECT 1 FROM json_each(participants) WHERE value=?)) ORDER BY day,time`)
       .all(u.org,u.role,u.id).map(m=>({...m,participants:JSON.parse(m.participants),manage:canManage(u,m)}));
-    const work=db.prepare(`SELECT * FROM work WHERE org=? AND
+    const work=db.prepare(`SELECT * FROM work WHERE org=? AND id NOT IN (SELECT id FROM archived_work) AND
       (?='ceo' OR owner=? OR assignee=? OR meeting IN
       (SELECT id FROM meetings WHERE org=? AND EXISTS(SELECT 1 FROM json_each(participants) WHERE value=?)))
       ORDER BY deadline`).all(u.org,u.role,u.id,u.id,u.org,u.id)
@@ -60,7 +61,8 @@ export function agenda(app,db){
       }
     }
     for(const m of meetings)m.duration=duration(m.id);
-    res.json({people,meetings,work,tasks,calendar,leaves});
+    const archived=u.role==='ceo'?db.prepare('SELECT w.id,w.title,w.version,w.assignee,a.at FROM work w JOIN archived_work a ON w.id=a.id WHERE w.org=? ORDER BY a.at DESC').all(u.org):[];
+    res.json({people,meetings,work,tasks,calendar,leaves,archived});
   });
 
   function busy(org,day,time,length){
@@ -135,6 +137,34 @@ export function agenda(app,db){
     const u=res.locals.user;
     const row=db.prepare('SELECT * FROM work WHERE org=? AND id=?').get(u.org,req.params.id);
     if(!row)return res.sendStatus(404);
+    const archived=db.prepare('SELECT 1 FROM archived_work WHERE id=?').get(row.id);
+    if(req.body.action!==undefined){
+      if(u.role!=='ceo')return res.sendStatus(403);
+      const {action,title,deadline,assignee,version}=req.body;
+      if(!['edit','archive','restore'].includes(action))return res.sendStatus(400);
+      if(version!==row.version||!!archived!==(action==='restore'))return res.sendStatus(409);
+      if(action==='edit'){
+        if(!text(title,300)||!date(deadline)||!text(assignee,40))return res.sendStatus(400);
+        if(!directory(db,u).some(p=>p.id===assignee&&p.role!=='viewer'))return res.sendStatus(403);
+        if(row.meeting){
+          const m=db.prepare('SELECT day,participants FROM meetings WHERE org=? AND id=?').get(u.org,row.meeting);
+          if(!m||!JSON.parse(m.participants).includes(assignee))return res.sendStatus(403);
+          if(deadline<m.day)return res.sendStatus(400);
+        }
+      }
+      db.exec('BEGIN IMMEDIATE');
+      try{
+        const result=db.prepare('UPDATE work SET title=?,assignee=?,deadline=?,version=version+1 WHERE org=? AND id=? AND version=?')
+          .run(...(action==='edit'?[title.trim(),assignee,deadline]:[row.title,row.assignee,row.deadline]),u.org,row.id,version);
+        if(!result.changes){db.exec('ROLLBACK');return res.sendStatus(409)}
+        if(action==='archive')db.prepare('INSERT INTO archived_work VALUES(?,?,?)').run(row.id,u.id,Date.now());
+        if(action==='restore')db.prepare('DELETE FROM archived_work WHERE id=?').run(row.id);
+        audit(u,{edit:'ویرایش وظیفه',archive:'حذف وظیفه',restore:'بازیابی وظیفه'}[action],row.id);
+        db.exec('COMMIT');
+      }catch(err){db.exec('ROLLBACK');throw err}
+      return res.sendStatus(204);
+    }
+    if(archived)return res.sendStatus(404);
     if(u.role==='viewer'||(!canManage(u,row)&&row.assignee!==u.id))return res.sendStatus(403);
     const {progress,version,note=''}=req.body;
     if(!Number.isInteger(progress)||progress<0||progress>100||typeof note!=='string'||note.length>500)return res.sendStatus(400);

@@ -22,7 +22,7 @@ export function migrate(db,{sample=true}={}){
   `);
 }
 
-import {organization,adminData,ensureUnit} from './organization.mjs';
+import {organization,adminData,ensureUnit,validPermissions,savePermissions} from './organization.mjs';
 import {flows} from './flows.mjs';
 export function workflow(app,db,units){
   const hasText=(x,max)=>typeof x==='string'&&x.trim()&&x.length<=max;
@@ -58,6 +58,7 @@ export function workflow(app,db,units){
   app.post('/api/users',(req,res)=>{
     const u=res.locals.user;
     const {id,unit,role,value,roles=[]}=req.body;
+    if(!validPermissions(db,u.org,req.body))return res.sendStatus(400);
     if(!Array.isArray(roles)||roles.some(r=>typeof r!=='string'||!db.prepare('SELECT 1 FROM org_roles WHERE org=? AND id=?').get(u.org,r)))return res.sendStatus(400);
     if(typeof id!=='string'||!(/^[a-zA-Z][a-zA-Z0-9._-]{2,39}$/).test(id)||!hasText(unit,60)||
        !['expert','unit_manager','project_manager','viewer'].includes(role)||!passwordOK(value))return res.sendStatus(400);
@@ -65,6 +66,7 @@ export function workflow(app,db,units){
     atomic(()=>{
       db.prepare('INSERT INTO members(id,org,role,unit) VALUES(?,?,?,?)').run(id,u.org,role,unit.trim());
       ensureUnit(db,u.org,unit.trim(),units);
+      savePermissions(db,id,req.body);
       for(const r of new Set(roles))db.prepare('INSERT INTO staff_roles VALUES(?,?)').run(id,r);
       password(id,value);audit(u,'ایجاد حساب',id);
     });

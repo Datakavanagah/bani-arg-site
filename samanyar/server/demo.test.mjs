@@ -45,6 +45,14 @@ test('login, project access, collaboration, restart and logout',async t=>{
   assert.equal((await call(current,'session/end',{id:previous.id})).code,204);
   assert.equal((await call(other,'session')).code,401);
   assert.equal((await call(current,'session')).code,200);
+  const controller=await login('ceoA');
+  const units=(await call(controller,'organization')).data.nodes;
+  const unit=units.find(n=>n.name==='عملیات');
+  assert.equal((await call(current,'connect')).data.people.length,0);
+  const grant={action:'profile',id:'managerA',role:'project_manager',unit:unit.name,fullName:'',position:'',email:'',phone:'',roles:[],contactUnits:[unit.id]};
+  assert.equal((await call(current,'organization',grant)).code,403);
+  assert.equal((await call(controller,'organization',{...grant,contactUnits:['bad']})).code,400);
+  assert.equal((await call(controller,'organization',grant)).code,204);
   const a=await login('managerA'),v=await login('viewerA'),b=await login('managerB');
   {
   const ceo=await login('ceoA');
@@ -77,7 +85,12 @@ test('login, project access, collaboration, restart and logout',async t=>{
   assert.deepEqual((await read(query,v)).data,[]);
   assert.equal((await call(v,path)).code,404);
   assert.equal((await call(a,path+'/share',{member:'managerB'})).code,400);
-  assert.equal((await call(a,path+'/share',{member:'viewerA'})).code,204);
+  assert.equal((await call(a,path+'/share',{members:['viewerA','managerB']})).code,400);
+  assert.equal((await call(v,path)).code,404);
+  assert.equal((await call(a,path+'/share',{members:['viewerA','expertA']})).code,204);
+  assert.equal((await call(a,'connect',{action:'queue',channel:'internal',recipient:'viewerA',body:'test'})).code,201);
+  assert.equal((await call(a,'connect',{action:'queue',channel:'internal',recipient:'managerB',body:'test'})).code,403);
+  assert.equal((await call(a,path+'/share',{member:'expertA',revoke:true})).code,204);
   assert.equal((await call(v,path)).code,200);
   assert.equal((await read(query,v)).data[0].doc,id);
   assert.equal((await read({action:'index',doc:id,base:1},v)).code,403);
@@ -412,6 +425,19 @@ test('meetings, resolutions, independent and project tasks',async t=>{
   await send('leadA',url,report,409);
   assert.equal((await send('ceoA')).work.find(w=>w.id===id).history[0].actor,'expertA');
   await send('leadA',url,{...report,version:2,progress:100},204);
+  const update={action:'edit',title:'تکمیل گزارش',deadline:'2026-01-05',assignee:'leadA',version:3};
+  await send('leadA',url,update,403);
+  await send('ceoA',url,{...update,assignee:'managerB'},403);
+  await send('ceoA',url,update,204);
+  await send('ceoA',url,{action:'archive',version:3},409);
+  await send('ceoA',url,{action:'archive',version:4},204);
+  assert.ok(!(await send('expertA')).work.some(w=>w.id===id));
+  assert.ok((await send('ceoA')).archived.some(w=>w.id===id));
+  await send('ceoA',url,{...report,version:5},404);
+  await send('ceoA',url,{action:'restore',version:5},204);
+  const restored=(await send('ceoA')).work.find(w=>w.id===id);
+  assert.equal(restored.title,update.title);
+  assert.equal(restored.history.length,2);
   const add={action:'task',title:'اجرای پروژه',version:1,assignee:'expertA'};
   await send('managerA','projects/p1',{...add,assignee:'managerB'},403,'PATCH');
   await send('managerA','projects/p1',add,200,'PATCH');
@@ -485,6 +511,23 @@ test('organization chart, custom permissions, isolation and delegated reviews',a
  const admin=await login('ceoA'),b=await login('ceoB'),worker=await login('expertA'),pm=await login('managerA');
  const edit=(body,status=204)=>call(admin,'organization',body,status);
  const chart=async()=> (await call(admin,'organization')).nodes;
+ const target=(await chart()).find(n=>n.name==='عملیات');
+ const account={id:'unitTest',role:'expert',unit:'دبیرخانه',value:randomUUID(),contactUnits:[target.id],personal:['inbox.read','inbox.create','documents.read','documents.share']};
+ await call(admin,'users',{...account,personal:['documents.share']},400);
+ await call(admin,'users',account,201);
+ const testUser=await login(account.id,account.value);
+ assert.deepEqual((await call(testUser,'session')).rights.sort(),account.personal.sort());
+ const people=(await call(testUser,'connect')).people;
+ assert.ok(people.some(p=>p.id==='expertA')&&people.every(p=>p.unit===target.name));
+ await call(testUser,'supply',undefined,403);
+ const message={action:'queue',body:'hello',channel:'internal',recipient:'expertA'};
+ await call(testUser,'connect',message,201);
+ await call(worker,'connect',{...message,recipient:account.id},403);
+ await edit({action:'profile',id:account.id,role:'expert',roles:[],unit:account.unit,fullName:'',position:'',phone:'',email:'',contactUnits:[],personal:['inbox.read','inbox.create']});
+ await call(testUser,'session',undefined,401);
+ const restricted=await login(account.id,account.value);
+ assert.deepEqual((await call(restricted,'connect')).people,[]);
+ await call(restricted,'connect',message,403);
  const newNode={action:'node',kind:'مدیریت',name:'فنی اصلی',department:'technical'};
  await call(worker,'organization',newNode,403);
  await edit(newNode);
@@ -905,7 +948,7 @@ test('supply inventory asset lifecycle and balanced postings',async t=>{
  }
  const login=(username,password=passwords[username])=>call('','login',{username,password},204);
  const admin=await login('ceoA'),b=await login('ceoB'),worker=await login('expertA'),pm=await login('managerA');
- const lead=await login('leadA');
+ let lead=await login('leadA');
  const read=()=>call(admin,'supply');
  const ids={};
  for(const kind of ['warehouse','vendor','stock','asset','warehouse']){
@@ -941,6 +984,16 @@ test('supply inventory asset lifecycle and balanced postings',async t=>{
  await call(admin,'supply',q,204);await call(admin,'supply',q,409);
  };
  const purchase={type:'buy',warehouse:ids.warehouse0,vendor:ids.vendor1,item:ids.stock2,price:1000,qty:5};
+ const profile={action:'profile',id:'leadA',role:'unit_manager',roles:[],fullName:'',email:'',phone:'',position:''};
+ await call(admin,'organization',{...profile,unit:'دبیرخانه'},204);
+ const alt=await read();
+ assert.ok(alt.needsApprover&&alt.alternatives.some(a=>a.id==='leadA'));
+ await call(admin,'supply',{...purchase,note:'invalid',approver:'ceoA'},422);
+ const pending=await call(admin,'supply',{...purchase,note:'independent approval',approver:'leadA'},201);
+ await call(await login('leadA'),'flows/'+pending.id,{action:'approve',version:1,note:'ok'},204);
+ assert.equal((await read()).orders.find(o=>o.id===pending.id).state,'approved');
+ await call(admin,'organization',{...profile,unit:'عملیات'},204);
+ lead=await login('leadA');
  await run(purchase);
  const lot=(await read()).lots[0].id;
  await run({type:'move',lot,to:ids.warehouse4});

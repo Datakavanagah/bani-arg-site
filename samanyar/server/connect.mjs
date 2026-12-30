@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {can} from './organization.mjs';
+import {can,contacts} from './organization.mjs';
 import {span} from './shifts.mjs';
 
 const valid=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n;
@@ -24,10 +24,10 @@ export function connect(app,db,bridge={},provider){
  const member=(u,id)=>db.prepare('SELECT m.id,m.unit,p.phone,p.email FROM members m LEFT JOIN staff_profiles p ON p.member=m.id WHERE m.org=? AND m.id=? AND m.active=1').get(u.org,id);
  const admin=u=>u.role==='ceo';
  const send=u=>u.role!=='viewer'&&can(u,'inbox','create');
- const allowed=(u,m)=>m&&(admin(u)||u.unit===m.unit);
+ const allowed=(u,m)=>m&&(admin(u)||contacts(db,u).some(p=>p.id===m.id));
  app.get('/api/connect',(req,res)=>{
   const u=res.locals.user;
-  const people=send(u)?db.prepare('SELECT m.id,m.unit,p.fullName FROM members m LEFT JOIN staff_profiles p ON p.member=m.id WHERE m.org=? AND m.active=1 AND (? OR m.unit=?) ORDER BY m.id').all(u.org,+admin(u),u.unit):[];
+  const people=send(u)?contacts(db,u).map(({id,unit,fullName})=>({id,unit,fullName})):[];
   const items=db.prepare("SELECT * FROM comm_jobs WHERE org=? AND (actor=? OR (channel='internal' AND recipient=?)) ORDER BY at DESC LIMIT 100").all(u.org,u.id,u.id);
   const drafts=db.prepare('SELECT id,body,at FROM comm_drafts WHERE org=? AND actor=? ORDER BY at DESC LIMIT 50').all(u.org,u.id);
   res.json({people,items,drafts,send:send(u),provider:provider?.id||'internal',channels:admin(u)?channels.filter(c=>typeof bridge[c]==='function'):[]});

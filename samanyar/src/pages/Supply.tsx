@@ -15,11 +15,12 @@ const names:Record<string,string>={...assetNames,sale:'فروش',saleReturn:'ب�
 type Cat={id:string;name:string;code:string;kind:string;detail:string;minimum:number;life:number};
 type Lot={method?:keyof typeof methods;acquired:number;version:number;rate?:number;start?:string;residual?:number;next?:string;sold?:number;value:number;id:string;item:string;warehouse:string;price:number;qty:number;life:number;tag:string;owner:string;months:number;book:number;ref:string};
 type Entry=Lot&{lot?:string;items?:{lot:string;amount:number}[];buyer?:string;gain?:number;title:string;number:string;type:string;state:string;amount:number;author:string;receipt:string;vendor:string;to:string;actor:string;at:number};
-export type Data={month:string;assetApprove:boolean;journals:Record<string,string>;catalog:Cat[];people:{id:string;unit:string}[];orders:Entry[];events:Entry[];lots:Lot[];manage:boolean;create:boolean;execute:boolean};
+export type Data={needsApprover:boolean;alternatives:{id:string;unit:string}[];month:string;assetApprove:boolean;journals:Record<string,string>;catalog:Cat[];people:{id:string;unit:string}[];orders:Entry[];events:Entry[];lots:Lot[];manage:boolean;create:boolean;execute:boolean};
 const fa=(v:number)=>v.toLocaleString('fa-IR');
-export function Supply({user,post}:{user:{id:string};post:(url:string,b:object)=>Promise<boolean>}){
+export function Supply({user,post,notice}:{notice?:string;user:{id:string};post:(url:string,b:object)=>Promise<boolean>}){
+ const [amount,total]=useState(0);
  const [product,setProduct]=useState(''),[source,setSource]=useState('');
- function resetOrder(){setProduct('');setSource('')}
+ function resetOrder(){total(0);setProduct('');setSource('')}
  const [selected,inspect]=useState('');
  const [data,set]=useState<Data>(),[tab,pick]=useState(location.hash==='#assets'?'اموال':'درخواست‌ها'),[kind,category]=useState('warehouse'),[type,choose]=useState('buy'),[search,query]=useState(''),[err,error]=useState(false);
  useEffect(()=>{const c=new AbortController();fetch(apiBase+'supply',{signal:c.signal,headers:{'X-Account':user.id}}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(!c.signal.aborted){set(d);error(false)}}).catch(()=>{if(!c.signal.aborted)error(true)});return ()=>c.abort()},[user]);
@@ -27,6 +28,8 @@ export function Supply({user,post}:{user:{id:string};post:(url:string,b:object)=
  if(!data)return <p>در حال دریافت اطلاعات انبار…</p>;
  const {catalog,lots,events,orders,manage,execute,create}=data;
  const staff=manage||execute;
+ const missing=['stock','warehouse','vendor'].filter(k=>!catalog.some(c=>c.kind===k||k==='stock'&&c.kind==='asset'));
+ const blocked=type==='buy'&&(missing.length>0||data.needsApprover&&!data.alternatives.length);
  const lot=staff?lots.find(l=>l.id===selected):undefined;
  const event=staff?events.find(e=>e.id===selected):undefined;
  const item=lot?.item??event?.item;
@@ -71,10 +74,15 @@ export function Supply({user,post}:{user:{id:string};post:(url:string,b:object)=
  {catalog.filter(c=>match(c.name,c.code,c.detail)).map(c=><p className="border-t py-2" key={c.id}>{names[c.kind]} · {c.code} · {c.name} · {c.detail} {c.life>0&&c.life+' ماه'}</p>)}</>}
  {tab==='ثبت درخواست'&&<>
  <select className={field} aria-label="نوع درخواست" value={type} onChange={e=>{resetOrder();choose(e.target.value)}}>{options(staff?['buy','issue','move','assign','depreciate','retire']:['buy'])}</select>
- <form key={type} className={grid} onSubmit={async e=>{e.preventDefault();const d=new FormData(e.currentTarget);if(await post('supply',{type,...Object.fromEntries(d),qty:Number(d.get('qty')),price:Number(d.get('price'))})){resetOrder();query('');pick('درخواست‌ها')}}}>
+ <form key={type} className={grid} onChange={e=>{const d=new FormData(e.currentTarget);total(Number(d.get('price'))*Number(d.get('qty')))}} onSubmit={async e=>{e.preventDefault();const d=new FormData(e.currentTarget);if(await post('supply',{type,...Object.fromEntries(d),qty:Number(d.get('qty')),price:Number(d.get('price'))})){resetOrder();query('');pick('درخواست‌ها')}}}>
  {type==='buy'?<>
+ <section className="sm:col-span-2 rounded-2xl bg-slate-400/10 p-4 space-y-3">
+ <h2 className="font-bold">درخواست خرید کالا یا دارایی</h2>
+ {!!missing.length&&<div role="status">ابتدا اطلاعات پایه را تکمیل کنید. {manage?missing.map(k=><button type="button" className="brand-text p-2" key={k} onClick={()=>{category(k);pick('اطلاعات پایه');query('')}}>+ تعریف {names[k]}</button>):'موارد لازم برای ثبت توسط مسئول انبار · '+missing.map(k=>names[k]).join('، ')}</div>}
+ {data.needsApprover&&(data.alternatives.length?<label>مدیر تأییدکننده خرید<select className={field} name="approver" required><option value="">انتخاب مدیر واحد</option>{data.alternatives.map(p=><option key={p.id} value={p.id}>{p.id} · {p.unit}</option>)}</select></label>:<p role="alert">تأییدکننده مستقلی پیدا نشد. یک مدیر واحد فعال با مجوز تأیید کارتابل لازم است.</p>)}
+ </section>
  {select('item','کالا یا دارایی',['stock','asset'])}{select('warehouse','انبار تحویل',['warehouse'])}{select('vendor','تأمین‌کننده',['vendor'])}
- <input className={field} name="price" type="number" min={asset?.life||1} max={1e11} required placeholder="فی به تومان"/>
+ <input className={field} name="price" aria-label="قیمت هر واحد به تومان" type="number" min={asset?.life||1} max={1e11} required placeholder="فی به تومان"/>
  {asset&&<label>پلاک یکتای دارایی<input key={asset.id} className={field} name="tag" required maxLength={50} pattern=".*\S.*" placeholder="شماره پلاک"/>
  <small className="block mt-1">هر پلاک برای یک دارایی است. حداقل مبلغ خرید {fa(asset.life)} تومان است.</small></label>}
  </>:<select className={field} name="lot" aria-label="رسید مبنا" required onChange={e=>setSource(e.target.value)}><option value="">انتخاب رسید مبنا</option>{active.filter(l=>type==='move'||(type==='issue'?!l.life:l.life)).map(l=><option key={l.id} value={l.id}>{name(l.item)} · {name(l.warehouse)} · {l.tag||events.find(e=>e.id===l.id)?.receipt} · مانده {l.qty}</option>)}</select>}
@@ -82,8 +90,10 @@ export function Supply({user,post}:{user:{id:string};post:(url:string,b:object)=
  {type==='move'&&select('to','انبار مقصد',['warehouse'])}
  {type==='assign'&&<select className={field} required name="owner"><option value="">تحویل‌گیرنده</option>{data.people.map(m=><option key={m.id} value={m.id}>{m.id} · {m.unit}</option>)}</select>}
  {type==='depreciate'&&<input className={field} name="ref" required pattern="14[0-9]{2}/(0[1-9]|1[0-2])" dir="ltr" placeholder="دوره مانند 1405/01"/>}
- <textarea className={field} name="note" required placeholder="شرح درخواست و مستندات" maxLength={500}/>
- <button className={btn}>ارسال به کارتابل</button></form></>}
+ <textarea className={field} name="note" required aria-label="شرح درخواست و مستندات" placeholder="شرح درخواست و مستندات" maxLength={500}/>
+ {type==='buy'&&<output className="sm:col-span-2 rounded-xl brand-soft p-3">مبلغ کل · {fa(amount)} تومان{amount>1e14&&' · بیش از سقف مجاز درخواست'}</output>}
+ {notice&&<p role="alert" className="sm:col-span-2 text-rose-500">{notice}</p>}
+ <button disabled={blocked||type==='buy'&&amount>1e14} className={btn+" disabled:opacity-40"}>ارسال به کارتابل</button></form></>}
  {(tab==='درخواست‌ها'||tab==='منتظر اجرا')&&<>
  {tab==='منتظر اجرا'&&<h2 className="font-bold">درخواست‌های تأییدشده بدون رسید · {fa(ready.length)}</h2>}
  {!orders.length&&<EmptyPanel icon="Warehouse" title="هنوز درخواستی ثبت نشده است." detail={manage?'انبار، تأمین‌کننده و کالا را در اطلاعات پایه بررسی کنید.':'وضعیت درخواست‌های خرید و تأمین شما اینجا نمایش داده می‌شود.'} action={manage?'بررسی اطلاعات پایه':create?'شروع درخواست':undefined} run={()=>{resetOrder();query('');pick(manage?'اطلاعات پایه':'ثبت درخواست')}}/>}
