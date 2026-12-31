@@ -12,7 +12,7 @@ import {Choices} from './Choices';
 import {useEffect,useState,type FormEvent} from 'react';
 import {roles,type Member} from './Workflow';
 
-type Meeting={duration?:number;id:string;title:string;day:string;time:string;place:string;agenda:string;participants:string[];manage:boolean};
+type Meeting={scribe?:string;duration?:number;id:string;title:string;day:string;time:string;place:string;agenda:string;participants:string[];manage:boolean};
 type Work={id:string;title:string;owner:string;assignee:string;deadline:string;meeting:string|null;progress:number;version:number;edit:boolean;
   history:{actor:string;at:number;progress:number;note:string}[]};
 type Task={id:string;title:string;project:string;projectTitle:string;version:number;dueDate:string;status:string};
@@ -142,6 +142,10 @@ export function Agenda({data,user,post,rights,calendarSlot,error,ceo}:{ceo:boole
       <Drawer open={!!activeMeeting} title={activeMeeting?.title??''} subtitle={activeMeeting&&[fa(activeMeeting.day),activeMeeting.time,activeMeeting.place].join(' · ')} onClose={dismiss}>
         {activeMeeting&&<div className="space-y-5 text-sm">
           <h3 className="font-bold">دستور جلسه</h3><p className="whitespace-pre-wrap break-words leading-7">{activeMeeting.agenda}</p>
+          {activeMeeting.manage&&rights.includes('meetings.edit')&&<form className="sy-box flex flex-wrap gap-3" onSubmit={e=>{e.preventDefault();void post('papers/writer',{meeting:activeMeeting.id,member:new FormData(e.currentTarget).get('member')})}}>
+            <label>دبیر صورت‌جلسه <select name="member" className={input} defaultValue={activeMeeting.scribe||''}><option value="">فقط برگزارکننده و مدیرعامل</option>{activeMeeting.participants.map(id=><option key={id} value={id}>{people.find(p=>p.id===id)?.fullName||id}</option>)}</select></label>
+            <button className={button}>ثبت دبیر</button></form>}
+          {activeMeeting.scribe===user&&<p>شما دبیر این جلسه هستید. از بخش صورت‌جلسات، ثبت صورت‌جلسه را انتخاب کنید.</p>}
           <h3 className="font-bold">شرکت‌کنندگان</h3><div className="flex flex-wrap gap-2">{activeMeeting.participants.map(id=><span key={id} className="brand-soft rounded-lg px-3 py-2">{people.find(p=>p.id===id)?.fullName||id}</span>)}</div>
           <div className="flex items-center justify-between"><h3 className="font-bold">مصوبات جلسه</h3>
           {rights.includes('meetings.create')&&activeMeeting.manage&&<button className={button} onClick={()=>{setForm(activeMeeting.id);openMeeting('')}}>+ ثبت مصوبه</button>}</div>

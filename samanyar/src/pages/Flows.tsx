@@ -8,6 +8,8 @@ import { createPortal } from 'react-dom';
 import type { Data } from './Workflow';
 import {applies} from '../flowRules.mjs';
 import {Choices} from './Choices';
+import {BellRing,Clock3,Route as RouteIcon} from 'lucide-react';
+import './tracking.css';
 
 const step = () => ({
   condition: undefined as undefined | {index:number;op:string;value:string},
@@ -48,6 +50,7 @@ type RecordItem = Route & {
   index: number;
   due: number;
   stageStarted?: number;
+  reminder?:{sent:number;next:number}|null;
   actionable: boolean;
   delegates?:string[];
  registry?:{classification:string;reference:string;folder:string;letterDate:string;cc:string[]};copied:boolean;filed:boolean;receipts:{member:string;at:number}[];
@@ -80,7 +83,7 @@ const box =
 const field = 'max-w-full rounded-xl border border-slate-300 px-3 py-2 bg-transparent min-w-0 dark:border-slate-600';
 const primary = 'rounded-xl brand-btn px-4 py-2 text-white font-semibold hover:bg-indigo-700';
 const grid = 'grid gap-3 sm:grid-cols-2';
-const date = (v: number) => new Date(v).toLocaleString('fa-IR');
+const date = (v: number) => new Date(v).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',dateStyle:'short',timeStyle:'short'});
 const labels: Record<string, string> = {
   waiting: 'در گردش',
   approved: 'تأیید نهایی',
@@ -239,6 +242,45 @@ function FlowMonitor({rows,visit}:{rows:RecordItem[];visit:(id:string)=>void}) {
   </section>
 }
 
+function Tracking({r,actor,data,post,now}:Pick<Props,'actor'|'data'|'post'>&{r:RecordItem;now:number}){
+  const [sending,setSending]=useState(false);
+  const [error,fail]=useState(false);
+  const s=r.steps[r.index];
+  if(r.state==='returned')return <section className="sy-track">
+    <b>بازگشت برای اصلاح · {actor===r.author?'نوبت شماست':r.author}</b>
+    <p>{r.log.at(-1)?.note}</p>
+    {actor===r.author&&<small>متن را در فرم پایین اصلاح کنید و دوباره بفرستید.</small>}
+  </section>;
+  if(!s||r.state!=='waiting')return null;
+  const name=(id:string)=>data.users.find(m=>m.id===id)?.fullName||id;
+  const target=s.target==='parallel'?s.members.filter(id=>!r.votes?.includes(id)).map(name).join('، '):
+    s.target==='ceo'?'مدیرعامل':s.target==='person'?name(s.person):
+    'مدیر واحد '+(data.nodes?.find(n=>n.id===s.node)?.name||(s.target==='own'?r.unit:'تعیین‌شده'));
+  const cooldown=r.reminder&&r.reminder.next>now;
+  async function remind(){
+    setSending(true);
+    try{fail(!await post('flows/'+r.id+'/remind',{version:r.version}))}
+    finally{setSending(false)}
+  }
+  return <section className="sy-track" aria-label="پیگیری مکاتبه">
+    <header><RouteIcon size={18}/>مرحله {count(r.index+1)} از {count(r.steps.length)} · {s.label}</header>
+    <div aria-hidden="true">{r.steps.map((step,i)=><i key={i} data-state={i<r.index?'past':i===r.index?'now':'next'}/>)}</div>
+    <p>در انتظار {s.signed?'امضای':'بررسی'} <b>{target}</b></p>
+    {r.actionable&&<p className="brand-text">نوبت شماست. پس از مطالعه، تصمیم خود را پایین همین صفحه ثبت کنید.</p>}
+    {r.blocked&&<p role="alert">مسئول فعال برای این مرحله وجود ندارد. ارجاع پرونده را بررسی کنید.</p>}
+    {!!r.due&&<p data-late={r.due<now}><Clock3 size={15}/> {duration(Math.abs(r.due-now))} {r.due<now?'تأخیر':'تا مهلت'} · {date(r.due)}</p>}
+    {r.reminder&&<small>آخرین پیگیری فرستنده · {date(r.reminder.sent)}</small>}
+    {actor===r.author&&<footer>
+      {cooldown?<span>پیگیری بعدی از {date(r.reminder!.next)}</span>:
+        <><button className={primary} type="button" onClick={remind} disabled={sending}><BellRing size={16}/>{sending?'در حال ثبت…':'ارسال یادآوری'}</button>
+        <small>اعلان داخلی برای مسئول این مرحله، هر ۲۴ ساعت یک بار</small></>}
+      {error&&!cooldown&&<p role="alert">یادآوری ثبت نشد. وضعیت پرونده و مسئول مرحله را بررسی کنید.</p>}
+    </footer>}
+  </section>
+}
+
+const normalize=(s:string)=>s.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s‌]/g,'').toLowerCase();
+
 export function Flows({ data, actor, role, rights, post }: Props) {
   const { forms, cases: rows } = data.flows ?? { forms: [], cases: [] };
   const live = forms.filter((f) => f.enabled);
@@ -274,10 +316,15 @@ export function Flows({ data, actor, role, rights, post }: Props) {
         </option>
       ));
   const mine = (r: RecordItem) => r.actionable || (r.state === 'returned' && actor === r.author);
-  const late = (r: RecordItem) => !!r.due && r.due < Date.now();
+  const [now,tick]=useState(Date.now);
+  useEffect(()=>{const timer=setInterval(()=>tick(Date.now()),30000);return ()=>clearInterval(timer)},[]);
+  const late = (r: RecordItem) => r.state==='waiting'&&!!r.due && r.due < now;
+  const soon=(r:RecordItem)=>r.state==='waiting'&&r.due>=now&&r.due<=now+86400000;
+  const following=(r:RecordItem)=>r.author===actor&&r.state==='waiting';
+  const key=normalize(query);
   const items = rows.filter(
     (r) =>
-      (filter === 'همه'||filter==='رونوشت‌ها'&&r.copied||filter==='بایگانی'&&r.filed||filter===r.category||filter===r.registry?.classification ||
+      (filter === 'همه'||filter==='در انتظار پاسخ'&&following(r)||filter==='تا ۲۴ ساعت'&&soon(r)||filter==='رونوشت‌ها'&&r.copied||filter==='بایگانی'&&r.filed||filter===r.category||filter===r.registry?.classification ||
         (filter === 'برای اقدام'
           ? mine(r)
           : filter === 'معوق'
@@ -285,7 +332,7 @@ export function Flows({ data, actor, role, rights, post }: Props) {
             : filter === 'ثبت من'
               ? r.author === actor
               : labels[r.state] === filter)) &&
-      [r.registry?.folder,r.registry?.reference,r.registry?.letterDate,r.title, r.number, r.party, r.author, r.name, r.category].join(' ').includes(query.trim()),
+      normalize([r.registry?.folder,r.registry?.reference,r.registry?.letterDate,r.title, r.number, r.party, r.author, r.name, r.category,r.steps[r.index]?.label].join(' ')).includes(key),
   );
   const r = items.find((v) => v.id === selected);
   const docs = data.docs?.filter((d) => d.owner === actor);
@@ -739,7 +786,7 @@ export function Flows({ data, actor, role, rights, post }: Props) {
       )}
       {!!rows.length && (
         <>
-          <Choices value={filter} onChange={filterBy} items={[['همه','همه',rows.length],['برای اقدام','اقدام من',rows.filter(mine).length],['معوق','معوق',rows.filter(late).length],['ثبت من','ارسالی من',rows.filter(r=>r.author===actor).length]]}/>
+          <Choices value={filter} onChange={filterBy} items={[['همه','همه',rows.length],['برای اقدام','اقدام من',rows.filter(mine).length],['معوق','معوق',rows.filter(late).length],['در انتظار پاسخ','در انتظار پاسخ',rows.filter(following).length],['تا ۲۴ ساعت','تا ۲۴ ساعت',rows.filter(soon).length],['ثبت من','ارسالی من',rows.filter(r=>r.author===actor).length]]}/>
           <div className={grid}>
             <input
               className={field}
@@ -748,7 +795,7 @@ export function Flows({ data, actor, role, rights, post }: Props) {
               onChange={(e) => search(e.target.value)}
             />
             <select aria-label="فیلتر کارتابل" className={field} value={filter} onChange={(e) => filterBy(e.target.value)}>
-              {options(['همه', 'برای اقدام', 'معوق', 'ثبت من','رونوشت‌ها','بایگانی','نامه داخلی','نامه وارده','نامه صادره','عادی','محرمانه','خیلی محرمانه', ...Object.values(labels)])}
+              {options(['همه', 'برای اقدام', 'معوق','در انتظار پاسخ','تا ۲۴ ساعت', 'ثبت من','رونوشت‌ها','بایگانی','نامه داخلی','نامه وارده','نامه صادره','عادی','محرمانه','خیلی محرمانه', ...Object.values(labels)])}
             </select>
           </div>
           {items.length === 0 && <p>موردی پیدا نشد.</p>}
@@ -786,6 +833,7 @@ export function Flows({ data, actor, role, rights, post }: Props) {
               {r === item && (
                 <Drawer open title={r.title} subtitle={r.number+' · '+labels[r.state]} onClose={()=>open('')}>
                 <article className="space-y-3 break-words text-sm">
+                  <Tracking key={r.id+':'+r.index} {...{r,actor,data,post,now}}/>
                   <Letter r={r} />
                   {r.copied&&!r.receipts.length&&<button className={field} onClick={()=>post('registry/'+r.id,{action:'receipt'})}>تأیید دریافت رونوشت</button>}
  {r.receipts.map(n=><p key={n.member}>دریافت توسط {n.member} · {date(n.at)}</p>)}

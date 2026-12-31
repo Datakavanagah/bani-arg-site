@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpLeft, ChevronLeft, Check, SlidersHorizontal, CalendarDays, FolderKanban, Inbox, Files, ChartColumn, Wallet, Landmark, LayoutDashboard, Compass } from 'lucide-react';
+import { ArrowUpLeft, ChevronLeft, Check, SlidersHorizontal, CalendarDays, FolderKanban, Inbox, Files, ChartColumn, Wallet, Landmark, LayoutDashboard, Compass, Boxes, MessagesSquare, Users, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SIDEBAR_NAVIGATION } from '../data/navigation';
 import { Modal } from '../components/ui/Modal';
@@ -18,11 +18,11 @@ const profiles = {
   viewer: ['پروژه‌های راهبردی', '#384e92', 'reports projects documents meetings'],
 } satisfies Record<UserRole, string[]>;
 
-const icons = {projects:FolderKanban, meetings:CalendarDays, inbox:Inbox, documents:Files,
+const icons = {supply:Boxes,connect:MessagesSquare,hr:Users,users:ShieldCheck,projects:FolderKanban, meetings:CalendarDays, inbox:Inbox, documents:Files,
   reports:ChartColumn, 'fin-acc':Wallet, 'fin-treasury':Landmark, ceo:LayoutDashboard};
 type Row = { title:string; detail:string; path:string; value:string; progress?:number };
 
-export type DeskModel={id:string;org:string;role:UserRole;roleTitle:string;rows:Row[];title:string;
+export type DeskModel={displayName?:string;id:string;org:string;role:UserRole;roleTitle:string;rows:Row[];title:string;
   links:{id:string;label:string;path:string}[];today:{id:string;title:string;time:string}[]};
 export function DeskPage({central}:{central?:DeskModel}) {
   const {currentRole, currentUserName, settings} = useApp();
@@ -82,7 +82,8 @@ function Workspace({storage,central}:{storage:string;central?:DeskModel}) {
         {Array.from({length:24},(_,i)=><path key={i} d={`M-20 ${35+i*8} C120 ${320-i*11} 200 ${-155+i*9} 490 ${115+i*8}`} stroke="white" strokeOpacity=".44"/>)}
       </svg>
       <p className="flex flex-wrap items-center gap-2 text-xs text-white/85"><CalendarDays size={16}/>{date}</p>
-      <h1 className="mt-4 text-xl font-black sm:text-2xl">سلام، {central?.id ?? currentUserName}</h1>
+      {central&&<Link className="sy-layout-link" to="/settings#team-settings" aria-label="چیدمان میز کار"><LayoutDashboard size={16}/><span>چیدمان میز کار</span></Link>}
+      <h1 className="mt-4 text-xl font-black sm:text-2xl">سلام، <bdi>{central?.displayName || central?.id || currentUserName}</bdi></h1>
       <p className="mt-2 text-sm text-white/90">میز کار {central?.roleTitle ?? currentRoleDef.title}</p>
     </section>
     <section>
@@ -94,9 +95,9 @@ function Workspace({storage,central}:{storage:string;central?:DeskModel}) {
         {pins.map(id=>{
           const link=links.find(l=>l.id===id);
           const Icon=icons[id as keyof typeof icons] || Compass;
-          return link && <Link key={id} to={link.path} className="group flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-bold transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-[#0F1526]">
-            <span className="rounded-xl p-2.5 text-white" style={{background:color}}><Icon size={18}/></span>
-            {link.label}<ArrowUpLeft className="mr-auto hidden text-slate-400 group-hover:text-indigo-500 sm:block" size={16}/>
+          return link && <Link key={id} to={link.path} className="sy-shortcut group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-bold transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-[#0F1526]">
+            <span className="rounded-xl p-2.5 text-white" style={{color}}><Icon size={21}/></span>
+            <span>{link.label}</span><ArrowUpLeft className="mr-auto hidden text-slate-400 group-hover:text-indigo-500 sm:block" size={16}/>
           </Link>
         })}
       </div>
@@ -104,7 +105,7 @@ function Workspace({storage,central}:{storage:string;central?:DeskModel}) {
     <div className="grid items-start gap-5 xl:grid-cols-3">
       <Card className="xl:col-span-2">
         <h2 className="mb-2 flex items-center gap-3 font-bold">{title}<span className="rounded-lg bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800">{fa(rows.length)}</span></h2>
-        {!rows.length && <p className="py-8 text-sm text-slate-500 dark:text-slate-300">موردی برای پیگیری وجود ندارد.</p>}
+        {!rows.length && <p className="sy-empty text-sm"><Check size={18}/>موردی برای پیگیری وجود ندارد.</p>}
         {(expanded?rows:rows.slice(0,4)).map((r,i)=><Link key={r.path+i} to={r.path} className="flex items-center gap-3 border-b border-slate-100 py-4 last:border-none hover:text-indigo-500 dark:border-slate-800">
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-bold leading-6">{r.title}</h3>
@@ -117,7 +118,7 @@ function Workspace({storage,central}:{storage:string;central?:DeskModel}) {
       </Card>
       <Card>
         {allowed('meetings') ? <>
-          <h2 className="mb-4 font-bold">جلسات امروز</h2>
+          <h2 className="mb-4 font-bold flex items-center gap-2"><CalendarDays size={18} className="brand-text"/>جلسات امروز</h2>
           {today.map(m=><Link className="mb-5 block border-r-2 pr-3" style={{borderColor:color}} key={m.id} to="/meetings">
             <span className="text-xs text-slate-500 dark:text-slate-300">{m.time}</span>
             <p className="mt-1 text-sm font-semibold leading-6">{m.title}</p>

@@ -1,4 +1,5 @@
 import {ActivityLog,Handover} from './Continuity';
+import {ActionQueue} from './ActionQueue';
 import {Find} from './Interior';
 import {Permissions,unitLabel} from './Permissions';
 import {Security,Health} from './Security';
@@ -16,7 +17,7 @@ type Event={actor:string;action:string;target:string;at:number};
 type Ticket={id:string;title:string;body:string;author:string;stage:string;unit:string;history:{actor:string;at:number;stage:string;note?:string}[]};
 export type Member={contactUnits?:string[];personal?:string[]|null;roles?:string[];fullName?:string;position?:string;phone?:string;email?:string;id:string;unit:string;role:string;active:number};
 import {Flows,type FlowData} from './Flows';
-export type Data=Partial<Structure>&{users:Member[];events:Event[];flows?:FlowData;docs?:{id:string;title:string;owner:string}[];tickets:Ticket[]};
+export type Data=Partial<Structure>&{users:Member[];events:Event[];flows?:FlowData;docs?:{id:string;title:string;owner:string;lifecycle?:import('./Lifecycle').State}[];tickets:Ticket[]};
 const input='rounded-xl border border-slate-300 px-3 py-2.5 bg-transparent min-w-0 dark:border-slate-600';
 const btn='rounded-xl brand-btn px-4 py-2.5 text-white font-semibold hover:bg-indigo-700';
 const card='rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900 dark:border-slate-700 space-y-4';
@@ -96,6 +97,7 @@ export function Workflow({tab,data,role,post,actor,acting,rights}:{actor:string;
   const canSubmit=rights.includes('inbox.create')&&['expert','project_manager'].includes(role);
   const actionable=(t:Ticket)=>rights.includes('inbox.approve')&&((role==='unit_manager'||acting)&&t.author!==actor&&t.stage==='review'||role==='ceo'&&t.stage==='final');
   return <div className="mx-auto max-w-4xl space-y-4 text-sm">
+    <ActionQueue {...{actor,data,actionable}}/>
     {acting&&<p className="rounded-xl bg-indigo-50 text-indigo-800 p-3">جانشینی موقت بررسی درخواست‌های این واحد فعال است.</p>}
     {role!=='viewer'&&rights.includes('inbox.create')&&<Support actor={actor} post={post}/>}
     <Flows {...{data,role,rights,actor,post}}/>

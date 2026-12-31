@@ -2,8 +2,8 @@ import {Papers} from './Papers';
 import {Metrics,Find} from './Interior';
 import {Module} from './Module';
 import {useEffect,useState} from 'react';
-import {Link} from 'react-router-dom';
-import {Mail,RefreshCw,Wifi,WifiOff} from 'lucide-react';
+import {Link,useLocation} from 'react-router-dom';
+import {PenLine,FileSignature,Mail,RefreshCw,Wifi,WifiOff} from 'lucide-react';
 import {apiBase} from '../environment';
 
 const names:Record<string,string>={internal:'پیام داخلی',email:'ایمیل',sms:'پیامک',attendance:'دستگاه تردد',accounting:'حسابداری دمو',webhook:'وب‌سرویس سازمان'};
@@ -14,6 +14,8 @@ const card='rounded-2xl border border-slate-200 bg-white p-4 space-y-3 dark:bord
 const field='w-full min-w-0 rounded-xl border border-slate-200 bg-transparent p-3 dark:border-slate-700 dark:bg-slate-900';
 const btn='brand-btn rounded-xl px-4 py-2 text-white disabled:opacity-50';
 export function Connect({actor,admin}:{actor:string;admin:boolean}){
+ const {hash}=useLocation();
+ const reports=hash==='#reports'||hash.startsWith('#paper-');
  const [feed,set]=useState<Feed>(),[error,warn]=useState(''),[busy,lock]=useState(false),[body,text]=useState(''),[channel,choose]=useState('internal'),[tab,show]=useState('in'),[online,status]=useState(navigator.onLine);
  const key=apiBase+'drafts/'+actor;
  const [pending,queue]=useState<Draft[]>(()=>{
@@ -58,7 +60,7 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
  }
  const [query,search]=useState(''),[unread,onlyUnread]=useState(false)
  const [reply,respond]=useState<{actor:string;body:string}>();
- useEffect(()=>{if(feed&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'center'})},[!!feed]);
+ useEffect(()=>{if(feed&&hash&&!reports)document.getElementById(hash.slice(1))?.scrollIntoView({block:'center'})},[!!feed,hash]);
  const incoming=feed?.items.filter(t=>t.channel==='internal'&&t.recipient===actor)??[]
  const rows=feed?.items.filter(t=>!unread||tab!=='in'||!t.seen).filter(t=>[t.body,t.actor,t.recipient].join(' ').includes(query.trim())).filter(t=>tab==='in'?t.channel==='internal'&&t.recipient===actor:t.actor===actor)??[];
  return <div className="space-y-4 text-sm">
@@ -66,7 +68,12 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
   <span>{online?<Wifi className="inline text-teal-500"/>:<WifiOff className="inline text-amber-500"/>} {online?'شبکه فعال':'آفلاین'}</span>
   <button disabled={busy} onClick={()=>sync()}><RefreshCw className="inline" size={15}/> همگام‌سازی</button>
  </Module>
- <Papers actor={actor} people={feed?.people} send={feed?.send}/>
+ <nav className="sy-switch" aria-label="نوع ارتباط">
+  <Link to="#messages" aria-current={!reports?'page':undefined}><Mail size={17}/> پیام‌ها</Link>
+  <Link to="#reports" aria-current={reports?'page':undefined}><FileSignature size={17}/> گزارش و صورت‌جلسه</Link>
+ </nav>
+ <div hidden={!reports}><Papers actor={actor} people={feed?.people} send={feed?.send}/></div>
+ <div hidden={reports} className="space-y-4 sy-messages">
  {feed&&<Metrics items={[
  ['Mail','دریافتی',incoming.length,()=>{show('in');search('');onlyUnread(false)}],
  ['Inbox','خوانده‌نشده',incoming.filter(t=>!t.seen).length,()=>{show('in');search('');onlyUnread(true)}],
@@ -99,6 +106,7 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
  <details className={card}><summary className="cursor-pointer">نصب روی دستگاه</summary><p>در مرورگر متصل به نشانی امن شرکت از منوی مرورگر «نصب برنامه» یا «افزودن به صفحه اصلی» را بزنید. هنگام قطع شبکه، برای ثبت پیش‌نویس همین صفحه را باز نگه دارید.</p></details>
  </div>
  <section className={card+' min-w-0'}>
+ <button type="button" className="brand-text lg:hidden flex items-center gap-2 font-bold" onClick={()=>document.getElementById('message-compose')?.focus()}><PenLine size={16}/>{feed?.send?'نوشتن پیام':'یادداشت شخصی'}</button>
  <div className="sy-tabs flex flex-wrap gap-2">{[['in','دریافتی'],['out','ارسالی'],['draft','پیش‌نویس‌ها']].map(([k,l])=><button key={k} onClick={()=>{show(k);search('');onlyUnread(false)}} aria-pressed={tab===k} className={tab===k?btn:'px-3'}>{l}</button>)}</div>
  {tab==='draft'?<>
  {pending.map(d=><p key={d.id} className="break-words">در انتظار اتصال · {d.body}</p>)}
@@ -116,5 +124,5 @@ export function Connect({actor,admin}:{actor:string;admin:boolean}){
  <button className={btn} disabled={busy||!feed?.channels.includes(t.channel)} onClick={()=>{if(confirm('ارسال به درگاه '+names[t.channel]+' تأیید می‌شود؟'))run({action:'dispatch',id:t.id})}}>ارسال به درگاه</button>
  <button disabled={busy} onClick={()=>run({action:'cancel',id:t.id})}>لغو صف</button></div>}
  </article>)}</>}
- </section></div></div>
+ </section></div></div></div>
 }

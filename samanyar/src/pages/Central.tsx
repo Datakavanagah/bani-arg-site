@@ -1,15 +1,16 @@
 import './refine.css';
+import './workspace.css';
 import {Security} from './Security';
 import {GuideIndex} from './Interior';
 import {briefing} from './Briefing';
 import {PushControl} from './PushControl';
 import {WebApp} from './WebApp';
 import './preferences.css';
-import {CompanyProfile} from './CompanyProfile';
+
 import {Studio,Tiles,FormReport,dashboard,type StudioEntry} from './Studio';
 import {Mobile} from './Mobile';
 import {Copilot} from './Copilot';
-import {Connect} from './Connect';
+
 import {Intelligence,insight,lookup} from './Intelligence';
 import {Queue} from './Coordination';
 import {CentralTopbar} from '../showcase/components/layout/Topbar';
@@ -19,7 +20,7 @@ import {TableDisplay} from '../components/ui/DataTable';
 import {Palette,Compass,HelpCircle,UserRound,KeyRound,ChevronDown,Eye,EyeOff,FileText,FolderKanban} from 'lucide-react';
 import {apiBase,sampleMode} from '../environment';
 import {Notices,type Feed} from './Notices';
-import {Office,officeLinks,answer,type OfficeData} from './Office';
+import {officeLinks,answer,type OfficeData} from './Office';
 import {SmartAssistantDrawer} from '../components/assistant/SmartAssistantDrawer';
 import {Bot} from 'lucide-react';
 import {Agenda,emptySchedule,type Schedule} from './Agenda';
@@ -30,14 +31,19 @@ import {Menu, Moon, Sun, LogOut, RefreshCw, Search, BookOpen} from 'lucide-react
 import {WorkspaceSidebar} from '../showcase/components/layout/Sidebar';
 import {UserAvatar} from '../showcase/components/ui/UserAvatar';
 import {SIDEBAR_STYLES,ACCENT_PALETTES} from '../showcase/utils/theme';
-import {DeskPage,type DeskModel} from './DeskPage';
+import type {DeskModel} from './DeskPage';
 import {LoginPage} from './LoginPage';
 import type {NavItem} from '../data/navigation';
 import {useApp} from '../context/AppContext';
 import type {Project} from '../types';
 
+const Connect=lazy(()=>import('./Connect').then(m=>({default:m.Connect})));
+const CompanyProfile=lazy(()=>import('./CompanyProfile').then(m=>({default:m.CompanyProfile})));
+const DeskPage=lazy(()=>import('./DeskPage').then(m=>({default:m.DeskPage})));
 const Supply=lazy(()=>import('./Supply').then(m=>({default:m.Supply})));
 const Personnel=lazy(()=>import('./Personnel').then(m=>({default:m.Personnel})));
+const ReportsHub=lazy(()=>import('./ReportsHub'));
+const Management=lazy(()=>import('./ManagementHome'));
 const CEODashboardPage=lazy(()=>import('./CEODashboardPage').then(m=>({default:m.CEODashboardPage})));
 const Organization=lazy(()=>import('./Organization').then(m=>({default:m.Organization})));
 const DocumentsPage=lazy(()=>import('./DocumentsPage').then(m=>({default:m.DocumentsPage})));
@@ -248,13 +254,13 @@ export function Central(){
       const fields=Object.fromEntries(new FormData(e.currentTarget));
       void run(async()=>{try{await request('login','POST',fields)}catch(e){if(e===428||e===422)challenge(true);throw e}challenge(false);await load()},true);
     }}>
-      <p className="text-xs font-bold text-indigo-500">ورود یکپارچه سازمانی</p>
+      <p className="sy-auth-tag text-xs font-bold"><KeyRound size={15}/> ورود یکپارچه سازمانی</p>
       <h1 className="text-xl font-black">ورود به سامانه سامان‌یار</h1>
       <p className="text-sm leading-6 text-slate-500 dark:text-slate-300">با حساب مرکزی خود وارد شوید تا میز کار و بخش‌های مجازتان را ببینید.</p>
       {alert}{message&&<p>{message}</p>}
       <label className="block text-sm">نام کاربری<input dir="ltr" autoComplete="username" required name="username" className="mt-2 w-full rounded-xl border border-slate-300 p-3"/></label>
       <label className="block text-sm">رمز عبور<span className="relative block"><input dir="ltr" autoComplete="current-password" required type={reveal?"text":"password"} name="password" className="mt-2 w-full rounded-xl border border-slate-300 p-3 pr-12"/><button type="button" aria-label="نمایش رمز" aria-pressed={reveal} className="absolute right-3 top-6" onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff size={17}/>:<Eye size={17}/>}</button></span></label>
-      {second&&<label className="block text-sm">کد دومرحله‌ای یا بازیابی<input autoFocus autoComplete="one-time-code" name="token" dir="ltr" className="mt-2 w-full rounded-xl border p-3" maxLength={20}/></label>}
+      {second&&<label className="block text-sm">کد دومرحله‌ای یا بازیابی<input autoFocus autoComplete="one-time-code" name="token" required dir="ltr" className="mt-2 w-full rounded-xl border p-3" maxLength={20}/></label>}
       <button disabled={busy} className="w-full rounded-xl brand-btn p-3 font-semibold">{busy?'در حال بررسی…':'ورود به سامانه'}</button>
       
     </form>}/>;
@@ -278,7 +284,7 @@ export function Central(){
     ...projects.map(p=>({title:p.title,detail:p.status,value:p.progress+'٪',progress:p.progress,path:'/projects/'+p.id}))
   ];
   const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'}).format(new Date());
-  const desk:DeskModel={id:user.id,role:user.role,org:user.name,roleTitle:roles[user.role]+' · '+user.unit,
+  const desk:DeskModel={displayName:user.fullName,id:user.id,role:user.role,org:user.name,roleTitle:roles[user.role]+' · '+user.unit,
     title:'کارهای من و پروژه‌ها',links:items,rows,today:schedule.meetings.filter(m=>m.day===day)};
   const subItems=items.flatMap(i=>i.subItems??[]);
   const destinations=new Map(subItems.map(i=>[i.path,i.label]));
@@ -417,13 +423,13 @@ export function Central(){
               </div>
             </section>}/>)}
             <Route path="/central/*" element={<Navigate to={legacy||'/desk'} replace/>}/>
-            {can('ceo')&&<><Route path="/ceo" element={<><Intelligence compact model={model} post={post}/><CEODashboardPage model={model}/></>}/><Route path="/ceo/details" element={<Executive model={model}/>}/></>}
+            {can('ceo')&&<><Route path="/ceo" element={<Management model={model}><Intelligence compact model={model} post={post}/><CEODashboardPage model={model}/></Management>}/><Route path="/ceo/details" element={<Executive model={model}/>}/></>}
             {['/','/login'].map(path=><Route key={path} path={path} element={<Navigate to={'/'+layout.start} replace/>}/>)}
             {can('supply')&&<Route path="/supply" element={<fieldset disabled={busy}><Supply notice={error} key={user.id} user={user} post={post}/></fieldset>}/>}
             {can('hr')&&<Route path="/hr" element={<fieldset disabled={busy}><Personnel key={user.id} user={user} post={post}/></fieldset>}/>}
             <Route path="/organization" element={<fieldset disabled={busy} className="min-w-0"><Organization key={location.search} projects={projects} items={items} user={user} data={data} post={post}/></fieldset>}/>
             <Route path="/connect" element={<Connect key={user.id} actor={user.id} admin={user.role==='ceo'}/>}/>
-            <Route path="/desk" element={<><Link className="brand-text inline-block py-3 text-sm" to="/settings#team-settings">ویرایش چیدمان میز کار ←</Link><Tiles layout={layout} counts={{projects:projects.length,meetings:desk.today.length,work:schedule.work.filter(w=>w.assignee===user.id&&w.progress<100).length,inbox:pending.length,documents:office.documents.length,notices:feed?.items.filter(x=>!x.read&&(!x.until||x.until<=Date.now())).length??0}}/><DeskPage central={desk}/></>}/>
+            <Route path="/desk" element={<><Tiles layout={layout} counts={{projects:projects.length,meetings:desk.today.length,work:schedule.work.filter(w=>w.assignee===user.id&&w.progress<100).length,inbox:pending.length,documents:office.documents.length,notices:feed?.items.filter(x=>!x.read&&(!x.until||x.until<=Date.now())).length??0}}/><DeskPage central={desk}/></>}/>
             {can('documents')&&<Route path="/documents" element={<DocumentsPage key={location.search+office.documents.some(d=>d.id===new URLSearchParams(location.search).get("open"))} remote={{people:data.people??[],provider:office.provider,documentControl:office.documentControl,folders:office.folders??[],rights:user.rights,documents:office.documents,id:user.id,viewer:user.role==='viewer'||!user.rights.includes('documents.create'),post,error,busy,
               download:(id,name)=>run(async()=>{
                 const res=await fetch(apiBase+'documents/'+id,{headers:{'X-Account':user.id}});
@@ -431,7 +437,7 @@ export function Central(){
                 const a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());a.download=name;a.click();
                 setTimeout(()=>URL.revokeObjectURL(a.href),30000);
               })}}/>}/>}
-            {items.filter(i=>i.section==='deputy'||i.id==='reports').map(i=><Route key={i.id} path={i.path+'/*'} element={<fieldset disabled={busy} className="min-w-0">{i.section==='deputy'?<Department key={location.pathname+location.search} model={model} item={i} post={post} busy={busy} error={error}/>:<Office model={model} post={post} tools={<>{!sampleMode&&data.flows&&<FormReport entries={user.studio??[]} flows={data.flows} post={post}/>}<Intelligence model={model} post={post}/></>}/>}</fieldset>}/>)}
+            {items.filter(i=>i.section==='deputy'||i.id==='reports').map(i=><Route key={i.id} path={i.path+'/*'} element={<fieldset disabled={busy} className="min-w-0">{i.section==='deputy'?<Department key={location.pathname+location.search} model={model} item={i} post={post} busy={busy} error={error}/>:<ReportsHub model={model} forms={!sampleMode&&data.flows?<FormReport entries={user.studio??[]} flows={data.flows} post={post}/>:null}><Intelligence model={model} post={post}/></ReportsHub>}</fieldset>}/>)}
             {can('projects')&&<><Route path="/projects" element={<ProjectsPage initialToggle={!sampleMode&&location.pathname==="/projects"&&<button className="brand-soft rounded-xl px-3 py-2 text-xs" onClick={()=>{const k="legacy-projects:"+user.id;sessionStorage.setItem(k,sessionStorage.getItem(k)==="1"?"0":"1");void run(load)}}>{sessionStorage.getItem("legacy-projects:"+user.id)==="1"?"پنهان کردن پروژه‌های اولیه":"نمایش پروژه‌های اولیه"}</button>}/>}/><Route path="/projects/:id" element={<ProjectDetailPage/>}/></>}
             {can('meetings')&&<Route path="/meetings" element={<fieldset disabled={busy} className="min-w-0"><Agenda ceo={user.role==='ceo'} error={error} calendarSlot={<Queue model={model}/>} rights={user.rights} key={location.hash} data={{...schedule,deadlines}} user={user.id} post={post}/></fieldset>}/>}
             {items.filter(i=>['users','password','inbox'].includes(i.id)).map(i=><Route key={i.id} path={i.path} element={

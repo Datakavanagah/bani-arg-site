@@ -38,7 +38,7 @@ export function agenda(app,db){
     const people=manager(u)?directory(db,u):[];
     const meetings=db.prepare(`SELECT * FROM meetings WHERE org=? AND
       (?='ceo' OR EXISTS(SELECT 1 FROM json_each(participants) WHERE value=?)) ORDER BY day,time`)
-      .all(u.org,u.role,u.id).map(m=>({...m,participants:JSON.parse(m.participants),manage:canManage(u,m)}));
+      .all(u.org,u.role,u.id).map(m=>({...m,scribe:db.prepare('SELECT member FROM minute_writers WHERE meeting=?').get(m.id)?.member,participants:JSON.parse(m.participants),manage:canManage(u,m)}));
     const work=db.prepare(`SELECT * FROM work WHERE org=? AND id NOT IN (SELECT id FROM archived_work) AND
       (?='ceo' OR owner=? OR assignee=? OR meeting IN
       (SELECT id FROM meetings WHERE org=? AND EXISTS(SELECT 1 FROM json_each(participants) WHERE value=?)))

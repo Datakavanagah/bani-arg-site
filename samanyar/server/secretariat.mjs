@@ -76,6 +76,22 @@ export function secretariat(app,db,{audit,atomic,visible,targets,get}){
  });
  const levelsAllowed=['فوری','عادی','اطلاع‌رسانی'];
  const preferences=u=>JSON.parse(db.prepare('SELECT config FROM notice_settings WHERE member=?').get(u.id)?.config||'null')??{from:'',to:'',minutes:15,levels:levelsAllowed};
+ // Keep a reminder separate from the signed case and its optimistic version.
+ db.exec(`CREATE TABLE IF NOT EXISTS flow_reminders(
+   org TEXT NOT NULL, flow TEXT NOT NULL, stage TEXT NOT NULL, sent INTEGER NOT NULL,
+   PRIMARY KEY(org,flow)
+ ) STRICT`);
+ const readReminder=db.prepare('SELECT sent FROM flow_reminders WHERE org=? AND flow=? AND stage=?');
+ const stage=f=>JSON.stringify([f.index,f.stageStarted,f.due,f.steps[f.index]]);
+ function reminder(org,f){
+   if(f.state!=='waiting')return null;
+   const sent=readReminder.get(org,f.id,stage(f))?.sent;
+   return sent?{sent,next:sent+day}:null;
+ }
+ function remind(org,f){
+   db.prepare('INSERT OR REPLACE INTO flow_reminders(org,flow,stage,sent) VALUES(?,?,?,?)')
+     .run(org,f.id,stage(f),Date.now());
+ }
  function list(u){
    const now=Date.now();
    const notices=db.prepare(`SELECT b.id,b.body,b.at,b.author,p.level FROM bulletins b LEFT JOIN notice_level p ON p.id=b.id LEFT JOIN org_nodes n ON b.node=n.id AND b.org=n.org
@@ -86,9 +102,13 @@ export function secretariat(app,db,{audit,atomic,visible,targets,get}){
      if(!visible(u,f))continue;
      const last=f.log.at(-1),isCopy=copy(u,f);
      if(!isCopy&&f.author!==u.id&&!targets(u,f)&&!(u.role==='ceo'&&f.notice))continue;
+     const title=f.registry&&f.registry.classification!=='عادی'?'مکاتبه محرمانه':f.title;
+     const follow=targets(u,f)&&reminder(u.org,f);
+     if(follow)notices.push({id:'follow-'+f.id+'-'+follow.sent,letter:f.id,
+       level:f.priority==='فوری'?'فوری':'عادی',at:follow.sent,
+       body:'پیگیری فرستنده · '+f.number+' · '+title+(f.steps[f.index].signed?' · نیازمند امضای شما':'')});
      if(!isCopy&&last.actor===u.id)continue;
      const label=isCopy?'رونوشت جدید':targets(u,f)&&f.steps?.[f.index]?.signed?'نیازمند امضای شما':targets(u,f)?f.notice||'برای اقدام':last.action;
-     const title=f.registry&&f.registry.classification!=='عادی'?'مکاتبه محرمانه':f.title;
      notices.push({id:f.id+'-'+f.version,letter:f.id,level:f.priority==='فوری'?'فوری':'عادی',at:last.at,body:label+' · '+f.number+' · '+title});
     }
    }
@@ -165,5 +185,5 @@ export function secretariat(app,db,{audit,atomic,visible,targets,get}){
    }else return res.sendStatus(400);
    res.sendStatus(204);
  });
- return {calendar,register,copy,decorate};
+ return {calendar,register,copy,decorate,reminder,remind};
 }

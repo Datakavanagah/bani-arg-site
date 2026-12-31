@@ -79,7 +79,8 @@ export function FormReport({entries,flows,post}:{entries:StudioEntry[];flows?:Fl
   const url=URL.createObjectURL(new Blob(['\ufeff',table.map(row=>row.map(v=>'"'+String(v).replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download='forms.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
  }
- return <details className={card}><summary className="cursor-pointer font-bold">گزارش‌ساز پاسخ‌های فرم</summary>
+ return <section className={card+" rp-forms"}><h2 className="font-bold">گزارش پاسخ‌های فرم</h2>
+ {!forms.length&&<p className="mt-3">هنوز فرمی برای گزارش‌گیری در دسترس نیست.</p>}
  <div className="mt-4 grid gap-3"><div className="flex flex-wrap gap-2">{saved.map(x=><button key={x.name} className="brand-soft rounded-lg p-2" onClick={()=>{set(x.value);rename(x.name)}}>{x.name}</button>)}</div>
  <div className="grid gap-2 sm:grid-cols-3"><select className={field} aria-label="فرم گزارش" value={r.form} onChange={e=>set({...empty,form:e.target.value})}><option value="">انتخاب فرم</option>{forms.map(f=><option key={f}>{f}</option>)}</select>
  <select aria-label="گروه گزارش" className={field} value={r.group} onChange={e=>set({...r,group:e.target.value as Group})}>{Object.entries(groups).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
@@ -87,9 +88,9 @@ export function FormReport({entries,flows,post}:{entries:StudioEntry[];flows?:Fl
  {r.form&&<><div className="flex flex-wrap gap-3">{fields.map((f,i)=><label key={i}><input type="checkbox" checked={r.columns.includes(i)} onChange={()=>set({...r,columns:r.columns.includes(i)?r.columns.filter(c=>c!==i):[...r.columns,i]})}/> {f.label}</label>)}</div>
  <p>{results.length} پاسخ قابل مشاهده · {filtered.length-results.length} پاسخ با ساختار متفاوت کنار گذاشته شد</p>
  {[...group].map(([label,n])=><div key={label} className="grid grid-cols-3 items-center gap-2"><span>{label}</span><progress className="w-full" max={results.length} value={n}/>{n.toLocaleString('fa')}</div>)}
- <div className="max-h-72 overflow-auto"><table className="w-full text-right">{table.map((row,i)=><tbody key={i}><tr>{row.map((v,j)=><td key={j} className="border-b p-2">{v}</td>)}</tr></tbody>)}</table></div>
- <div className="flex flex-wrap gap-2"><button disabled={!results.length} className={field} onClick={csv}>خروجی CSV</button><input maxLength={50} placeholder="نام گزارش پاسخ‌ها" className={field} value={name} onChange={e=>rename(e.target.value)}/>
+ <div className="max-h-72 overflow-auto print:max-h-none print:overflow-visible"><table className="w-full text-right">{table.map((row,i)=><tbody key={i}><tr>{row.map((v,j)=><td key={j} className="border-b p-2">{v}</td>)}</tr></tbody>)}</table></div>
+ <div className="flex flex-wrap gap-2 print:hidden"><button disabled={!results.length} className={field} onClick={csv}>خروجی CSV</button><input maxLength={50} placeholder="نام گزارش پاسخ‌ها" className={field} value={name} onChange={e=>rename(e.target.value)}/>
  <button className={button} disabled={!name.trim()} onClick={()=>post('studio',{kind:'report',name:name.trim(),rev:old?.rev,value:r})}>{old?'به‌روزرسانی گزارش':'ذخیره گزارش'}</button>
  {old&&<button onClick={async()=>{if(await post('studio',{kind:'report',name:old.name,rev:old.rev,value:null}))rename('')}}>حذف گزارش</button>}</div></>}
- </div></details>
+ </div></section>
 }

@@ -73,6 +73,7 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
   const { documents:localDocs, uploadDemoDocument, shareDocument, showToast, currentUserName, settings } = useApp();
 
   const documents:DocumentItem[]=remote?.documents??localDocs;
+  const [foldersOpen,toggleFolders]=useState(false);
   const [selectedFolder, setSelectedFolder] = useState<'همه' | DocumentItem['folder']>('همه');
   const [search, setSearch] = useState('');
   const [classificationFilter, setClassificationFilter] = useState('همه');
@@ -185,7 +186,12 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Folders Sidebar */}
         <Card className="lg:col-span-3 space-y-1.5 h-fit" padding="sm">
-          <div className="px-2 pb-2 text-xs font-bold text-[#667085] dark:text-slate-400">پوشه‌های اسناد</div>
+          <div className="sy-folders">
+            <h2 className="hidden lg:block font-bold">پوشه‌های اسناد</h2>
+            <button type="button" className="lg:hidden" aria-expanded={foldersOpen} aria-controls="folder-options" onClick={()=>toggleFolders(!foldersOpen)}><Folder size={18}/> پوشه‌های اسناد
+              <span>{remote?.folders.find(f=>f.id===branch)?.name || selectedFolder}</span>
+            </button>
+            <div id="folder-options" className={'space-y-1.5 pt-3 lg:block '+(foldersOpen?'':'hidden')}>
           {FOLDERS.map((folder) => {
             const count =
               folder === 'همه'
@@ -195,7 +201,7 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
               <button
                 key={folder}
                 type="button"
-                onClick={() => {choose('');setSelectedFolder(folder)}}
+                onClick={() => {choose('');setSelectedFolder(folder);toggleFolders(false)}}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all ${
                   !branch && selectedFolder === folder
                     ? 'bg-[#6366F1] text-white shadow-xs'
@@ -211,6 +217,8 @@ export const DocumentsPage = ({remote}:{remote?:RemoteDocs}) => {
             );
           })}
           {remote?.documentControl&&!remote.viewer&&<Tree remote={remote} value={branch} choose={id=>{choose(id);setSelectedFolder('همه')}}/>}
+            </div>
+          </div>
         </Card>
 
         {/* Main Documents List */}

@@ -154,6 +154,7 @@ function SharedTopbar({central,local}:{central?:CentralBar;local?:Shell}) {
           <div ref={actionsContainerRef} className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {(!central||central.assistant)&&<button
               type="button"
+              aria-label="دستیار هوشمند"
               onClick={() => setAssistantOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl brand-btn px-2.5 sm:px-3 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
             >

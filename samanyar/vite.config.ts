@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
+import {createCanvas,loadImage} from '@napi-rs/canvas';
 import path from 'path';
 import {defineConfig} from 'vite';
 
@@ -16,6 +17,24 @@ export default defineConfig(() => {
     base: "/app/",
     plugins: [
       react(),
+      {
+        name: 'responsive-brand-assets',
+        apply: 'build',
+        async buildStart() {
+          // The installed app icons have a solid background. Keep the original alpha here.
+          const logo = await loadImage(path.resolve(import.meta.dirname, 'public/samanyar-brand.png'));
+          for (const size of [64, 160]) {
+            const canvas = createCanvas(size, size);
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(logo, 0, 0, size, size);
+            this.emitFile({type:'asset', fileName:'samanyar-brand-'+size+'.png', source:canvas.toBuffer('image/png')});
+          }
+        },
+        transformIndexHtml(html) {
+          return html.replace('sizes="1254x1254" href="/app/samanyar-brand.png"', 'sizes="64x64" href="/app/samanyar-brand-64.png"');
+        },
+      },
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve

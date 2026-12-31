@@ -136,6 +136,7 @@ export function flows(app, db, { audit, atomic }) {
  ...desk.decorate(u,f),id:f.id,title:f.title,body:f.body,number:f.number,unit:f.unit,author:f.author,organization:f.organization,priority:f.priority,category:f.category,name:f.name,party:f.party,value:f.value,fields:f.fields,answers:f.answers,state:f.state,registry:{...f.registry,cc:[]},steps:[],index:0,log:[{at:f.log[0].at,actor:f.author,action:'ثبت'},{at:f.log.at(-1).at,actor:f.log.at(-1).actor,action:'تأیید نهایی'}]
  }:({
         ...f,...desk.decorate(u,f),
+        reminder:desk.reminder(u.org,f),
         log: history(u.org, f),
         actionable: targets(u, f),delegates:delegates(u,f),
         blocked:
@@ -361,6 +362,21 @@ export function flows(app, db, { audit, atomic }) {
       return res.sendStatus(409);
     record(db,u,f.doc.id,f.doc.rev??1,'دانلود پیوست گردش کار');
     res.attachment(doc.filename).type('application/octet-stream').send(Buffer.from(doc.content));
+  });
+  app.post('/api/flows/:id/remind', (req,res)=>{
+    const u=res.locals.user;
+    let status=409;
+    atomic(()=>{
+      const f=get(u.org,req.params.id);
+      if(!f||f.author!==u.id){status=404;return}
+      if(f.state!=='waiting'||f.version!==req.body.version)return;
+      if(desk.reminder(u.org,f)?.next>Date.now())return;
+      if(!eligible(u.org,f.steps[f.index],f.author,f.votes)){status=422;return}
+      desk.remind(u.org,f);
+      audit(u,'پیگیری مکاتبه',f.number);
+      status=204;
+    });
+    res.sendStatus(status);
   });
   app.post('/api/flows/:id', (req, res) => {
     const u = res.locals.user,

@@ -8,7 +8,7 @@ interface LogoProps {
 export const Logo: React.FC<LogoProps> = ({ compact = false, lightText = true }) => {
   return (
     <div className="flex items-center gap-3 select-none">
-      <img src="/app/samanyar-brand.png" alt={compact?'سامان‌یار':''} className={compact?'h-11 w-11 shrink-0 object-contain':'h-16 w-16 shrink-0 object-contain'} />
+      <img src={import.meta.env.PROD?'/app/samanyar-brand-160.png':'/app/samanyar-brand.png'} alt={compact?'سامان‌یار':''} className={compact?'h-11 w-11 shrink-0 object-contain':'h-16 w-16 shrink-0 object-contain'} />
       {!compact && (
         <div className="min-w-0">
           <div

@@ -1,0 +1,57 @@
+.sy-auth {
+  min-height:100dvh;
+  background-image:radial-gradient(ellipse at 85% 0%,rgba(var(--accent-primary-rgb),.12),transparent 52%),radial-gradient(#8394ab22 1px,transparent 1px);
+  background-size:auto,20px 20px;
+}
+.sy-auth-tag,.sy-layout-link,.sy-switch a,.sy-empty {
+  display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;
+}
+.sy-auth-tag {color:var(--accent-primary);background:rgba(var(--accent-primary-rgb),.1);padding:6px 12px;border-radius:12px}
+.dark .sy-auth-tag {color:#d1dbff}
+.sy-auth form:has(.sy-auth-tag) input {background:#899abb09;min-height:48px}
+.sy-auth form:has(.sy-auth-tag) input:focus {outline:2px solid var(--accent-primary);outline-offset:2px}
+.sy-auth form .brand-btn {min-height:48px}
+.sy-layout-link {position:absolute;inset:20px auto auto 20px;padding:10px 14px;border-radius:13px;border:1px solid #ffffff40;background:#182346ae;color:white}
+.sy-layout-link:hover {background:#354464}
+.sy-shortcut {line-height:1.85;min-width:0}
+.sy-shortcut>span:first-child {background:color-mix(in srgb,currentColor 10%,transparent)}
+.dark .sy-shortcut>span:first-child {color:#b6c9ff!important}
+.sy-shortcut>svg {flex-shrink:0}
+.sy-empty {display:flex;justify-content:center;margin-top:16px;padding:22px 10px;border:1px dashed #8c9fb54d;border-radius:14px;background:#799bb90a}
+.sy-empty svg {color:#0daa84;flex-shrink:0}
+.sy-switch {display:flex;gap:4px;padding:5px;border-radius:16px;width:fit-content;background:#7b8aaf18;border:1px solid #7586ab24}
+.sy-switch a {justify-content:center;padding:11px 16px;border-radius:11px}
+.sy-switch a[aria-current] {background:var(--accent-primary);color:white;box-shadow:0 3px 8px rgba(var(--accent-primary-rgb),.23)}
+.sy-folders>button {width:100%;text-align:start;font-size:13px;font-weight:600}
+.sy-folders>button span {margin-inline-start:auto;color:var(--accent-primary);max-width:44%;overflow-wrap:anywhere}
+.sy-folders>button:after {content:'';height:8px;width:8px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.sy-folders>button[aria-expanded=true]:after {transform:rotate(135deg)}
+@media screen and (max-width:1023px) {
+  .sy-folders>button {display:flex;align-items:center;gap:10px;min-height:40px}
+  .sy-messages>.grid>section {order:-1}
+  .sy-messages .sy-mail {scroll-margin-top:90px}
+}
+@media screen and (max-width:680px) {
+  .sy-auth>div:first-child {padding:22px 18px}
+  .sy-auth>div:first-child>div:first-child {flex-direction:column;gap:6px}
+  .sy-auth>div:first-child>div:first-child>div:last-child {display:none}
+  .sy-auth>div:first-child>div:nth-child(2)>div {border-radius:24px;box-shadow:0 18px 50px -26px #182c6160}
+  .sy-layout-link {top:13px;left:14px;padding:12px}
+  .sy-layout-link span {display:none}
+  .sy-shortcut {flex-direction:column;align-items:flex-start;gap:7px;padding:13px;font-size:13px}
+  .sy-shortcut>span:first-child {padding:9px}
+  .sy-switch {width:100%}
+  .sy-switch a {flex:auto;font-size:12px;padding-inline:4px;gap:5px}
+  section.modHero {min-height:0;padding:16px 18px;gap:10px;border-radius:18px}
+  section.modHero .modText small {display:none}
+  section.modHero .modText h1 {margin:0 0 4px;font-size:18px}
+  section.modHero .modText>div {font-size:12px;line-height:1.8}
+  section.modHero .modArt {opacity:.26}
+  .work-metrics .metric-item {padding:10px 4px;gap:6px}
+  .samanyar-topbar {backdrop-filter:none}
+  .samanyar-topbar button {min-height:40px;min-width:40px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .sy-shortcut:hover {translate:none}
+  .sy-shortcut {transition:none}
+}

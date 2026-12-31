@@ -86,7 +86,7 @@ export function demo(file,{hosted=false,requireMfa=false,pushSender,ai,automatic
   });
   const small=express.json({limit:'16kb'});
   app.post('/api/flows/forms',express.json({limit:'96kb'}));
-  app.use((req,res,next)=>req.path==='/api/papers'||/^\/api\/documents(?:\/[^/]+\/versions)?$/.test(req.path)?next():small(req,res,next));
+  app.use((req,res,next)=>['/api/papers','/api/papers/draft'].includes(req.path)||/^\/api\/documents(?:\/[^/]+\/versions)?$/.test(req.path)?next():small(req,res,next));
   app.get('/health',(req,res)=>res.json({ok:true}));
   const sessionKey=req=>createHash('sha256').update(req.headers.cookie?.match(new RegExp('(?:^|; *)'+cookie+'=([a-f0-9]{64})(?:;|$)'))?.[1]||'').digest('hex');
   let verifyFactor;

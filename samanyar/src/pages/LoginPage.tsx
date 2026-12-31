@@ -148,7 +148,7 @@ export const LoginPage: React.FC<{central?: React.ReactNode}> = ({central}) => {
   };
 
   return (
-    <div className="relative flex min-h-screen bg-[#F5F7FB] dark:bg-[#080C18]">
+    <div className="sy-auth relative flex min-h-screen bg-[#F5F7FB] dark:bg-[#080C18]">
       {/* Right column: Auth Workspace */}
       <div className="flex flex-1 flex-col justify-between px-6 py-8 sm:px-12 lg:px-14">
         <div className="flex items-center justify-between">
@@ -642,12 +642,15 @@ export const LoginPage: React.FC<{central?: React.ReactNode}> = ({central}) => {
 
       {/* Left column: Architectural Corporate Showcase */}
       <div className="relative hidden lg:flex lg:w-[49%] overflow-hidden bg-[#0B1020]">
+        <picture className="absolute inset-0">
+        <source media="(min-width: 1024px)" srcSet="/app/src/assets/images/login_architecture_1796927579231.jpg" />
         <img
-          src="/app/src/assets/images/login_architecture_1796927579231.jpg"
+          src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
           alt={central?'بانی ارگ مشاغل':settings.organizationName}
           referrerPolicy="no-referrer"
           className="h-full w-full object-cover opacity-75 scale-[1.01]"
         />
+        </picture>
         <div className="absolute inset-0 bg-gradient-to-t from-[#080C18] via-[#0B1020]/55 to-[#0B1020]/25" />
 
         <div className="relative z-10 flex flex-col justify-between p-12 text-white w-full">
