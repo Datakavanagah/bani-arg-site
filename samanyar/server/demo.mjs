@@ -4,7 +4,7 @@ import {studio} from './studio.mjs';
 import {live} from './live.mjs';
 import {copilot} from './copilot.mjs';
 import {health} from './operationsHealth.mjs';
-import {factors} from './factors.mjs';
+import {factors,deferred} from './factors.mjs';
 import {connect,localBridge} from './connect.mjs';
 import {seed,enter} from './sample.mjs';
 import {initOrganization,access,authorize} from './organization.mjs';
@@ -149,7 +149,7 @@ export function demo(file,{hosted=false,requireMfa=false,pushSender,ai,automatic
     res.locals.user=user;
     const sensitive=user.role==='ceo'||user.deputies.includes('finance')||user.rights.includes('payroll.read')||['معاونت مالی','معاونت اداری و مالی'].includes(user.unit);
     res.locals.required=!!requireMfa&&sensitive&&!sample;
-    if(res.locals.required&&!db.prepare('SELECT 1 FROM factors WHERE member=?').get(user.id)){
+    if(res.locals.required&&!db.prepare('SELECT 1 FROM factors WHERE member=?').get(user.id)&&!deferred(db,user.id,sessionKey(req))){
       if(req.path==='/session'&&req.method==='GET')return res.json({id:user.id,role:user.role,enroll:true});
       if(req.path!=='/factor')return res.sendStatus(428);
     }

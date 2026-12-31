@@ -5,8 +5,17 @@ import {promisify} from 'node:util';
 const derive=promisify(scrypt);
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const device=(id,key)=>new TOTP({issuer:'Samanyar',label:id,secret:Secret.fromBase32(key),period:30,digits:6});
+const deferLimit=3;
+export function deferred(db,id,sid){
+ return !!db.prepare('SELECT 1 FROM factor_deferrals WHERE member=? AND sid=?').get(id,sid);
+}
 export function factors(app,db,sessionKey,sample){
  db.exec(`CREATE TABLE IF NOT EXISTS factors(member TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,secret TEXT NOT NULL,last INTEGER NOT NULL,recovery TEXT NOT NULL) STRICT`);
+ db.exec(`CREATE TABLE IF NOT EXISTS factor_deferrals(
+   member TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+   sid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(member,sid)
+ ) STRICT`);
+ const left=id=>Math.max(0,deferLimit-db.prepare('SELECT count(*) n FROM factor_deferrals WHERE member=?').get(id).n);
  const pending=new Map(),limits=new Map();
  const read=db.prepare('SELECT * FROM factors WHERE member=?');
  function consume(row,token){
@@ -26,7 +35,7 @@ export function factors(app,db,sessionKey,sample){
  }
  app.get('/api/factor',(req,res)=>{
   const row=read.get(res.locals.user.id);
-  res.json({required:res.locals.required,enabled:!!row,remaining:row?JSON.parse(row.recovery).length:0});
+  res.json({required:res.locals.required,deferrals:res.locals.required&&!row?left(res.locals.user.id):0,enabled:!!row,remaining:row?JSON.parse(row.recovery).length:0});
  });
  app.post('/api/factor',async(req,res)=>{
   if(sample)return res.sendStatus(403);
@@ -35,6 +44,19 @@ export function factors(app,db,sessionKey,sample){
   let limit=limits.get(id);
   if(!limit||limit.until<=now)limits.set(id,limit={until:now+60000,count:0});
   if(++limit.count>8)return res.sendStatus(429);
+  if(action==='defer'){
+   if(!res.locals.required||read.get(id))return res.sendStatus(403);
+   if(deferred(db,id,sid))return res.json({deferrals:left(id)});
+   db.exec('BEGIN IMMEDIATE');
+   try{
+    if(!left(id)){db.exec('ROLLBACK');return res.sendStatus(409)}
+    db.prepare('INSERT INTO factor_deferrals VALUES(?,?,?)').run(id,sid,now);
+    db.prepare('INSERT INTO events VALUES(?,?,?,?,?)').run(res.locals.user.org,id,'تعویق راه‌اندازی ورود دومرحله‌ای',String(left(id)),now);
+    db.exec('COMMIT');
+   }catch(error){db.exec('ROLLBACK');throw error}
+   if(pending.get(id)?.sid===sid)pending.delete(id);
+   return res.json({deferrals:left(id)});
+  }
   if(action==='disable'&&res.locals.required)return res.sendStatus(403);
   if(action==='confirm'){
    const setup=pending.get(id);

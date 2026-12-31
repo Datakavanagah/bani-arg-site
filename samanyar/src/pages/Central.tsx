@@ -241,11 +241,11 @@ export function Central(){
         });
   const alert=error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>;
   if(!ready)return <main className="sy-loader" role="status" aria-label="بررسی نشست"><i/><i/><i/></main>;
-  if(enroll)return <main dir="rtl" className="mx-auto max-w-lg p-6 space-y-4">
-    <h1 className="font-bold text-xl">محافظت از حساب سازمانی</h1>
-    <p>برای ورود به بخش مدیریت و مالی، ورود دومرحله‌ای را با برنامه‌ای مانند Google Authenticator فعال کنید. پس از تأیید، کدهای بازیابی را جدا از گوشی ذخیره کنید.</p>
-    {alert}<Security actor={enroll} complete={()=>void run(load)}/>
-    <button onClick={()=>void run(async()=>{await request('logout','POST',{},enroll);clear()})}>خروج از حساب</button>
+  if(enroll)return <main dir="rtl" className="enroll-page">
+    <div className="enroll-shell">
+      {alert}<Security key={enroll} actor={enroll} complete={()=>void run(load)}/>
+      <button className="enroll-logout" disabled={busy} onClick={()=>void run(async()=>{await request('logout','POST',{},enroll);clear()})}><LogOut size={16}/>خروج از حساب</button>
+    </div>
   </main>
   if(!user&&sampleMode)return <main className="p-10 text-center">{alert}<a href="/">بازگشت به نسخه اصلی</a></main>;
   if(!user)return <LoginPage central={

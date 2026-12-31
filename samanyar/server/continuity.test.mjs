@@ -102,3 +102,31 @@ test('mandatory factor, manual encrypted backup, restore check and missing key w
    assert.deepEqual(Object.keys(alerts[0]),['service','at','messages']);
  }finally{globalThis.fetch=original;delete process.env.SAMANYAR_ALERT_WEBHOOK;await fresh.close()}
 });
+
+test('initial enrollment can be postponed on three distinct logins only',async t=>{
+ const {call,passwords,close}=await harness(t,':memory:',{requireMfa:true});
+ t.after(close);
+ const username='ceoA',password=passwords[username];
+ const send=(...args)=>call(username,...args);
+ for(let i=3;i>0;i--){
+  await send('login',{username,password},204);
+  assert.equal((await send('session')).enroll,true);
+  assert.equal((await send('factor')).deferrals,i);
+  await send('office',null,428);
+  assert.equal((await send('factor',{action:'defer'})).deferrals,i-1);
+  if(i===3)assert.equal((await send('factor',{action:'defer'})).deferrals,i-1);
+  await send('office');
+  assert.ok(!(await send('session')).enroll);
+  await send('logout',{},204);
+ }
+ await send('login',{username,password},204);
+ assert.equal((await send('factor')).deferrals,0);
+ await send('factor',{action:'defer'},409);
+ await send('office',null,428);
+ const setup=await send('factor',{action:'start',password});
+ const token=new TOTP({secret:Secret.fromBase32(setup.key)}).generate();
+ await send('factor',{action:'confirm',token});
+ await send('factor',{action:'defer'},403);
+ await send('logout',{},204);
+ await send('login',{username,password},428);
+});
