@@ -31,5 +31,5 @@ test('model failure and empty model output both preserve useful economic guidanc
 });
 test('factual unknown questions do not acquire a fabricated analytic answer',async()=>{
  assert.equal(supportAnalysisFallback('تاریخ دقیق تحویل چه روزی است؟'),'');
- const result=await reply()('آدرس دفتر بانی ارگ کجاست؟',[],{},{});assert.match(result.answer,/حافظ ۳/);
+ const result=await reply()('آدرس دفتر بانی ارگ کجاست؟',[],{},{});assert.match(result.answer,/استان مرکزی، شهر اراک، عباس آباد، کوچه عضد ۲، ساختمان صدف، طبقه همکف، واحد ۳۶/);
 });

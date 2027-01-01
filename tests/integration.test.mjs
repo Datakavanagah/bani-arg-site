@@ -184,7 +184,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
 
     const addressChat=await request("/api/support-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"آدرس دفتر بانی ارگ کجاست؟",history:[]})});
     await expectStatus(addressChat,200);
-    assert.match((await addressChat.json()).data.answer,/حافظ ۳/);
+    assert.match((await addressChat.json()).data.answer,/استان مرکزی، شهر اراک، عباس آباد، کوچه عضد ۲، ساختمان صدف، طبقه همکف، واحد ۳۶/);
 
     const chartChat=await request("/api/support-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"چارت سازمانی و اعضای تیم چه کسانی هستند؟",history:[]})});
     await expectStatus(chartChat,200);
