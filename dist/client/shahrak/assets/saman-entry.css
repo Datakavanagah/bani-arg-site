@@ -17,11 +17,20 @@ body.saman-login .saman-login-recovery{border-top:1px solid #e3eaf3!important;bo
 
 @media(max-width:1060px){
   .fukatis-home .aiinv-top{flex-wrap:wrap}
-  .fukatis-home .saman-navigation{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+  .fukatis-home .saman-navigation{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
   .fukatis-home .saman-navigation .aiinv-btn{padding-inline:4px}
 }
 @media(max-width:720px){
   .fukatis-home .saman-navigation{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fukatis-home .saman-navigation .aiinv-btn{flex-direction:row;font-size:12px;min-height:44px}
-  .fukatis-home .saman-navigation .primary{grid-column:1/-1}
 }
+.fukatis-home .aiinv-top{position:relative;z-index:5;overflow:visible}
+.saman-account-menu{position:relative;min-width:0;z-index:3}
+.saman-account-menu summary{list-style:none;cursor:pointer;width:100%;box-sizing:border-box}
+.saman-account-menu summary::-webkit-details-marker{display:none}
+.saman-account-menu summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(-45deg) translateY(-2px)}
+.saman-account-menu[open] summary::after{transform:rotate(135deg)}
+.saman-account-links{position:absolute;top:calc(100% + 8px);left:0;min-width:100%;width:max-content;display:grid;padding:6px;background:white;border:1px solid #d5e2ef;border-radius:14px;box-shadow:0 12px 30px #102c5526}
+.saman-account-links a{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;color:#123353;font-size:14px;text-decoration:none;border-radius:9px}
+.saman-account-links a:is(:hover,:focus-visible){background:#edf5ff;color:#125bae}
+@media(max-width:360px){.saman-account-menu summary::after{display:none}}

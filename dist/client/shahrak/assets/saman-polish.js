@@ -26,6 +26,30 @@
     body.append(node);
     node.setAttribute('role','status');node.setAttribute('aria-live','polite');node.setAttribute('aria-atomic','true');
   });
+  const accountMenu=document.querySelector('.saman-account-menu');
+  if(accountMenu){
+    const summary=accountMenu.querySelector('summary');
+    accountMenu.querySelectorAll('a').forEach(link=>{
+      const label=document.createElement('span');
+      label.className='saman-link-label';
+      label.textContent=link.textContent;
+      link.replaceChildren(icon(link.dataset.siteKey==='nav_login'?'account':'document','saman-nav-icon'),label);
+    });
+    const closeOutside=e=>{if(!accountMenu.contains(e.target))accountMenu.open=false;};
+    document.addEventListener('click',closeOutside);
+    document.addEventListener('focusin',closeOutside);
+    accountMenu.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){accountMenu.open=false;summary.focus();}
+    });
+    fetch('/api/fukatis/session',{cache:'no-store'}).then(r=>r.json()).then(session=>{
+      if(!session.authenticated)return;
+      const profile=document.createElement('a');
+      profile.href='profile/';
+      profile.className='aiinv-btn primary';
+      profile.append(icon('account','saman-nav-icon'),'پنل کاربری');
+      accountMenu.replaceWith(profile);
+    }).catch(()=>{});
+  }
   document.querySelectorAll('.saman-navigation .aiinv-btn').forEach(link=>{
     if(link.querySelector('.saman-nav-icon'))return;
     const label=document.createElement('span');label.className='saman-link-label';label.textContent=link.textContent.trim();
