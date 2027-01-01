@@ -6,7 +6,7 @@ export const model='@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 let saved,stamp;
 export function credentials(){
  const account=process.env.CF_ACCOUNT_ID||process.env.CLOUDFLARE_ACCOUNT_ID;
- const token=process.env.CF_AI_TOKEN||process.env.CLOUDFLARE_API_TOKEN;
+ const token=process.env.CF_AI_TOKEN||process.env.CLOUDFLARE_API_TOKEN||process.env.CLOUDFLARE_AI_API_TOKEN;
  if(account||token)return {account:account?.trim(),token:token?.trim()};
  if(process.platform!=='win32')return {};
  const file=join(homedir(),'.samanyar-workers-ai.xml');

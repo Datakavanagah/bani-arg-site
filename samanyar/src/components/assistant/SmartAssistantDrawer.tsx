@@ -1,3 +1,4 @@
+import {CloudChat,type ChatApi} from './CloudChat';
 import {Link} from 'react-router-dom';
 import {Drafts,draftIntent,type Draft} from './Drafts';
 import React, { useEffect, useState } from 'react';
@@ -24,7 +25,7 @@ const QUICK_PROMPTS = [
   'تولید گزارش مدیریتی خلاصه',
 ];
 
-export const SmartAssistantDrawer = ({tools,answer,cloud}:{cloud?:()=>Promise<string>;tools?:React.ReactNode;answer?:(q:string)=>string|Promise<string>}) => {
+export const SmartAssistantDrawer = ({tools,answer,cloud,chatApi,chatAdmin}:{chatApi?:ChatApi;chatAdmin?:boolean;cloud?:()=>Promise<string>;tools?:React.ReactNode;answer?:(q:string)=>string|Promise<string>}) => {
   const {
     assistantOpen,
     setAssistantOpen,
@@ -39,6 +40,7 @@ export const SmartAssistantDrawer = ({tools,answer,cloud}:{cloud?:()=>Promise<st
     settings,
   } = useApp();
 
+  const [online,switchMode]=useState(false);
   const [category,choose]=useState(0)
   const [copied,mark]=useState('')
   const [waiting,wait]=useState(false)
@@ -183,10 +185,15 @@ export const SmartAssistantDrawer = ({tools,answer,cloud}:{cloud?:()=>Promise<st
       open={assistantOpen}
       onClose={() => setAssistantOpen(false)}
       title="دستیار هوشمند سامان‌یار"
-      subtitle={answer?'تحلیل داخلی بر اساس آخرین به‌روزرسانی حساب شما':'تحلیل مدیریتی داده‌های زنده سازمان و تبدیل دستورات به وظیفه و مصوبه'}
+      subtitle={online?'گفت‌وگوی آزاد با Cloudflare Workers AI':answer?'تحلیل داخلی بر اساس آخرین به‌روزرسانی حساب شما':'تحلیل مدیریتی داده‌های زنده سازمان و تبدیل دستورات به وظیفه و مصوبه'}
       widthClass="max-w-lg"
     >
       <div className="flex h-full flex-col gap-4">
+        {chatApi&&<nav className="cloud-tabs" aria-label="نوع دستیار">
+          <button type="button" aria-pressed={!online} onClick={()=>switchMode(false)}>دستیار داخلی</button>
+          <button type="button" aria-pressed={online} onClick={()=>switchMode(true)}><Sparkles size={16}/>گفت‌وگوی ابری</button>
+        </nav>}
+        {online&&chatApi?<CloudChat api={chatApi} admin={!!chatAdmin}/>:<>
         {assistantOpen&&tools&&<details className="shrink-0"><summary className="cursor-pointer text-sm brand-text">ابزارهای نگارش و تنظیمات ابری</summary>{tools}</details>}
         <div>
           <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#667085] dark:text-slate-400">
@@ -333,6 +340,7 @@ export const SmartAssistantDrawer = ({tools,answer,cloud}:{cloud?:()=>Promise<st
             </button>
           </div>
         </form>}
+        </>}
       </div>
     </Drawer>
   );

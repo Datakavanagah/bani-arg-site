@@ -32,7 +32,7 @@ export function Copilot({admin,api,schedule,create,post}:{admin:boolean;api:(bod
  <CalendarInput required aria-label="مهلت" type="date" name="date" min={m?.manage?m.day:undefined} className={field}/>
  <button className={btn} disabled={busy}>تأیید و ثبت {m?.manage?'مصوبه جلسه':'وظیفه مستقل'}</button></form>}
  </>:tab==='cloud'?<>
- <p>فقط نوع درخواست و حوزه به Cloudflare ارسال می‌شود. موضوع روی دستگاه جایگزین می‌شود.</p>
+ <p>در این بخش فقط نوع قالب و حوزه به Cloudflare ارسال می‌شود. موضوع روی دستگاه جایگزین می‌شود.</p>
  {state&&<><div className="space-y-2 rounded-xl border border-indigo-200 p-3">
  <b>Cloudflare Workers AI</b>
  <p>{!state.ready?'شناسه حساب و توکن روی سرور تنظیم نشده‌اند.':!state.cap?'ارسال ابری خاموش است.':state.verifiedAt?'آخرین پاسخ موفق '+new Date(state.verifiedAt).toLocaleString('fa-IR'):'تنظیمات موجود است. اتصال هنوز تأیید نشده است.'}</p>
