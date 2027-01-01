@@ -5,7 +5,7 @@ import {promisify} from 'node:util';
 const derive=promisify(scrypt);
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const device=(id,key)=>new TOTP({issuer:'Samanyar',label:id,secret:Secret.fromBase32(key),period:30,digits:6});
-const deferLimit=3;
+const deferLimit=15;
 export function deferred(db,id,sid){
  return !!db.prepare('SELECT 1 FROM factor_deferrals WHERE member=? AND sid=?').get(id,sid);
 }

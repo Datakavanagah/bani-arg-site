@@ -103,21 +103,26 @@ test('mandatory factor, manual encrypted backup, restore check and missing key w
  }finally{globalThis.fetch=original;delete process.env.SAMANYAR_ALERT_WEBHOOK;await fresh.close()}
 });
 
-test('initial enrollment can be postponed on three distinct logins only',async t=>{
+test('initial enrollment can be postponed on fifteen distinct logins only',async t=>{
  const {call,passwords,close}=await harness(t,':memory:',{requireMfa:true});
  t.after(close);
  const username='ceoA',password=passwords[username];
  const send=(...args)=>call(username,...args);
- for(let i=3;i>0;i--){
+ // Space separate visits apart without changing production throttles.
+ const realNow=Date.now;
+ let elapsed=0;
+ t.mock.method(Date,'now',()=>realNow()+elapsed);
+ for(let i=15;i>0;i--){
   await send('login',{username,password},204);
   assert.equal((await send('session')).enroll,true);
   assert.equal((await send('factor')).deferrals,i);
   await send('office',null,428);
   assert.equal((await send('factor',{action:'defer'})).deferrals,i-1);
-  if(i===3)assert.equal((await send('factor',{action:'defer'})).deferrals,i-1);
+  if(i===15||i===1)assert.equal((await send('factor',{action:'defer'})).deferrals,i-1);
   await send('office');
   assert.ok(!(await send('session')).enroll);
   await send('logout',{},204);
+  elapsed+=16*60*1000;
  }
  await send('login',{username,password},204);
  assert.equal((await send('factor')).deferrals,0);

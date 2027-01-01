@@ -1514,7 +1514,7 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
     const entries=await env.DB.prepare("SELECT id,title,excerpt,category,image_key,source_key,content_type,published_at FROM posts WHERE status='published' AND content_type='news' AND body<>'' ORDER BY published_at DESC,id DESC LIMIT 100").all();
     const cards=(entries.results||[]).map(post=>{
       const videoPath=postVideoPath(post), href=postPath(post), date=publishedDate(post.published_at);
-      const media=videoPath?videoLink(post):post.image_key?`<a class="saman-news-media" href="${href}" aria-label="مشاهده ${escapeHtml(post.title)}"><img src="/media/content/${Number(post.id)}" alt="${escapeHtml(post.title)}" loading="lazy"></a>`:`<a class="saman-news-media" href="${href}" aria-label="مشاهده ${escapeHtml(post.title)}"><span class="saman-news-placeholder" aria-hidden="true">بانی ارگ</span></a>`;
+      const media=videoPath?videoLink(post,0,true):post.image_key?`<a class="saman-news-media" href="${href}" aria-label="مشاهده ${escapeHtml(post.title)}"><img src="/media/content/${Number(post.id)}" alt="${escapeHtml(post.title)}" loading="lazy"></a>`:`<a class="saman-news-media" href="${href}" aria-label="مشاهده ${escapeHtml(post.title)}"><span class="saman-news-placeholder" aria-hidden="true">بانی ارگ</span></a>`;
       return `<article class="saman-news-card">${media}<div class="saman-news-copy"><div class="saman-news-meta"><span>${escapeHtml(post.category)}</span>${date?`<time datetime="${escapeHtml(String(post.published_at).replace(' ','T')+'Z')}">${escapeHtml(date)}</time>`:''}</div><h3><a href="${href}">${escapeHtml(post.title)}</a></h3><p>${escapeHtml(post.excerpt)}</p><a class="saman-news-link" href="${href}">مشاهده خبر <span aria-hidden="true">←</span></a></div></article>`;
     }).join('');
     const html=await response.text(), updatedHeaders=new Headers(response.headers);
@@ -1578,9 +1578,9 @@ function watchPath(post,index=0) {
   return `/watch/${post.source_key}/${index+1}/`;
 }
 
-function videoLink(post,index=0) {
-  const label=postVideoPaths(post).length>1?'تماشای بخش '+(index+1).toLocaleString('fa-IR'):'تماشای ویدیو';
-  return `<a class="watch-cover" href="${watchPath(post,index)}"><img src="${postVideoPoster(post)}" width="640" height="360" loading="lazy" alt=""><span>▶ &nbsp; ${label}</span></a>`;
+function videoLink(post,index=0,shahrak=false) {
+  const label=shahrak?'تماشای ویدیو':postVideoPaths(post).length>1?'تماشای بخش '+(index+1).toLocaleString('fa-IR'):'تماشای ویدیو';
+  return `<a class="watch-cover" aria-label="${label}؛ ${escapeHtml(post.title)}" href="${watchPath(post,index)}"><img src="${postVideoPoster(post)}" width="640" height="360" loading="lazy" alt=""><span>${shahrak?'':'▶ &nbsp; '}${label}</span></a>`;
 }
 
 async function watchResponse(env,key,index) {
