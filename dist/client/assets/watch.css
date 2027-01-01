@@ -1,0 +1,13 @@
+.watch-cover{position:relative;display:block;overflow:hidden;border-radius:16px;background:#102945;align-self:center}
+.watch-cover img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.watch-cover span{position:absolute;inset:auto 50% 12% auto;transform:translateX(50%);padding:.55em 1em;border-radius:2em;color:white;background:#071f3dea;border:1px solid #ffffff88;white-space:nowrap;font-size:14px}
+.watch-cover:is(:hover,:focus-visible) span{background:#175ab0}
+@font-face{font-family:WatchFa;src:url('/shahrak/IRANYekanX-Regular.woff') format('woff');font-display:swap}
+.watch-page{margin:0;background:#071a30;color:#f2f6fb;font:16px/1.9 WatchFa,Tahoma,sans-serif}
+.watch-page main{width:min(960px,92%);margin:auto;padding:20px 0 48px}
+.watch-page nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.watch-page a{color:#ffce82;text-decoration:none;padding:6px 0}
+.watch-page a:hover{text-decoration:underline}
+.watch-page h1{font-size:clamp(18px,3vw,28px);line-height:1.7}
+.watch-page video{display:block;background:#000;width:100%;aspect-ratio:16/9;max-height:65vh;border-radius:16px}
+.watch-page p{color:#c6d8eb}

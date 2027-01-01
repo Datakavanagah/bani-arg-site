@@ -54,6 +54,8 @@ function loginHarness(result,{storageFails=false,session={authenticated:false}}=
     sessionStorage:{setItem:(key,value)=>{if(storageFails)throw new Error('disabled');storage.set(key,value)}},
     fetch:async(path)=>({ok:true,json:async()=>path.endsWith('/admin-session')?{authenticated:false}:path.endsWith('/session')?session:result}),
     Date,JSON,String,Promise,setTimeout:()=>1,clearTimeout(){}};
+  context.window=context;
+  context.samanHuman={token:async()=> 'mock',message:()=>undefined};
   vm.runInNewContext(loginSource,context);return {node,storage,routes};
 }
 test('successful incomplete-account login stores only continuation and opens registration',async()=>{

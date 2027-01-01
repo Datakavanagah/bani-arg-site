@@ -296,6 +296,7 @@ async function applyMigrations(database) {
   migrations.push("0023_security_activity.sql");
   migrations.push("0024_payment_access.sql");
   migrations.push("0025_arak_wastewater_news.sql");
+  migrations.push("0026_shahrak_checks.sql");
   let schemaBackupCreated=false;
   for (const name of migrations) {
     if (database.prepare("SELECT 1 FROM _node_migrations WHERE name=?").get(name)) continue;

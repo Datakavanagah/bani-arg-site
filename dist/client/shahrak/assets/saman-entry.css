@@ -14,3 +14,14 @@ body.saman-login .saman-login-recovery{border-top:1px solid #e3eaf3!important;bo
 @media(max-width:900px){.fukatis-home .aiinv-top{flex-wrap:wrap}.fukatis-home .saman-navigation{width:100%;justify-content:space-between}.fukatis-home .saman-navigation .aiinv-btn{flex:1}.saman-login-story{padding:30px 24px}.saman-login-story h2{font-size:27px}}
 @media(max-width:720px){body.saman-login .saman-login-shell{grid-template-columns:1fr;margin:18px auto;padding:7px;gap:4px}.saman-login-story{min-height:0;padding:25px;gap:22px}.saman-login-story h2{font-size:25px;line-height:1.85;margin-bottom:10px}.saman-login-story p{font-size:12px}.saman-login-story-points{display:none}body.saman-login .saman-login-forms{padding:15px 8px}.saman-login-forms>.aiinv-panel{padding:14px!important}.saman-login-story-brand>img{width:31px;height:36px}}
 @media(max-width:520px){.fukatis-home .aiinv-top{padding:14px;gap:14px}.fukatis-home .aiinv-brand .aiinv-logo{width:44px;height:44px;min-width:44px;background-size:29px!important}.saman-brand-caption{font-size:7px;letter-spacing:1px}.fukatis-home .saman-navigation{border-radius:12px;padding:4px;grid-template-columns:repeat(4,minmax(0,1fr))}.fukatis-home .saman-navigation .aiinv-btn{font-size:10px;padding-inline:3px}}
+
+@media(max-width:1060px){
+  .fukatis-home .aiinv-top{flex-wrap:wrap}
+  .fukatis-home .saman-navigation{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+  .fukatis-home .saman-navigation .aiinv-btn{padding-inline:4px}
+}
+@media(max-width:720px){
+  .fukatis-home .saman-navigation{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fukatis-home .saman-navigation .aiinv-btn{flex-direction:row;font-size:12px;min-height:44px}
+  .fukatis-home .saman-navigation .primary{grid-column:1/-1}
+}

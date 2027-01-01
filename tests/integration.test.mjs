@@ -123,9 +123,39 @@ test("Node production runtime completes registration, OTP, finalization, login a
   });
   let childOutput="";child.stdout.on("data",(chunk)=>childOutput+=chunk);child.stderr.on("data",(chunk)=>childOutput+=chunk);
   const base=`http://127.0.0.1:${appPort}`;
-  const request=(path,options={})=>fetch(`${base}${path}`,{...options,headers:{origin:base,...options.headers}});
+  const resetRateWindows=()=>{const c=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));c.exec('UPDATE request_limits SET window_started=0');c.close();};
+  const request=async(path,options={})=>{
+    const action=({'/api/fukatis/login':'login','/api/fukatis/register':'register','/api/fukatis/reset-password/request':'reset','/api/fukatis/verify/resend':'resend'})[path];
+    if(action&&options.method==='POST'){
+      const {id}=await (await fetch(base+'/api/fukatis/human-check?action='+action)).json();
+      const db=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));
+      try {
+        const humanToken=id+':'+db.prepare('SELECT answer FROM shahrak_human_checks WHERE id=?').get(id).answer;
+        if(options.body instanceof FormData)options.body.set('humanToken',humanToken);
+        else options.body=JSON.stringify({...JSON.parse(options.body),humanToken});
+      }finally{db.close()}
+    }
+    return fetch(`${base}${path}`,{...options,headers:{origin:base,...options.headers}});
+  };
   try {
     await waitFor(`${base}/api/health`,child);
+    const bareLogin=humanToken=>fetch(base+'/api/fukatis/login',{method:'POST',headers:{origin:base,'content-type':'application/json'},body:JSON.stringify({humanToken})});
+    await expectStatus(await bareLogin(),403);
+    const checks=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));
+    try {
+      for(const mode of ['wrong','expired','different','valid']){
+        const res=await request('/api/fukatis/human-check?action='+(mode==='different'?'register':'login'));
+        const payload=await res.json();
+        assert.deepEqual(Object.keys(payload).sort(),['id','image']);
+        const {id}=payload;
+        const {answer}=checks.prepare('SELECT answer FROM shahrak_human_checks WHERE id=?').get(id);
+        if(mode==='expired')checks.prepare('UPDATE shahrak_human_checks SET expires=0 WHERE id=?').run(id);
+        const code=mode==='wrong'?String((Number(answer)+1)%100000).padStart(5,'0'):answer;
+        await expectStatus(await bareLogin(id+':'+code),mode==='valid'?401:403);
+        assert.equal(checks.prepare('SELECT COUNT(*) AS n FROM shahrak_human_checks WHERE id=?').get(id).n,0);
+      }
+    }finally{checks.close()}
+    resetRateWindows();
     const migrationBackups=await readdir(join(dataDirectory,'migration-backups'));assert.equal(migrationBackups.length,1);
     const migrationCopy=new DatabaseSync(join(dataDirectory,'migration-backups',migrationBackups[0]),{readOnly:true});try{assert.equal(Object.values(migrationCopy.prepare('PRAGMA quick_check').get())[0],'ok');assert.ok(migrationCopy.prepare("SELECT name FROM sqlite_master WHERE name='fukatis_registrations'").get());assert.equal(migrationCopy.prepare("SELECT name FROM sqlite_master WHERE name='security_events'").get(),undefined);}finally{migrationCopy.close();}
     const newsPath='/news/arak-wastewater-investment-1405-09-23/';const newsPage=await request(newsPath);await expectStatus(newsPage,200);const newsHtml=await newsPage.text();assert.match(newsHtml,/NewsArticle/);assert.match(newsHtml,/2026-12-14T08:00:00Z/);assert.match(newsHtml,/width="1280" height="577"/);assert.match(newsHtml,/سرمایه‌گذاری مشترک/);const cover=newsHtml.match(/class="news-article-image"[^>]+src="([^"]+)"/);assert.ok(cover);const photo=await request(cover[1]);await expectStatus(photo,200);assert.match(photo.headers.get('content-type'),/image\/webp/);
@@ -350,6 +380,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     await expectStatus(resetRequest,200);
     const reusedOtp=String(lastSms?.parameters?.find((item)=>item.name==="CODE")?.value||"");
     const reused=await request('/api/fukatis/reset-password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'UserPass1234',code:reusedOtp})});await expectStatus(reused,422);assert.equal((await reused.json()).error,'password_reused');
+    resetRateWindows();
     await expectStatus(await request('/api/fukatis/reset-password/request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',phone:'09120000001',national_id:'0012345678'})}),200);
     const resetOtp=String(lastSms?.parameters?.find((item)=>item.name==="CODE")?.value||"");assert.match(resetOtp,/^\d{6}$/);
     const reset=await request("/api/fukatis/reset-password",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"integration_user",password:"NewPass1234",code:resetOtp})});
@@ -383,20 +414,20 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const postHtml=await publicPost.text();assert.match(postHtml,/خبر آزمون &lt;script&gt;/);assert.doesNotMatch(postHtml,/<script>خبر آزمون/);assert.match(postHtml,/پاراگراف دوم/);assert.match(postHtml,new RegExp(`https://bamarak.com/content/${postId}/`));assert.match(postHtml,new RegExp(`/media/content/${postId}`));
     const unslashedNews=await request('/news',{redirect:'manual'});await expectStatus(unslashedNews,301);assert.match(unslashedNews.headers.get('location')||'',/\/news\/$/);
     const newsListing=await (await request('/news/')).text();assert.match(newsListing,new RegExp(`/content/${postId}/`));assert.ok(newsListing.indexOf('خبر آزمون')<newsListing.indexOf('احداث راه دسترسی مجتمع صنفی سامان'),'newer news must appear first');assert.match(newsListing,/class="content-date"/);
-    assert.match(newsListing,/احداث راه دسترسی مجتمع صنفی سامان/);assert.match(newsListing,/سامان سرویس/);assert.match(newsListing,/saman-groundbreaking-1405\.mp4/);assert.match(newsListing,/آماده‌سازی پروژه مجتمع صنفی سامان/);assert.match(newsListing,/خاک‌برداری مجتمع صنفی سامان/);assert.match(newsListing,/saman-site-preparation-1405-08-21\.mp4/);assert.match(newsListing,/saman-excavation-1405-08-28-1\.mp4/);assert.match(newsListing,/۷ آذر ۱۴۰۵/);
+    assert.match(newsListing,/احداث راه دسترسی مجتمع صنفی سامان/);assert.match(newsListing,/سامان سرویس/);assert.ok(newsListing.includes('/watch/saman-groundbreaking-1405/1/'));assert.match(newsListing,/آماده‌سازی پروژه مجتمع صنفی سامان/);assert.match(newsListing,/خاک‌برداری مجتمع صنفی سامان/);assert.ok(newsListing.includes('/watch/saman-site-preparation-1405-08-21/1/'));assert.ok(newsListing.includes('/watch/saman-excavation-1405-08-28/1/'));assert.match(newsListing,/۷ آذر ۱۴۰۵/);
     const bankArticle=await request('/news/saman-karafarin-agreement/');await expectStatus(bankArticle,200);assert.match(await bankArticle.text(),/بانک کارآفرین/);
     const visitResponse=await request('/news/saman-bank-maskan-visit-1405-09-18/');await expectStatus(visitResponse,200);
-    const visitHtml=await visitResponse.text();assert.match(visitHtml,/بازدید معاون بانک مسکن/);assert.match(visitHtml,/۱۸ آذر ۱۴۰۵/);assert.match(visitHtml,/saman-bank-maskan-visit-1405-09-18\.mp4/);assert.match(visitHtml,/NewsArticle/);assert.match(visitHtml,/VideoObject/);assert.match(visitHtml,/saman-bank-maskan-visit-1405-09-18\.webp/);assert.match(visitHtml,/preload="none"/);
+    const visitHtml=await visitResponse.text();assert.match(visitHtml,/بازدید معاون بانک مسکن/);assert.match(visitHtml,/۱۸ آذر ۱۴۰۵/);assert.ok(visitHtml.includes('/watch/saman-bank-maskan-visit-1405-09-18/1/'));assert.match(visitHtml,/NewsArticle/);assert.doesNotMatch(visitHtml,/<video\b/);assert.match(visitHtml,/saman-bank-maskan-visit-1405-09-18\.webp/);
     const visitImageUrl=JSON.parse(visitHtml.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'][0].image[0];
     const visitCover=await request(new URL(visitImageUrl).pathname);await expectStatus(visitCover,200);assert.match(visitCover.headers.get('content-type'),/image\/webp/);
     for(const path of ['/shahrak/','/shahrak/documents/','/sitemap-content.xml','/sitemap-videos.xml'])assert.match(await (await request(path)).text(),/saman-bank-maskan-visit-1405-09-18/);
     const homepageHtml=await (await request('/')).text();assert.match(homepageHtml,/name="business-profile-verification" content="i3tRXKD1lvzZYgzTZgEXIANE4VygaEvvLjBiJYZp48I"/);assert.doesNotMatch(homepageHtml,/<div class="site-loader"/);assert.match(homepageHtml,/fetchpriority="high"/);
     const accessRoad=await request('/news/saman-access-road/');await expectStatus(accessRoad,200);const accessRoadHtml=await accessRoad.text();assert.match(accessRoadHtml,/احداث راه دسترسی/);assert.match(accessRoadHtml,/saman-access-road-plan/);assert.match(accessRoadHtml,/نقشه فنی مسیر راه دسترسی/);
     const serviceTechnology=await request('/news/saman-service-technology-park/');await expectStatus(serviceTechnology,200);assert.match(await serviceTechnology.text(),/class="news-article-image"/);
-    const groundbreaking=await request('/news/saman-groundbreaking-1405/');await expectStatus(groundbreaking,200);const groundbreakingHtml=await groundbreaking.text();assert.match(groundbreakingHtml,/مراسم کلنگ‌زنی/);assert.match(groundbreakingHtml,/saman-groundbreaking-1405\.mp4/);assert.match(groundbreakingHtml,/VideoObject/);assert.match(groundbreakingHtml,/BreadcrumbList/);assert.match(groundbreakingHtml,/ImageObject/);
+    const groundbreaking=await request('/news/saman-groundbreaking-1405/');await expectStatus(groundbreaking,200);const groundbreakingHtml=await groundbreaking.text();assert.match(groundbreakingHtml,/مراسم کلنگ‌زنی/);assert.ok(groundbreakingHtml.includes('/watch/saman-groundbreaking-1405/1/'));assert.doesNotMatch(groundbreakingHtml,/<video\b/);assert.match(groundbreakingHtml,/BreadcrumbList/);assert.match(groundbreakingHtml,/ImageObject/);
     const groundbreakingVideo=await request('/assets/saman-groundbreaking-1405.mp4',{headers:{range:'bytes=0-127'}});await expectStatus(groundbreakingVideo,206);assert.equal((await groundbreakingVideo.arrayBuffer()).byteLength,128);
-    const preparation=await request('/news/saman-site-preparation-1405-08-21/');await expectStatus(preparation,200);const preparationHtml=await preparation.text();assert.match(preparationHtml,/saman-site-preparation-1405-08-21\.mp4/);assert.match(preparationHtml,/rel="canonical" href="https:\/\/bamarak\.com\/news\/saman-site-preparation-1405-08-21\/"/);assert.match(preparationHtml,/max-video-preview:-1/);assert.match(preparationHtml,/article:published_time/);
-    const excavation=await request('/news/saman-excavation-1405-08-28/');await expectStatus(excavation,200);const excavationHtml=await excavation.text();assert.match(excavationHtml,/saman-excavation-1405-08-28-1\.mp4/);assert.match(excavationHtml,/saman-excavation-1405-08-28-2\.mp4/);assert.equal((excavationHtml.match(/VideoObject/g)||[]).length,2);
+    const preparation=await request('/news/saman-site-preparation-1405-08-21/');await expectStatus(preparation,200);const preparationHtml=await preparation.text();assert.ok(preparationHtml.includes('/watch/saman-site-preparation-1405-08-21/1/'));assert.match(preparationHtml,/rel="canonical" href="https:\/\/bamarak\.com\/news\/saman-site-preparation-1405-08-21\/"/);assert.match(preparationHtml,/max-video-preview:-1/);assert.match(preparationHtml,/article:published_time/);
+    const excavation=await request('/news/saman-excavation-1405-08-28/');await expectStatus(excavation,200);const excavationHtml=await excavation.text();assert.ok(excavationHtml.includes('/watch/saman-excavation-1405-08-28/1/'));assert.ok(excavationHtml.includes('/watch/saman-excavation-1405-08-28/2/'));assert.doesNotMatch(excavationHtml,/<video\b/);
     for(const videoPath of ['/assets/saman-site-preparation-1405-08-21.mp4','/assets/saman-excavation-1405-08-28-1.mp4','/assets/saman-excavation-1405-08-28-2.mp4']) {const ranged=await request(videoPath,{headers:{range:'bytes=0-127'}});await expectStatus(ranged,206);assert.equal((await ranged.arrayBuffer()).byteLength,128);}
     for(const samanPath of ['/shahrak/','/shahrak/documents/']) {const samanHtml=await (await request(samanPath)).text();assert.match(samanHtml,/آماده‌سازی پروژه مجتمع صنفی سامان/);assert.match(samanHtml,/خاک‌برداری مجتمع صنفی سامان/);assert.match(samanHtml,/saman-news-grid/);}
     const adminPosts=await (await request('/api/posts',{headers:{cookie:adminCookie}})).json();const bankPost=adminPosts.data.find(item=>item.source_key==='saman-karafarin-agreement');assert.ok(bankPost,'bank article must be editable in dashboard');assert.ok(adminPosts.data.some(item=>item.id===1&&item.source_key===null),'existing seeded articles must remain available');
@@ -404,6 +435,20 @@ test("Node production runtime completes registration, OTP, finalization, login a
     const legacyBank=await request(`/content/${bankPost.id}/`,{redirect:'manual'});await expectStatus(legacyBank,301);assert.match(legacyBank.headers.get('location')||'',/\/news\/saman-karafarin-agreement\/$/);
     const sitemap=await (await request('/sitemap-content.xml')).text();assert.match(sitemap,new RegExp(`/content/${postId}/`));assert.match(sitemap,/\/news\/saman-groundbreaking-1405\//);assert.match(sitemap,/\/news\/saman-access-road\//);assert.match(sitemap,/\/news\/saman-service-technology-park\//);
     const videoSitemap=await (await request('/sitemap-videos.xml')).text();assert.match(videoSitemap,/xmlns:video=/);assert.match(videoSitemap,/saman-groundbreaking-1405\.mp4/);assert.match(videoSitemap,/saman-site-preparation-1405-08-21\.mp4/);assert.match(videoSitemap,/saman-excavation-1405-08-28-1\.mp4/);assert.match(videoSitemap,/saman-excavation-1405-08-28-2\.mp4/);assert.match(videoSitemap,/<video:title>مراسم کلنگ‌زنی/);
+    const watchPages=Array.from(videoSitemap.matchAll(/<loc>https:\/\/bamarak\.com([^<]+)<\/loc>/g),m=>m[1]);
+    assert.equal(new Set(watchPages).size,5);
+    for(const path of watchPages){
+      assert.ok(path.startsWith('/watch/'));
+      const res=await request(path);await expectStatus(res,200);
+      const html=await res.text();
+      assert.ok(html.includes('rel="canonical" href="https://bamarak.com'+path+'"'));
+      assert.equal(html.match(/<video\b/g)?.length,1);
+      const schema=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+      assert.equal(schema['@type'],'VideoObject');
+      assert.ok(html.includes('src="'+new URL(schema.contentUrl).pathname+'"'));
+      assert.ok(videoSitemap.includes('<video:content_loc>'+schema.contentUrl+'</video:content_loc>'));
+    }
+    await expectStatus(await request('/watch/saman-groundbreaking-1405/2/'),404);
     const articleResponse=await request('/api/posts',{method:'POST',headers:serviceHeaders,body:JSON.stringify({title:'مقاله آزمون',excerpt:'خلاصه مقاله',body:'متن مقاله',content_type:'article',category:'دیدگاه',status:'published'})});
     await expectStatus(articleResponse,201);const articleId=(await articleResponse.json()).id;
     const articlesPage=await (await request('/articles/')).text();assert.match(articlesPage,new RegExp(`/content/${articleId}/`));assert.match(articlesPage,/saman-dehi-sonof-mozahem/);
@@ -457,7 +502,7 @@ test("Node production runtime completes registration, OTP, finalization, login a
     assert.equal(backupSummary.data.backup.last_run.status,'success');
     assert.equal(Boolean(backupSummary.data.backup.last_run.email_sent),false);
     assert.equal('email' in backupSummary.data.backup,false);
-    const resetRateWindows=()=>{const c=new DatabaseSync(join(dataDirectory,'bani-arg.sqlite'));c.exec('UPDATE request_limits SET window_started=0');c.close();};resetRateWindows();
+    resetRateWindows();
     for(let i=0;i<8;i++)await expectStatus(await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'WrongPass1234'})}),401);
     await expectStatus(await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'NewPass1234'})}),429);
     resetRateWindows();await expectStatus(await request('/api/fukatis/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'integration_user',password:'NewPass1234'})}),200);

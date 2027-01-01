@@ -50,6 +50,7 @@
     status.textContent=body.sms_state==='sent'?'پیامک کد پیگیری برای ارسال پذیرفته شد.':'فرم ثبت شده و کد پیگیری محفوظ است؛ وضعیت ارسال پیامک را از پنل پیگیری کنید.';
   }
   function errorText(code) {
+    if(window.samanHuman.message(code))return window.samanHuman.message(code);
     var map = {
       invalid_registration_fields:'اطلاعات واردشده کامل یا معتبر نیست.', registration_exists:'این نام کاربری، شماره تماس یا کد ملی قبلاً ثبت شده است.', invalid_license_code:'شماره جواز در فهرست مجاز ثبت‌نام یافت نشد؛ شماره را بررسی کنید یا با پشتیبانی تماس بگیرید.', property_unavailable:'ظرفیت این نوع ملک تکمیل شده است.', invalid_document:'یکی از فایل‌ها خالی یا بیش از ۵ مگابایت است.', invalid_document_type:'فرمت مدرک مجاز نیست؛ فقط JPG، PNG یا PDF انتخاب کنید.', invalid_document_content:'محتوای یکی از مدارک معتبر یا کامل نیست؛ فایل را دوباره با فرمت JPG، PNG یا PDF ذخیره و بارگذاری کنید.', storage_unavailable:'فضای امن مدارک در دسترس نیست.', verification_failed:'کد پیامکی نامعتبر یا منقضی شده است.', sms_not_configured:'سامانه پیامکی هنوز فعال نشده است؛ با پشتیبانی تماس بگیرید.', sms_delivery_failed:'ارسال پیامک ناموفق بود؛ کمی بعد دوباره تلاش کنید.', auth_not_configured:'کلید امنیتی سامانه تنظیم نشده است؛ با پشتیبانی تماس بگیرید.', too_many_attempts:'تعداد تلاش‌ها بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.', invalid_registration_token:'مهلت ثبت‌نام تمام شده؛ لطفاً دوباره شروع کنید.', invalid_registration_state:'وضعیت این ثبت‌نام اجازه ادامه فرایند را نمی‌دهد؛ ثبت‌نام را از ابتدا شروع کنید.', registration_not_verified:'تأیید اطلاعات و قوانین کامل نشده است.', payload_too_large:'حجم مجموع فایل‌ها بیش از حد مجاز است.', internal_error:'در پردازش ثبت‌نام خطای موقت سرور رخ داد؛ کمی بعد دوباره تلاش کنید.', request_failed:'ارتباط با سرور ثبت‌نام برقرار نشد؛ اتصال اینترنت را بررسی کنید.'
     };
@@ -88,8 +89,8 @@
     data.set('accept_consultation','1');
     data.set('bank_loan', $('#aiinv_bank_loan').checked ? '1' : '0'); data.set('identity_file', $('#aiinv_file_nid').files[0]); data.set('license_file', $('#aiinv_file_license').files[0]);
     setLoading(button,true,'در حال بارگذاری مدارک...');
-    try { var body = await jsonResponse(await (uploadUI ? uploadUI.send('/api/fukatis/register',data,fileIds) : fetch('/api/fukatis/register',{method:'POST',body:data}))); if(uploadUI)uploadUI.success(fileIds); token=body.token; rememberFlow(2); toast('اطلاعات ثبت شد؛ کد تایید را وارد کنید'); setStep(2); }
-    catch(error){ if(uploadUI)uploadUI.fail(fileIds,errorText(error.message)); toast(errorText(error.message),'error'); }
+    try { data.set('humanToken',await window.samanHuman.token('register')); var body = await jsonResponse(await (uploadUI ? uploadUI.send('/api/fukatis/register',data,fileIds) : fetch('/api/fukatis/register',{method:'POST',body:data}))); if(uploadUI)uploadUI.success(fileIds); token=body.token; rememberFlow(2); toast('اطلاعات ثبت شد؛ کد تایید را وارد کنید'); setStep(2); }
+    catch(error){ if(uploadUI&&!error.message.startsWith('guard_'))uploadUI.fail(fileIds,errorText(error.message)); toast(errorText(error.message),'error'); }
     finally{ setLoading(button,false); }
   });
 
@@ -103,7 +104,7 @@
 
   $('#aiinv_otp_resend').addEventListener('click',async function(){
     var button=this;if(!token)return toast('ابتدا ثبت‌نام را شروع کنید','error');setLoading(button,true,'در حال ارسال...');
-    try{await jsonResponse(await fetch('/api/fukatis/verify/resend',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token})}));toast('کد تأیید جدید ارسال شد');}
+    try{await jsonResponse(await fetch('/api/fukatis/verify/resend',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token,humanToken:await window.samanHuman.token('resend')})}));toast('کد تأیید جدید ارسال شد');}
     catch(error){toast(errorText(error.message),'error');}finally{setLoading(button,false);}
   });
 

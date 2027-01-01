@@ -1,3 +1,4 @@
+import {createCheck,checkHuman,allowPhone} from './shahrak-guard.js';
 import {participationAccess,paymentAccessRoute} from './payment-access.js';
 import {recordSecurity,activityRoute} from './account-activity.js';
 import {smsDeliveryRoute} from './sms-delivery.js';
@@ -729,6 +730,15 @@ async function putPrivateDocument(env, prefix, kind, file, maxSize = 5_000_000) 
 }
 
 async function handleFukatisApi(request, env, url) {
+  if (url.pathname === '/api/fukatis/human-check' && request.method === 'GET') {
+    const action=url.searchParams.get('action');
+    if(!['login','register','reset','resend'].includes(action))return json({error:'invalid_action'},400,NO_STORE);
+    if(!await consumeRateLimit(env,request,'shahrak-check',24,300))return json({error:'too_many_attempts'},429,NO_STORE);
+    return json(await createCheck(env,action),200,NO_STORE);
+  }
+  const guardError = error => json({ok:false,error},403,NO_STORE);
+  const phoneLimit = () => json({ok:false,error:'otp_throttled'},429,NO_STORE);
+
  if(['/api/fukatis/participation-access','/api/fukatis/admin/participation-access'].includes(url.pathname))return paymentAccessRoute(request,env,url,{json,bodyJson,currentFukatisUser,consumeRateLimit,actor:url.pathname.includes('/admin/')?(await (await isFukatisAdminAuthenticated(request,env)?getFukatisAdminConfig(env):getAuthConfig(env))).username:''});
   if(['/api/fukatis/security-events','/api/fukatis/activity','/api/fukatis/admin/security-events','/api/fukatis/admin/activity'].includes(url.pathname))return activityRoute(request,env,url,{json,bodyJson,currentFukatisUser});
   if(url.pathname==='/api/fukatis/admin/sms-delivery')return smsDeliveryRoute(request,env,url,{json:(data,status=200)=>json(data,status,NO_STORE),bodyJson,consumeRateLimit});
@@ -916,6 +926,8 @@ async function handleFukatisApi(request, env, url) {
     if (!fukatisSessionSecret(env)) return json({ ok:false, error:"auth_not_configured" }, 503, NO_STORE);
     if (!await consumeRateLimit(env, request, "fukatis-login", 8, 600)) return json({ ok:false, error:"too_many_attempts" }, 429, NO_STORE);
     const input = await bodyJson(request);
+    const failure = await checkHuman(env, input.humanToken, 'login');
+    if (failure) return guardError(failure);
     const username = cleanText(input.username, 60);
     const password = String(input.password || "").slice(0, 128);
     if (!await consumeNamedRateLimit(env,"fukatis-login-account",username||"empty",12,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
@@ -967,11 +979,13 @@ async function handleFukatisApi(request, env, url) {
     if (!await smsConfigured(env)) return json({ok:false,error:"sms_not_configured"},503,NO_STORE);
     if (!await consumeRateLimit(env, request, "password-reset-request", 3, 900)) return json({ ok:false, error:"too_many_attempts" }, 429, NO_STORE);
     const input = await bodyJson(request);
+    const failure = await checkHuman(env, input.humanToken, 'reset');
+    if (failure) return guardError(failure);
     const username = cleanText(input.username, 60);
     const phone = normalizeDigits(input.phone).replace(/\D/g, "");
     const nationalId = normalizeDigits(input.national_id).replace(/\D/g, "");
     const row = await env.DB.prepare("SELECT id FROM fukatis_registrations WHERE username=? AND phone=? AND national_id=? LIMIT 1").bind(username, phone, nationalId).first();
-    if (row) await issueChallenge(env, "password_reset", row.id, phone);
+    if (row && await allowPhone(env,phone,consumeNamedRateLimit)) await issueChallenge(env, "password_reset", row.id, phone);
     return json({ ok: true }, 200, NO_STORE);
   }
 
@@ -998,6 +1012,8 @@ async function handleFukatisApi(request, env, url) {
     const size = Number(request.headers.get("content-length") || 0);
     if (size > 11_000_000) return json({ ok: false, error: "payload_too_large" }, 413);
     const form = await request.formData();
+    const failure = await checkHuman(env, form.get('humanToken'), 'register');
+    if (failure) return guardError(failure);
     if(form.get('accept_terms')!=='1'||form.get('terms_version')!==TERMS_VERSION)return json({ok:false,error:'terms_acceptance_required'},422,NO_STORE);
     if(form.get('accept_consultation')!=='1')return json({ok:false,error:'consultation_consent_required'},422,NO_STORE);
     const fullName = cleanText(form.get("full_name"), 100);
@@ -1016,6 +1032,7 @@ async function handleFukatisApi(request, env, url) {
     const property = {label:'پیش‌ثبت‌نام مشارکت'};
     const duplicate = await env.DB.prepare("SELECT username,phone,national_id FROM fukatis_registrations WHERE username=? OR phone=? OR national_id=? LIMIT 1").bind(username, phone, nationalId).first();
     if (duplicate) return json({ ok: false, error: "registration_exists" }, 409);
+    if (!await allowPhone(env,phone,consumeNamedRateLimit)) return phoneLimit();
     const identityFile = form.get("identity_file");
     const licenseFile = form.get("license_file");
     const objectPrefix = crypto.randomUUID();
@@ -1061,9 +1078,12 @@ async function handleFukatisApi(request, env, url) {
     if (!await smsConfigured(env)) return json({ok:false,error:"sms_not_configured"},503,NO_STORE);
     if (!await consumeRateLimit(env,request,"fukatis-resend",3,900)) return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
     const input=await bodyJson(request),registration=await registrationFromToken(input.token,env);
+    const failure = await checkHuman(env, input.humanToken, 'resend');
+    if (failure) return guardError(failure);
     if(!registration)return json({ok:false,error:"invalid_registration_token"},401,NO_STORE);
     if(registration.status!=="pending_verification")return json({ok:false,error:"invalid_registration_state"},409,NO_STORE);
     if(!await consumeNamedRateLimit(env,"fukatis-resend-account",registration.id,3,900))return json({ok:false,error:"too_many_attempts"},429,NO_STORE);
+    if (!await allowPhone(env,registration.phone,consumeNamedRateLimit)) return phoneLimit();
     await issueChallenge(env,"registration",registration.id,registration.phone);
     return json({ok:true},200,NO_STORE);
   }
@@ -1471,7 +1491,7 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
     const renderCard=post=>{
       const date=publishedDate(post.published_at), dateMarkup=date?`<span class="content-date">انتشار: <time datetime="${escapeHtml(String(post.published_at).replace(' ','T')+'Z')}">${escapeHtml(date)}</time></span>`:'';
       const videoPath=postVideoPath(post);
-      const newsMedia=videoPath?`<div class="news-story-video"><video controls playsinline preload="none" poster="${postVideoPoster(post)}" width="640" height="360" aria-label="${escapeHtml(post.title)}"><source src="${videoPath}" type="video/mp4">مرورگر شما امکان پخش این ویدئو را ندارد.</video></div>`:post.image_key?`<a class="news-story-image" href="${postPath(post)}" tabindex="-1" aria-hidden="true"><img src="/media/content/${Number(post.id)}" alt="" loading="lazy"></a>`:'<div class="news-story-placeholder" aria-hidden="true"><span>BA</span></div>';
+      const newsMedia=videoPath?videoLink(post):post.image_key?`<a class="news-story-image" href="${postPath(post)}" tabindex="-1" aria-hidden="true"><img src="/media/content/${Number(post.id)}" alt="" loading="lazy"></a>`:'<div class="news-story-placeholder" aria-hidden="true"><span>BA</span></div>';
       return listingType === 'news' ? `<article class="hub-card news-story">${newsMedia}<div class="news-story-copy"><div class="content-card-meta"><span class="hub-card-tag">${escapeHtml(post.category)}</span>${dateMarkup}</div><h3><a href="${postPath(post)}">${escapeHtml(post.title)}</a></h3><p>${escapeHtml(post.excerpt)}</p><a class="news-story-link" href="${postPath(post)}">خواندن خبر <span aria-hidden="true">←</span></a></div></article>` : `<article class="hub-card article-card">${post.image_key?`<img class="news-card-image" src="/media/content/${Number(post.id)}" alt="${escapeHtml(post.title)}" loading="lazy">`:''}<div class="content-card-meta"><span class="hub-card-tag">${escapeHtml(post.category)}</span>${dateMarkup}</div><h2>${escapeHtml(post.title)}</h2><p>${escapeHtml(post.excerpt)}</p><a class="hub-card-link" href="${postPath(post)}">مطالعه مقاله ←</a></article>`;
     };
     const rows=entries.results||[], cards=rows.map(renderCard).join("");
@@ -1494,7 +1514,7 @@ async function staticResponse(request, env, url, authenticated, fukatisAdminAuth
     const entries=await env.DB.prepare("SELECT id,title,excerpt,category,image_key,source_key,content_type,published_at FROM posts WHERE status='published' AND content_type='news' AND body<>'' ORDER BY published_at DESC,id DESC LIMIT 100").all();
     const cards=(entries.results||[]).map(post=>{
       const videoPath=postVideoPath(post), href=postPath(post), date=publishedDate(post.published_at);
-      const media=videoPath?`<div class="saman-news-media"><video controls playsinline preload="none" poster="${postVideoPoster(post)}" width="640" height="360" aria-label="${escapeHtml(post.title)}"><source src="${videoPath}" type="video/mp4">مرورگر شما امکان پخش این ویدئو را ندارد.</video></div>`:post.image_key?`<a class="saman-news-media" href="${href}" aria-label="مشاهده ${escapeHtml(post.title)}"><img src="/media/content/${Number(post.id)}" alt="${escapeHtml(post.title)}" loading="lazy"></a>`:`<a class="saman-news-media" href="${href}" aria-label="مشاهده ${escapeHtml(post.title)}"><span class="saman-news-placeholder" aria-hidden="true">بانی ارگ</span></a>`;
+      const media=videoPath?videoLink(post):post.image_key?`<a class="saman-news-media" href="${href}" aria-label="مشاهده ${escapeHtml(post.title)}"><img src="/media/content/${Number(post.id)}" alt="${escapeHtml(post.title)}" loading="lazy"></a>`:`<a class="saman-news-media" href="${href}" aria-label="مشاهده ${escapeHtml(post.title)}"><span class="saman-news-placeholder" aria-hidden="true">بانی ارگ</span></a>`;
       return `<article class="saman-news-card">${media}<div class="saman-news-copy"><div class="saman-news-meta"><span>${escapeHtml(post.category)}</span>${date?`<time datetime="${escapeHtml(String(post.published_at).replace(' ','T')+'Z')}">${escapeHtml(date)}</time>`:''}</div><h3><a href="${href}">${escapeHtml(post.title)}</a></h3><p>${escapeHtml(post.excerpt)}</p><a class="saman-news-link" href="${href}">مشاهده خبر <span aria-hidden="true">←</span></a></div></article>`;
     }).join('');
     const html=await response.text(), updatedHeaders=new Headers(response.headers);
@@ -1554,21 +1574,57 @@ function postVideoPoster(post) {
   return posters[String(post?.source_key||'')] || '/assets/hero-panorama-640.webp';
 }
 
+function watchPath(post,index=0) {
+  return `/watch/${post.source_key}/${index+1}/`;
+}
+
+function videoLink(post,index=0) {
+  const label=postVideoPaths(post).length>1?'تماشای بخش '+(index+1).toLocaleString('fa-IR'):'تماشای ویدیو';
+  return `<a class="watch-cover" href="${watchPath(post,index)}"><img src="${postVideoPoster(post)}" width="640" height="360" loading="lazy" alt=""><span>▶ &nbsp; ${label}</span></a>`;
+}
+
+async function watchResponse(env,key,index) {
+  const post=await env.DB.prepare("SELECT id,title,excerpt,source_key,content_type,published_at FROM posts WHERE source_key=? AND status='published' AND body<>''").bind(key).first();
+  const paths=postVideoPaths(post);
+  if(!paths[index])return new Response('ویدیو یافت نشد',{status:404});
+  const canonical='https://bamarak.com'+watchPath(post,index);
+  const name=post.title+(paths.length>1?' - بخش '+(index+1):'');
+  const title=escapeHtml(name), description=escapeHtml(post.excerpt||name);
+  const poster=postVideoPoster(post);
+  const schema=JSON.stringify({'@context':'https://schema.org','@type':'VideoObject','@id':canonical+'#video',
+    name,description:post.excerpt||name,thumbnailUrl:'https://bamarak.com'+poster,
+    uploadDate:new Date(post.published_at.replace(' ','T').replace(/Z?$/,'Z')).toISOString(),
+    contentUrl:'https://bamarak.com'+paths[index],mainEntityOfPage:canonical}).replace(/</g,'\\u003c');
+  const others=paths.map((_,i)=>i===index?'':`<a href="${watchPath(post,i)}">تماشای بخش ${(i+1).toLocaleString('fa-IR')}</a>`).join('');
+  const html=`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>${title} | ویدیوی بانی ارگ</title><meta name="description" content="${description}">
+    <link rel="canonical" href="${canonical}"><meta name="robots" content="index,follow,max-video-preview:-1,max-image-preview:large">
+    <meta property="og:type" content="video.other"><meta property="og:title" content="${title}">
+    <meta property="og:url" content="${canonical}"><meta property="og:image" content="https://bamarak.com${poster}">
+    <meta property="og:video" content="https://bamarak.com${paths[index]}">
+    <link rel="stylesheet" href="/assets/watch.css"><script type="application/ld+json">${schema}</script>
+    </head><body class="watch-page"><main><nav><a href="/">بانی ارگ مشاغل</a><a href="/news/">همهٔ اخبار ←</a></nav>
+    <h1>${title}</h1><video controls playsinline preload="metadata" poster="${poster}" src="${paths[index]}" aria-label="${title}"></video>
+    <p>${description}</p><nav><a href="${postPath(post)}">خواندن متن خبر ←</a>${others}</nav></main></body></html>`;
+  return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public, max-age=60',
+    'content-security-policy':"default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"}});
+}
+
 async function publicContentResponse(env, id, bySource=false) {
   const post = await env.DB.prepare(`SELECT id,title,excerpt,category,body,content_type,image_key,source_key,published_at,updated_at FROM posts WHERE ${bySource?'source_key':'id'}=? AND status='published' AND body<>''`).bind(id).first();
   if (!post) return new Response("مطلب پیدا نشد", {status:404,headers:{"content-type":"text/plain; charset=utf-8","x-robots-tag":"noindex"}});
   const title=escapeHtml(post.title), description=escapeHtml(post.excerpt), category=escapeHtml(post.category);
   const canonical=`https://bamarak.com${postPath(post)}`, listing=post.content_type === "news" ? "/news/" : "/articles/";
   const imageUrl=post.image_key?`https://bamarak.com/media/content/${Number(post.id)}`:'';
-  const videoPaths=postVideoPaths(post), videoPath=videoPaths[0]||'', videoUrls=videoPaths.map(path=>`https://bamarak.com${path}`), videoUrl=videoUrls[0]||'';
+  const videoPaths=postVideoPaths(post);
   const paragraphs=String(post.body).split(/\n\s*\n/).map(p=>`<p>${escapeHtml(p).replace(/\n/g,"<br>")}</p>`).join("");
   const inlineImages=post.source_key==='saman-access-road'?[{src:'/assets/saman-access-road-plan.jpg',alt:'نقشه فنی مسیر راه دسترسی مجتمع صنفی سامان',caption:'نقشه فنی مسیر و جانمایی راه دسترسی مجتمع صنفی سامان'}]:[];
   const inlineMedia=inlineImages.map(image=>`<figure class="news-article-inline-media"><a href="${image.src}" target="_blank" rel="noopener"><img src="${image.src}" alt="${image.alt}" loading="lazy"></a><figcaption>${image.caption}</figcaption></figure>`).join('');
-  const socialImageUrl=imageUrl||(videoUrl?`https://bamarak.com${postVideoPoster(post)}`:'');
+  const socialImageUrl=imageUrl||(videoPaths.length?`https://bamarak.com${postVideoPoster(post)}`:'');
   const publisher={"@type":"Organization","@id":"https://bamarak.com/#organization",name:"بانی ارگ مشاغل",url:"https://bamarak.com/",logo:{"@type":"ImageObject",url:"https://bamarak.com/assets/bani-arg-logo-small.webp"}};
   const schemaImages=[socialImageUrl,...inlineImages.map(image=>`https://bamarak.com${image.src}`)].filter(Boolean);
-  const videoSchemas=videoUrls.map((contentUrl,index)=>({"@type":"VideoObject","@id":`${canonical}#video-${index+1}`,name:videoUrls.length>1?`${post.title} - بخش ${index+1}`:post.title,description:post.excerpt,thumbnailUrl:`https://bamarak.com${postVideoPoster(post)}`,uploadDate:post.published_at?.replace(" ","T")+"Z",contentUrl}));
-  const articleSchema={"@type":post.content_type === "news" ? "NewsArticle" : "Article","@id":`${canonical}#article`,headline:post.title,description:post.excerpt,...(schemaImages.length?{image:schemaImages}:{}),...(videoSchemas.length?{video:videoSchemas.length===1?videoSchemas[0]:videoSchemas}:{}),inLanguage:"fa-IR",mainEntityOfPage:{"@type":"WebPage","@id":canonical},datePublished:post.published_at?.replace(" ","T")+"Z",dateModified:post.updated_at?.replace(" ","T")+"Z",author:{"@type":"Organization",name:"بانی ارگ مشاغل",url:"https://bamarak.com/"},publisher};
+  const articleSchema={"@type":post.content_type === "news" ? "NewsArticle" : "Article","@id":`${canonical}#article`,headline:post.title,description:post.excerpt,...(schemaImages.length?{image:schemaImages}:{}),inLanguage:"fa-IR",mainEntityOfPage:{"@type":"WebPage","@id":canonical},datePublished:post.published_at?.replace(" ","T")+"Z",dateModified:post.updated_at?.replace(" ","T")+"Z",author:{"@type":"Organization",name:"بانی ارگ مشاغل",url:"https://bamarak.com/"},publisher};
   const breadcrumbSchema={"@type":"BreadcrumbList","@id":`${canonical}#breadcrumb`,itemListElement:[{"@type":"ListItem",position:1,name:"خانه",item:"https://bamarak.com/"},{"@type":"ListItem",position:2,name:post.content_type === "news" ? "اخبار" : "مقالات",item:`https://bamarak.com${listing}`},{"@type":"ListItem",position:3,name:post.title,item:canonical}]};
   const schema=JSON.stringify({"@context":"https://schema.org","@graph":[articleSchema,breadcrumbSchema,publisher]}).replace(/</g,"\\u003c");
   const publishedIso=escapeHtml(String(post.published_at||'').replace(' ','T')+'Z'), modifiedIso=escapeHtml(String(post.updated_at||post.published_at||'').replace(' ','T')+'Z');
@@ -1579,8 +1635,8 @@ async function publicContentResponse(env, id, bySource=false) {
   let renderedHtml=html.replace('class="content-page"',`class="${pageClass}"`).replace('/assets/content-pages.css?v=20261210-assets-1','/assets/content-pages.css?v=20261210-assets-1').replace('<p class="hub-kicker">',`${breadcrumb}<p class="hub-kicker">`).replace('<div class="hub-main">',`${dateMarkup}<div class="hub-main">`);
   if(post.image_key==='/assets/arak-wastewater-investment-1405-09-23.webp')renderedHtml=renderedHtml.replace('class="news-article-image"','class="news-article-image" width="1280" height="577" decoding="async" fetchpriority="high"');
   if(videoPaths.length) {
-    const videoMarkup=`<div class="news-article-videos" aria-label="ویدیوهای خبر">${videoPaths.map((path,index)=>`<figure class="news-article-video-card"><video class="news-article-video" controls playsinline preload="none" poster="${postVideoPoster(post)}" width="640" height="360" aria-label="${title}${videoPaths.length>1?` - بخش ${index+1}`:''}"><source src="${path}" type="video/mp4">مرورگر شما امکان پخش این ویدئو را ندارد.</video>${videoPaths.length>1?`<figcaption>ویدیوی بخش ${index===0?'اول':'دوم'}</figcaption>`:''}</figure>`).join('')}</div>`;
-    renderedHtml=renderedHtml.replace('</head>',`<meta property="og:image" content="${socialImageUrl}"><meta property="og:video" content="${videoUrl}"><meta property="og:video:type" content="video/mp4"></head>`).replace('<div class="news-article">',`<div class="news-article">${videoMarkup}`);
+    const videoMarkup=`<div class="news-article-videos" aria-label="ویدیوهای خبر">${videoPaths.map((path,index)=>`<figure class="news-article-video-card">${videoLink(post,index)}${videoPaths.length>1?`<figcaption>ویدیوی بخش ${index===0?'اول':'دوم'}</figcaption>`:''}</figure>`).join('')}</div>`;
+    renderedHtml=renderedHtml.replace('</head>',`<meta property="og:image" content="${socialImageUrl}"><link rel="stylesheet" href="/assets/watch.css"></head>`).replace('<div class="news-article">',`<div class="news-article">${videoMarkup}`);
   }
   return new Response(siteFoundation(renderedHtml),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","content-security-policy":"default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"}});
 }
@@ -1593,7 +1649,7 @@ async function contentSitemapResponse(env) {
 
 async function videoSitemapResponse(env) {
   const entries=await env.DB.prepare("SELECT id,title,excerpt,source_key,content_type,published_at FROM posts WHERE status='published' AND body<>'' ORDER BY id").all();
-  const rows=(entries.results||[]).flatMap(post=>postVideoPaths(post).map((videoPath,index)=>`<url><loc>https://bamarak.com${postPath(post)}</loc><video:video><video:thumbnail_loc>https://bamarak.com${postVideoPoster(post)}</video:thumbnail_loc><video:title>${escapeHtml(postVideoPaths(post).length>1?`${post.title} - بخش ${index+1}`:post.title)}</video:title><video:description>${escapeHtml(post.excerpt)}</video:description><video:content_loc>https://bamarak.com${videoPath}</video:content_loc><video:publication_date>${escapeHtml(String(post.published_at).replace(" ","T"))}Z</video:publication_date><video:family_friendly>yes</video:family_friendly></video:video></url>`)).join("");
+  const rows=(entries.results||[]).flatMap(post=>postVideoPaths(post).map((videoPath,index)=>`<url><loc>https://bamarak.com${watchPath(post,index)}</loc><video:video><video:thumbnail_loc>https://bamarak.com${postVideoPoster(post)}</video:thumbnail_loc><video:title>${escapeHtml(postVideoPaths(post).length>1?`${post.title} - بخش ${index+1}`:post.title)}</video:title><video:description>${escapeHtml(post.excerpt)}</video:description><video:content_loc>https://bamarak.com${videoPath}</video:content_loc><video:publication_date>${escapeHtml(String(post.published_at).replace(" ","T"))}Z</video:publication_date><video:family_friendly>yes</video:family_friendly></video:video></url>`)).join("");
   return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">${rows}</urlset>`,{headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff"}});
 }
 
@@ -1655,6 +1711,8 @@ export default {
         if(!object?.value) return new Response('Not found',{status:404});
         return new Response(object.value,{headers:{'content-type':object.metadata?.contentType||'application/octet-stream','cache-control':'no-store','x-content-type-options':'nosniff','cross-origin-resource-policy':'same-origin'}});
       }
+      const watch=url.pathname.match(/^\/watch\/([a-z0-9-]+)\/([1-9])\/$/);
+      if(watch && ['GET','HEAD'].includes(request.method))return await watchResponse(env,watch[1],Number(watch[2])-1);
       const sourcePost=url.pathname.match(/^\/news\/([a-z0-9]+(?:-[a-z0-9]+)*)\/$/);
       if(sourcePost && request.method==='GET') return await publicContentResponse(env,sourcePost[1],true);
       const publicPost = url.pathname.match(/^\/content\/(\d+)\/?$/);

@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const paths = {
+    scales: 'M12 3v17M6 21h12M3 7l9-2 9 2M5 7l-4 8h8L5 7Zm14 0-4 8h8l-4-8ZM1 15q4 5 8 0m6 0q4 5 8 0',
     document: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Zm0 0v6h6M8 13h8M8 17h5',
     map: 'm3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15',
     account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
@@ -25,10 +26,10 @@
     body.append(node);
     node.setAttribute('role','status');node.setAttribute('aria-live','polite');node.setAttribute('aria-atomic','true');
   });
-  document.querySelectorAll('.saman-navigation .aiinv-btn').forEach((link,index)=>{
+  document.querySelectorAll('.saman-navigation .aiinv-btn').forEach(link=>{
     if(link.querySelector('.saman-nav-icon'))return;
     const label=document.createElement('span');label.className='saman-link-label';label.textContent=link.textContent.trim();
-    link.replaceChildren(icon(['building','account','document','shield'][index]||'document','saman-nav-icon'),label);
+    link.replaceChildren(icon(link.dataset.navIcon||'document','saman-nav-icon'),label);
   });
   document.querySelectorAll('.aiinv-guide-item').forEach((item,index)=>item.prepend(icon(['document','shield','account'][index]||'document','saman-guide-icon')));
   document.querySelectorAll('.saman-eyebrow,.saman-section-label').forEach((item,index)=>{
